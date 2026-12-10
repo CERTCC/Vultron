@@ -23,6 +23,7 @@ from vultron.core.models.events.report import (
     SubmitReportReceivedEvent,
     ValidateReportReceivedEvent,
 )
+from vultron.core.states.rm import RM_Trigger
 from vultron.core.use_cases.received.report import (
     AckReportReceivedUseCase,
     CloseReportReceivedUseCase,
@@ -34,10 +35,12 @@ from vultron.core.use_cases.received.report import (
 from vultron.enums.roles import CVDRole
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     HowToGuide,
     MessagePage,
     Occasion,
     ProtocolShorthand,
+    WhoseState,
 )
 from vultron.wire.as2.extractor import (
     AckReportPattern,
@@ -100,6 +103,11 @@ ENTRIES: list[SemanticEntry] = [
                     "Coordinator"
                 ),
                 anchor="report-submission",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.RECEIVE, whose=WhoseState.RECEIVER
+                    ),
+                ),
                 addressee=AddresseeSide.OUTSIDE_CASE,
                 description=(
                     "Offers the report to a new Participant. The Offer may "
@@ -154,6 +162,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a report receiver judges the report valid",
                 anchor="report-valid",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.VALIDATE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Validate report",
                 description=(
@@ -183,6 +196,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a report receiver judges the report invalid",
                 anchor="report-invalid",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.INVALIDATE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Invalidate report",
                 description=(
@@ -212,6 +230,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a report receiver closes a report no case holds",
                 anchor="report-closed",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.CLOSE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.OUTSIDE_CASE,
                 heading="Close report",
                 description=(

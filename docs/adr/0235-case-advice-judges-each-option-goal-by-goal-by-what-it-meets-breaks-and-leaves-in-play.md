@@ -19,6 +19,7 @@ informed: Vultron implementers
 supersedes:
   - 0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md
   - 0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md
+partially_superseded_by: [0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md]
 stakeholder_type: [project-contributor]
 ---
 

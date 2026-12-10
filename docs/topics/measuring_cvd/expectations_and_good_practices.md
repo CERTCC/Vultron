@@ -66,7 +66,8 @@ A good practice never removes an option from the list, and an expectation never 
 ## Expectations
 
 An expectation claims that, at the positions its pattern matches, its option meets or improves the odds of each desideratum that the rule names.
-Creating a fix, publishing before the public is aware, and accepting an embargo are expectations.
+Proposing an embargo, publishing before the public is aware, and closing the case are expectations.
+An expectation that only repeats a desideratum is not in the authored table: [Rules the desiderata already state](../other_uses/action_rules.md#rules-the-desiderata-already-state) lists each one, and the same check runs on it.
 
 A test checks the claim at every valid position of one vendor that the pattern matches.
 The check uses the goal-by-goal judgment of case advice:
@@ -113,6 +114,9 @@ A rule that still cites it is then refused when the authored table loads, so the
 The embargo rules cite one blind spot.
 The chance model cannot see that an active embargo protects a fix deployed before the vul is public ([#7245](https://github.com/CERTCC/Vultron/issues/7245){:target="_blank"}).
 [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) gives the reasons.
+The claim of these rules is still sound, for this reason:
+
+{% include-markdown "../../includes/embargo_lowers_public_awareness.md" %}
 
 ---
 

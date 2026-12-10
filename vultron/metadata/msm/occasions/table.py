@@ -24,6 +24,7 @@ from vultron.metadata.msm._mapping import (
     OccasionRow,
     OccasionTable,
     PageLink,
+    TransitionRow,
     distinguished_by,
     mapping_status,
     section_heading,
@@ -354,6 +355,9 @@ def derive_table(
                     for page in embedded.get(occasion.anchor, ())
                 ),
                 example=occasion.example,
+                transitions=tuple(
+                    TransitionRow.of(t) for t in occasion.transitions
+                ),
             )
             for entry in entries
             if entry.page is group.page

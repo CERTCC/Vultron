@@ -26,11 +26,13 @@ from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.action_rules import (
+    ACTION_OPTIONS,
     MatchStatus,
     Position,
     RulePattern,
     authored_rules,
     case_advice_desiderata,
+    covered_rules,
     expectation_results,
     expectations,
     rule_kind,
@@ -38,6 +40,7 @@ from vultron.measure.action_rules import (
 from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.pages import (
     AUTHORED_TABLE,
+    COVERED_TABLE,
     EXPECTATIONS,
     NO_MATCHED_POSITION,
     ROOT,
@@ -75,7 +78,7 @@ def test_the_command_writes_every_fragment(
 ) -> None:
     assert main(["--write", "--root", str(tmp_path)]) == 0
     out = capsys.readouterr().out
-    for path in (EXPECTATIONS, AUTHORED_TABLE):
+    for path in (EXPECTATIONS, AUTHORED_TABLE, COVERED_TABLE):
         assert (tmp_path / path).read_text(encoding="utf-8") == (
             built_fragments()[path]
         )
@@ -91,10 +94,12 @@ def test_the_check_names_a_stale_or_missing_fragment(
     capsys.readouterr()
     (tmp_path / EXPECTATIONS).write_text("edited by hand\n", encoding="utf-8")
     (tmp_path / AUTHORED_TABLE).unlink()
+    (tmp_path / COVERED_TABLE).write_text("edited by hand\n", encoding="utf-8")
     assert main(["--check", "--root", str(tmp_path)]) == 1
     err = capsys.readouterr().err
     assert f"stale: {EXPECTATIONS}; run {WRITE_COMMAND}" in err
     assert f"stale: {AUTHORED_TABLE}" in err
+    assert f"stale: {COVERED_TABLE}" in err
 
 
 @pytest.mark.spec("SHD-05-009")
@@ -107,13 +112,43 @@ def test_the_committed_fragments_are_current() -> None:
 @pytest.mark.spec("SHD-06-004")
 def test_the_pages_are_in_the_nav_and_include_their_fragments() -> None:
     """The expectations page includes the expectations fragment, and the
-    other-uses page the authored table."""
+    other-uses page the authored and covered tables."""
     nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
     assert "'topics/measuring_cvd/expectations_and_good_practices.md'" in nav
     page = _PAGE.read_text(encoding="utf-8")
     assert f'{{% include-markdown "./{EXPECTATIONS.name}" %}}' in page
     other = _OTHER_USES.read_text(encoding="utf-8")
     assert f'{{% include-markdown "./{AUTHORED_TABLE.name}" %}}' in other
+    assert f'{{% include-markdown "./{COVERED_TABLE.name}" %}}' in other
+
+
+@pytest.mark.spec("SHD-05-006")
+def test_the_covered_table_holds_each_covered_rule_and_its_desiderata() -> (
+    None
+):
+    rows = _rows(built_fragments()[COVERED_TABLE])
+    covered = covered_rules()
+    assert len(rows) == len(covered)
+    catalog = case_advice_desiderata()
+    for row, entry in zip(rows, covered, strict=True):
+        rule = entry.rule
+        assert _pattern_of(row[0].split("<br/>")[0]) == rule.pattern.cs
+        for state in rule.pattern.rm or ():
+            assert state.name in row[0]
+        assert _pattern_of(row[1]) == entry.source.pattern
+        assert row[2] == rule.roles_label
+        assert (
+            row[3] == entry.source.action.name.replace("_", " ").capitalize()
+        )
+        assert row[4] == rule.reason
+        if rule.option is not None:
+            assert row[5] == f"`{rule.option}`"
+        else:
+            assert isinstance(rule.action, Actions)
+            assert row[5] == f"`{ACTION_OPTIONS[rule.action]}`, the first time"
+        assert row[6] == ", ".join(
+            catalog[d].notation for d in entry.desiderata
+        )
 
 
 @pytest.mark.spec("SHD-06-005")

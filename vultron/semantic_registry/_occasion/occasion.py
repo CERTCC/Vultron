@@ -27,6 +27,9 @@ from vultron.semantic_registry._occasion.distinguisher import (
     _FROZEN,
     Distinguisher,
 )
+from vultron.semantic_registry._occasion.transition import (
+    DeclaredTransition,
+)
 from vultron.semantic_registry._occasion.vocabulary import (
     HowToGuide,
     ProtocolShorthand,
@@ -83,6 +86,13 @@ class Occasion(BaseModel):
             on a different axis (MSM-05).  Such an occasion has no shorthand
             to count, which is what leaves ``evolved`` the one declared
             mapping status (MSM-08-006).
+        transitions: Each state-machine move the activity carries, with
+            whose state it moves (ADR-0162, MSM-08-012, MSM-08-013).  Empty
+            for an occasion that moves no machine, such as a note, a ledger
+            replication, an acknowledgment or an error.  A move that applies
+            only in some cases (a consent row moves only while an embargo is
+            in force; a Vendor's VF moves only for a Vendor) is declared, as
+            a move the activity can carry.
     """
 
     model_config = _FROZEN
@@ -99,12 +109,22 @@ class Occasion(BaseModel):
     usual_senders: tuple[CVDRole, ...] = ()
     notes: NonEmptyString | None = None
     evolved: bool = False
+    transitions: tuple[DeclaredTransition, ...] = ()
 
     @model_validator(mode="after")
     def _evolved_has_no_shorthand(self) -> Occasion:
         if self.evolved and self.shorthand is not None:
             raise ValueError(
                 "an evolved occasion has no shorthand of its own (MSM-08-006)"
+            )
+        return self
+
+    @model_validator(mode="after")
+    def _transitions_are_distinct(self) -> Occasion:
+        if len(set(self.transitions)) != len(self.transitions):
+            raise ValueError(
+                f"occasion {self.anchor!r} declares one transition twice"
+                " (MSM-08-012)"
             )
         return self
 

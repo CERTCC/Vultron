@@ -58,6 +58,7 @@ applies it.  Whether repeating a trigger is idempotent is the caller's decision
 
 from enum import StrEnum, auto
 
+from vultron.core.states.common import TransitionBase
 from vultron.errors import VultronInvalidStateTransitionError
 
 
@@ -111,6 +112,31 @@ _TRANSITIONS: dict[
         source: _S.AGREED for source in _S if source is not _S.AGREED
     },
 }
+
+
+class PecTransition(TransitionBase):
+    """One row of the consent table: *trigger* moves *source* to *dest*."""
+
+    trigger: PEC_Trigger
+    source: EmbargoConsentState
+    dest: EmbargoConsentState
+
+
+def pec_transition_rows() -> tuple[PecTransition, ...]:
+    """The consent table as typed rows: by trigger in :class:`PEC_Trigger`
+    order, then by source in :class:`EmbargoConsentState` order.
+
+    For tools that draw or export the machine, so none reads the table's
+    private mapping.
+    """
+    return tuple(
+        PecTransition(
+            trigger=trigger, source=source, dest=_TRANSITIONS[trigger][source]
+        )
+        for trigger in PEC_Trigger
+        for source in _S
+        if source in _TRANSITIONS[trigger]
+    )
 
 
 def consent_trigger_is_legal(
