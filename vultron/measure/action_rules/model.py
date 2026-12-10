@@ -548,6 +548,12 @@ class AuthoredRule(BaseModel):
     source: SourcePair | None
     blind_spot: OpenBlindSpot | None = None
 
+    def __hash__(self) -> int:
+        """The hash of the field values, as a frozen model's: stated here so
+        the type checker sees a rule is hashable, for the cached
+        :func:`~.kinds.rule_kind`."""
+        return hash(tuple(self.__dict__.values()))
+
     @field_validator("roles", mode="after")
     @classmethod
     def _some_role(cls, roles: Roles) -> Roles:
