@@ -146,8 +146,9 @@ The claim of these rules is still sound, for this reason:
 
 At each position that its pattern matches, an expectation has one of these results:
 
-- **Met or improved odds**: the option meets, or puts in a higher zone, each named desideratum that is in play at the position.
-- **Broke no goal**: the option neither breaks nor puts in a lower zone each desideratum in play that the rule claims to break nowhere.
+- **Met or improved odds**: the option meets, or puts in a higher zone, each desideratum in play at the position that the rule claims to serve.
+- **Broke no goal**: the option neither breaks nor puts in a lower zone each desideratum in play at the position that the rule claims to break nowhere.
+  A rule that makes both claims and holds both shows both labels on one result.
 - **Failed**: the option does not do what the rule claims for a named desideratum that is in play.
   The result names each such desideratum, as "not met or improved odds" or as "broken or at higher risk".
   A failure fails the test suite.

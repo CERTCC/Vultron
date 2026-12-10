@@ -1026,7 +1026,9 @@ groups:
       that desiderata order, so it names them (ADR-0228, #6910). A reason that
       names desiderata lets the expectation check test the rule against the
       goal-by-goal judgement (SHD-05-041). A rule whose reason names none is
-      still a suggestion, and the check does not check it. Any role constrains
+      still a suggestion, and the check does not check it, unless the rule
+      claims a desideratum it breaks nowhere (SHD-05-046), as the close rules
+      do with their housekeeping reason (SHD-05-048). Any role constrains
       no role, as the EM trigger roles table's empty entry does.
     verification: >-
       A test constructs a rule with no role and no any-role mark, with an empty

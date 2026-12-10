@@ -294,6 +294,7 @@ def _goal(
     in_play = DesideratumStatus.IN_PLAY
     return NamedGoal(
         desideratum="D≺P",
+        claim=Claim.SERVES,
         before=before,
         state=in_play,
         mark=mark,
@@ -438,6 +439,17 @@ def test_a_result_reads_each_claim_it_held_or_failed() -> None:
     failed = result(Outcome.FAILED, unserved, broken)
     assert failed.label == (
         "failed: D≺P not met or improved odds;"
+        " F_i≺C_i broken or at higher risk"
+    )
+    cited = rule.model_copy(update={"blind_spot": EMBARGO_BLIND_SPOT})
+    spot = ExpectationResult(
+        rule=cited,
+        position=position,
+        outcome=Outcome.BLIND_SPOT,
+        goals=(broken,),
+    )
+    assert spot.label == (
+        f"failed at a blind spot (#{EMBARGO_BLIND_SPOT}):"
         " F_i≺C_i broken or at higher risk"
     )
 

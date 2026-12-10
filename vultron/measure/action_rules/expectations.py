@@ -167,7 +167,7 @@ class NamedGoal(BaseModel):
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     desideratum: NonEmptyString
-    claim: Claim = Claim.SERVES
+    claim: Claim
     before: DesideratumStatus
     state: DesideratumStatus
     mark: Mark | None = None
@@ -200,9 +200,7 @@ class NamedGoal(BaseModel):
         return f"{self.desideratum} {self.state}{mark}{move}"
 
 
-def named_goal(
-    name: str, goal: GoalJudgment, claim: Claim = Claim.SERVES
-) -> NamedGoal:
+def named_goal(name: str, goal: GoalJudgment, claim: Claim) -> NamedGoal:
     """*goal*, the judgement of the desideratum named *name* with the claim
     *claim*."""
     return NamedGoal(
