@@ -75,6 +75,31 @@ A CVD program that reads the text otherwise can set another start.
 
 ---
 
+## Publication after a fix
+
+Annex I Part II(4) has the manufacturer "share and publicly disclose information about fixed vulnerabilities" once a security update is available.
+That asks for the vendor's own publication, with a description, the affected product, the impact, the severity and remediation help.
+[Public Awareness (P)](../../topics/process_models/cs/cs_model.md#the-public-awareness-substate-p-p) does not show it, because the public can learn from any source.
+The order of the fix and Public Awareness does not matter either: a leak before the fix breaks no obligation of the vendor.
+
+| Entry | Scope | Legal force | Limit | Clock | Verdict |
+|---|---|---|---|---|---|
+| A vendor whose fix is ready publishes information about the fixed vulnerability | For each vendor with Fix Readiness in the history, that vendor's "fix published" ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md), planned) is in the history by the case's close. The order of the fix and Public Awareness does not matter. | Binding provision, Annex I Part II(4). Reading it as "fix published" is this crosswalk's reading | None | Ledger order | Met when the publication is on the record by close. Missed when the case closes with the fix ready and no publication. Open while the case runs. No verdict until "fix published" is built ([#6909](https://github.com/CERTCC/Vultron/issues/6909){:target="_blank"}). A publication after close is outside the record. |
+
+This entry is judged differently from an ordering.
+An ordering whose second event never happened counts as met at close, because nothing came out of order.
+Here, a publication missing at close counts as missed.
+The CRA allows a delay in duly justified cases until users could apply the patch, and the case does not record the justification.
+
+"Fix published" is planned as a fact about the whole case: it holds once the vulnerability is public and a public case reference tagged `patch` exists.
+In a case with several vendors, one vendor's advisory makes it true for all of them.
+Until the fact names the vendor that offered the reference, the entry cannot tell one vendor's publication from another's.
+
+Vultron's desiderata reward any time between a fix and public awareness: the longer the warning, the better.
+A CVD program that wants a time limit on publication after the fix states it in a profile of its own.
+
+---
+
 ## Orderings
 
 These entries read an ordering desideratum of the case, in ledger order, with no time limit.
@@ -82,7 +107,7 @@ They apply to a Vendor that is a CRA manufacturer.
 
 CRA recital 76 expects a CVD policy to let the manufacturer "diagnose and remedy" a vulnerability "before detailed vulnerability information is disclosed to third parties or to the public".
 That is what an embargo does.
-The CRA does not require an embargo, and a recital binds no one, so a miss on these entries breaks no CRA obligation.
+The CRA does not require an embargo, and a recital binds no one, so a miss on an entry that rests on recital 76 breaks no CRA obligation.
 
 | Entry | Scope | Legal force | Limit | Clock | Verdict |
 |---|---|---|---|---|---|
@@ -92,8 +117,8 @@ The CRA does not require an embargo, and a recital binds no one, so a miss on th
 | An embargo ends on its own terms before the public learns of the vulnerability | The desideratum of the Embargo theme ([An embargo that ends on its own terms](../../topics/measuring_cvd/embargo_desiderata.md#an-embargo-that-ends-on-its-own-terms)). An end on its own terms is an end at the end time, or an early end because fixes are ready or deployed. | Recital, CRA recital 76 | None | Ledger order | Met when the embargo ends on its own terms before Public Awareness. Missed when a threat signal ends it, or when it ends early for another reason. |
 | The vendor's fix is ready before an embargo ends on its own terms | The desideratum of the Embargo theme ([Every vendor's fix before the embargo ends on its own terms](../../topics/measuring_cvd/embargo_desiderata.md#every-vendors-fix-before-the-embargo-ends-on-its-own-terms)). Applies once the case records an end on its own terms. | Recital, CRA recital 76 | None | Ledger order | Met when the vendor's fix is ready first. Missed when it is not, so an early end at a quorum of vendors misses once for each vendor without a fix. |
 
-The fix entry rests on this crosswalk's reading.
-Annex I Part II(4), a binding provision, has the manufacturer publish once its update exists, which orders a publication after the fix, not the fix before public awareness.
+The entry "the vendor's fix is ready before the public learns" rests on this crosswalk's reading.
+Annex I Part II(4), a binding provision, asks for the vendor's publication once its update exists ([above](#publication-after-a-fix)), not for the fix before public awareness.
 Recital 76 states the ordering, so the entry cites the recital.
 
 ---
@@ -107,13 +132,8 @@ A CVD program that sets its own number can state it in a profile of its own.
 | Obligation | Measure that a program's limit would read | Clock |
 |---|---|---|
 | Fix vulnerabilities without delay (Annex I Part II(2)) | The time to fix: from the vendor's [Vendor Awareness (V)](../../topics/process_models/cs/cs_model.md#the-vendor-awareness-substate-v-v) to its Fix Readiness ([Defense timing](../../topics/measuring_cvd/defense_before_exposure.md#timing)). | Claimed times of the vendor, because both ends are its own |
-| Publish once the update is available (Annex I Part II(4)) | From the vendor's Fix Readiness to the publication of the fix, as an upper limit. Fix published is a planned case fact ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)), and Public Awareness stands in until it is built. The CRA allows a duly justified delay until users could apply the patch, and the case does not record the justification. | Commit stamps, because the two ends come from different senders |
 | Disseminate updates without delay (Annex I Part II(8)) | The time to deploy: from the first Fix Readiness of any vendor to the [Fix Deployed (D)](../../topics/process_models/cs/cs_model.md#the-fix-deployed-substate-d-d) of each deployer that is a participant. The case does not record which vendor's fix a deployer deployed. | Commit stamps |
 | A CSIRT informs the manufacturer of a third-party report without undue delay (CRA Art. 15(4)) | From the Coordinator's receipt of the report to the vendor's Vendor Awareness. When the Coordinator is the [Case Owner](../glossary.md#cvd-roles-and-participants), its receipt is stamped at case creation ([What a Case Records](../../topics/measuring_cvd/what_a_case_records.md#statuses-seated-at-case-creation)). The case does not record whether a Coordinator is a CSIRT designated as coordinator ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-obligation-turns-on)). | Commit stamps, because the two ends come from different participants |
-
-Vultron's desiderata reward any time between a fix and public awareness: the longer the warning, the better.
-An upper limit on the time to publication adds what the desiderata do not hold.
-A publication long after the fix meets the desideratum "a fix is ready before the public learns of the vulnerability", and it can miss a program's limit.
 
 ---
 
