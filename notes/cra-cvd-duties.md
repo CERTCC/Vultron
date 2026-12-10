@@ -6,15 +6,17 @@ tracks:
   - "#7225"   # research the CRA's CVD duties from primary sources
   - "#7226"   # publish the CRA crosswalk pages and file each proposal
   - "#7221"   # epic: makers see which CRA duties Vultron's cases and roles meet
+  - "#7268"   # epic: the crosswalk's proposals, filed as Ideas
 description: >
   What the EU Cyber Resilience Act (Regulation (EU) 2024/2847), its delegated
   regulation on delayed dissemination (Regulation (EU) 2026/881), the
   Commission's guidance and FAQ, and ENISA's Single Reporting Platform material
   require of makers, coordinating CSIRTs and others where coordinated
   vulnerability disclosure is involved. Every claim is cited to its article,
-  paragraph or page. It ends with candidate intersections with Vultron, including
-  its desiderata and measures, for the crosswalk Task (#7226) to confirm or drop.
-  Source material, not a docs page.
+  paragraph or page. It ends with the rulings the crosswalk pages
+  (docs/reference/cra_crosswalk/) made and the candidate intersections with
+  Vultron behind them, as source material for the follow-up work under #7268 and
+  for the profile (#7248). Not a docs page.
 related_specs:
   - specs/cs-behavior.yaml (CSB-14)
   - specs/vultron-protocol-spec.yaml (VP-06, VP-11)
@@ -40,7 +42,7 @@ Read on 2026-12-09. Text in quotation marks is copied from the source.
 | CRA | Regulation (EU) 2024/2847, OJ L 20.11.2024, <https://eur-lex.europa.eu/eli/reg/2024/2847/oj> | Binding |
 | DR 2026/881 | Commission Delegated Regulation (EU) 2026/881 of 11 December 2025, OJ L 20.4.2026, <https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R0881> | Binding |
 | NIS2 | Directive (EU) 2022/2555, <https://eur-lex.europa.eu/eli/dir/2022/2555/oj> | Binding (via national law) |
-| Guidance | Commission guidance on the application of the CRA, C/2026/6013, OJ C 17.11.2026, linked from <https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation> | Not binding |
+| Guidance | Commission guidance on the application of the CRA, C/2026/6013, OJ C 17.11.2026, <http://data.europa.eu/eli/C/2026/6013/oj> (PDF: <https://ec.europa.eu/newsroom/dae/redirection/document/131455>), linked from <https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation> | Not binding |
 | Commission FAQ | "FAQs on the Cyber Resilience Act", version 1.4 of 04/09/2026, <https://ec.europa.eu/newsroom/dae/redirection/document/122331> | Not binding; says it is not the Commission's official position |
 | Commission page | "CRA reporting obligations", last updated 23 November 2026, <https://digital-strategy.ec.europa.eu/en/policies/cra-reporting> | Not binding |
 | ENISA SRP pages | <https://www.enisa.europa.eu/topics/product-security/single-reporting-platform-srp>: FAQ, SRP Glossary v1.7 (27 November 2026), PEC guidance (10 September 2026), list of CSIRTs designated as coordinators (10 September 2026) | Not binding |
@@ -419,30 +421,29 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
   - No implementing act under CRA Art. 14(10) on notification format and
     procedures was found (see the correction above).
   - The SRP does not take voluntary notifications yet (ENISA FAQ 4).
-  - The Commission's guidance page refers to a "Digital Omnibus published in
-    November 2025". These findings do not establish whether that proposal
-    changes Article 14 or the SRP route; the crosswalk must check its status
-    first.
+  - The Commission's page announcing the guidance refers to a "Digital Omnibus
+    published in November 2025"; the guidance itself does not mention it (its
+    footnote 2 cites only the 2026 work programme, CELEX 52025DC0870). The Digital
+    Omnibus, COM(2025) 837 (2025/0360(COD)), read from the Publications Office copy
+    (cellar ebf17714-c56e-11f0-8da2-01aa75ed71a1), does not amend the CRA: it "leaves
+    unchanged the underlying legal requirements for incident reporting". Its Article 6
+    amends NIS2 only in Art. 23, a new Art. 23a and Art. 30(1). Art. 23a(1) has ENISA
+    build a single entry point for incident reporting and, "without prejudice to
+    Article 16 of Regulation (EU) 2024/2847", lets it build on the SRP. A new Art. 23(12)
+    counts a CRA Art. 14(3) severe-incident notification as NIS2 reporting. NIS2 Art. 12
+    (CSIRTs designated as coordinators) is not amended. The EESC opinion INT/1108
+    (adopted 18 March 2026,
+    <https://dm-publicapi.eesc.europa.eu/v1/documents/EESC-2025-03929-00-00-AC-TRA-EN.docx/pdf>)
+    reviews it. Not checked: where the proposal stands in the legislative procedure.
   - No source read here describes a CSIRT's internal procedure for deciding on a
     delay beyond DR 2026/881.
 
 ## Shape of the crosswalk deliverable
 
-The crosswalk (#7226) has several parts. The findings above feed each one.
+The crosswalk pages are in `docs/reference/cra_crosswalk/`. A change to a CRA claim
+changes the page that makes it, in plain language with no formal notation, and the
+claim keeps its citation to the provision.
 
-- **How Vultron addresses each provision.** For each CVD-related provision in this
-  note (Article 13, Annex I Part II, Annex II point 2, Articles 14 to 17, and the
-  duties of importers, distributors and stewards), say in plain language what a
-  Vultron participant does about it: which behaviour, use case or message flow, with
-  a link to the explanation page (for example
-  `docs/topics/case_lifecycle/a_case_under_vultron.md`,
-  `docs/topics/behavior_logic/use-cases/`). Write at the level of protocol behaviour,
-  not in the formal clause tables and state notation of
-  `docs/reference/iso_crosswalks/`. A provision Vultron does not address says so and
-  links its proposal.
-- **Concept mapping, coverage, proposals and conclusion**, in the layout of
-  `docs/reference/csaf_crosswalk/`. I-1 to I-20 below are the candidates for the
-  concept mapping.
 - **A CRA profile over Vultron's desiderata and measures**: built as the EU CRA
   Profile, the `CRA` benchmark profile in `vultron/measure/profiles/cra.py`
   (ADR-0239, CEH-11). The profile page includes its generated table,
@@ -453,6 +454,59 @@ The crosswalk (#7226) has several parts. The findings above feed each one.
   provision, recital, Commission guidance) and lists what it assumes. Confirm or drop
   entries by changing the profile, not the page. The symbols in I-21 to I-56 are
   shorthand for this note only.
+
+## Rulings the follow-up work rests on
+
+The crosswalk pages (`docs/reference/cra_crosswalk/`) settle these items. The proposals
+they file are Ideas under Epic #7268.
+
+- **I-42: a reporting duty in law leaves the embargo unchanged.** A CRA report to a
+  CSIRT or ENISA is not a breach and does not end the embargo; an authority that joins
+  the case is bound by embargo consent like any participant. Reason (maintainer,
+  2026-12-09): the report "needs to be handled per the requirements in the
+  regulations", so the regulation, not Vultron's embargo, governs it (recorded with
+  the maintainer's full words at
+  <https://github.com/CERTCC/Vultron/issues/7226#issuecomment-7565891379>). Vultron supports
+  it by inviting the authority as `OBSERVER` (#7269) or by a call-out that sends a
+  notice built from a CSAF projection (#7270).
+- **I-26: a mitigation is not a new proposal.** ADR-0228 makes mitigation available a
+  case fact, which the event history records (CEH-04-029, #6908); a CRA entry that
+  counts "corrective or mitigating" measures reads the earlier of F and that fact.
+- **Annex I Part II(4) is each vendor's publication, not F before P.** For each vendor
+  with F, its "fix published" (CEH-04-031) is in the history by close, in any order
+  with P; a missing one at close is a miss. Maintainer, 2026-12-10: "I think the fix
+  published mapping is correct". The fact is case-level and names no vendor, so a
+  case with several vendors cannot be judged per vendor until it does (#7300).
+- **I-25: the final report's 14 days start at the later of F (or mitigation available)
+  and the vendor's awareness of A.** No source addresses F ≺ A by more than 14 days.
+  Reason (maintainer, 2026-12-10): "if you didn't know attacks were happening until >14
+  days after fix ready/fix public, then you couldn't possibly ever meet the
+  requirement".
+- **I-22: an upper limit on F to publication belongs to a CVD program's own profile.**
+  The desiderata keep rewarding any positive margin. The CRA gives no number, and the
+  EU CRA Profile invents none (ADR-0239): its Annex I Part II(4) interval entry runs
+  from F to fix published with no bound and gives no verdict. A program states its
+  limit in a profile of its own.
+- **An entry's legal force uses CRA terms: binding provision, recital, or Commission
+  guidance.** A binding provision is an article or annex of the CRA or of DR 2026/881;
+  a recital explains and binds no one; guidance is the Commission's reading. Reason
+  (maintainer, 2026-12-10): "it'd be better to use terms that folks who understand the
+  CRA would understand and be familiar with". It replaces the earlier "duty" and
+  "expectation", which no CRA text uses; prose says "obligation", the CRA's word.
+- **"Fix before public" rests on recital 76.** Annex I Part II(4) orders a publication
+  after the fix, not the fix before public awareness, and P is one case-wide event that
+  any party can cause, so the entry cites the recital and says the link is the
+  crosswalk's reading. Maintainer, 2026-12-10, kept the entry on recital 76 ("1.");
+  the EU CRA Profile cites the recital too.
+- **I-55: CRA duties sit beside case advice, as a profile.** An action rule names a
+  possibility; the profile (#7248) holds obligations.
+- **Stewards: Vendor or Coordinator.** I-1 maps a steward to `VENDOR`; the pages
+  keep that for a steward that develops the product and give `COORDINATOR` to one that
+  supports a project without developing it, because that role coordinates without
+  making a fix.
+- **Roles: no new role.** A CRA manufacturer is `VENDOR` and a coordinating CSIRT is
+  `COORDINATOR`; a party's CRA status is a fact on its participant record (#7272),
+  because a role is a position in one case.
 
 ## AC-4: Candidate intersections with Vultron
 

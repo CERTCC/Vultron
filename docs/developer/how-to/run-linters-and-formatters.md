@@ -71,4 +71,4 @@ Either way it skips every `plan/history/` entry, a write-once record (HM-01-005)
 ## Troubleshooting
 
 - If a type check reports an unused `# type: ignore` next to a new error on the line above, the formatter moved the pragma; put it back on the flagged line.
-- If type checks fail unexpectedly, confirm your virtual environment is synced with `uv sync --dev`.
+- If type checks fail unexpectedly, confirm your virtual environment is synced with `uv sync --dev --group ontology`.

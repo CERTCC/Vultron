@@ -56,7 +56,13 @@ def evidence_for(
             href=href or f"https://news.example.org/{signal.lower()}",
             rel=[CVE_REFERENCE_TAG_RELS[_TAGS[signal]]],
         ),
-        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+        # A public exploit for the vul discloses it; an `exploit` reference
+        # marked `public_not_disclosing` fails to construct (CM-34-015).
+        visibility=(
+            CaseReferenceVisibility.PUBLIC_DISCLOSING
+            if signal is ThreatSignal.X
+            else CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
+        ),
     )
 
 

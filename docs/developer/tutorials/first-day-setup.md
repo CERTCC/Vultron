@@ -28,10 +28,11 @@ Notice that the repository root contains `vultron/`, `test/`, `docs/`, `notes/`,
 Run:
 
 ```bash
-uv sync --dev
+uv sync --dev --group ontology
 ```
 
 Notice that `.venv/` is created and synced.
+The `ontology` group holds `rdflib`, which the ontology generators and their tests need and no deployed image carries.
 
 ## Step 3: check the checkout by running the unit suite once
 
@@ -75,6 +76,6 @@ We now have a local maintainer setup that supports code changes, test runs, and 
 
 ## Troubleshooting
 
-- If `uv sync --dev` fails, verify Python 3.14+ and rerun `uv sync --dev`.
+- If `uv sync --dev --group ontology` fails, verify Python 3.14+ and run it again.
 - If `mkdocs serve` starts but `/developer/` is missing, confirm you are running `mkdocs serve` (not `mkdocs build`) — draft pages are served locally but excluded from production builds.
 - If Docker docs do not include maintainer pages, ensure you started the `docs` service from `docker/docker-compose.yml`.

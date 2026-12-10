@@ -47,8 +47,11 @@ COPY --exclude=.git --exclude=.agents \
      --exclude=docker/Dockerfile \
      . /app/
 ENV PYTHONPATH=/app
+# The test image installs the `ontology` group by name: the ontology tests
+# need its rdflib, which a plain `uv sync` leaves out of every deployed stage
+# (IMPLTS-06-003, ADR-0238).
 RUN --mount=type=cache,id=uv-cache,target=/root/.cache/uv \
-    uv sync --frozen --dev
+    uv sync --frozen --dev --group ontology
 CMD ["uv", "run", "pytest"]
 
 FROM dependencies AS docs
@@ -215,5 +218,8 @@ USER vscode
 # `vultron` to that checkout, and an exported PYTHONPATH=/app outranks it, so
 # hooks, tests and console scripts in a worktree would import /app's code
 # instead (#5571). test/architecture/test_hook_vultron_resolution.py guards this.
+#
+# The `ontology` group is installed by name, as in the `test` stage: its
+# rdflib is for the ontology generators and tests only (IMPLTS-06-003).
 RUN --mount=type=cache,uid=1000,gid=1000,id=uv-cache,target=/home/vscode/.cache/uv \
-    uv sync --frozen --dev
+    uv sync --frozen --dev --group ontology

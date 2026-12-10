@@ -1494,7 +1494,12 @@ def test_no_class_declares_a_jsonld_keyword_as_a_spelling() -> None:
 #: Modules that write a JSON-LD context document, not parse a message.  A
 #: typed term definition is spelled with ``"@id"`` and ``"@type"``
 #: (VM-10-010), and no receiver reads these spellings as declared keys.
-_CONTEXT_DOCUMENT_WRITERS = frozenset({"metadata/wire_context/sync.py"})
+_CONTEXT_DOCUMENT_WRITERS = frozenset(
+    {
+        "metadata/wire_context/sync.py",
+        "metadata/wire_context/term_definition.py",
+    }
+)
 
 
 @pytest.mark.spec("MV-11-002")
