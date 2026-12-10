@@ -35,6 +35,7 @@ from vultron.adapters.driven.trigger_activity_adapter._base import (
 )
 from vultron.core.models.actor import VultronPerson
 from vultron.core.models.case import VulnerabilityCase
+from vultron.core.models.case_reference import CaseReferenceVisibility
 from vultron.core.models.embargo_event import EmbargoEvent
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.models.note import VultronNote
@@ -1118,7 +1119,11 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
         item = make(
             VulnerabilityItem, ids=[VulnerabilityItemId.cve("CVE-2026-0001")]
         )
-        ref = make(CaseReference, url={"href": "https://example.org/a"})
+        ref = make(
+            CaseReference,
+            url={"href": "https://example.org/a"},
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+        )
         dl.create(item)
         dl.create(ref)
         case = self._case_naming(dl, [])

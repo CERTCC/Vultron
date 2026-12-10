@@ -10,7 +10,7 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Case event histories for the duty-profile tests: one event per log index,
+"""Case event histories for the benchmark-profile tests: one event per log index,
 committed that many hours into day 0."""
 
 from datetime import UTC, datetime, timedelta
@@ -80,6 +80,10 @@ def fix(
     log_index: int, participant: str = VENDOR, *, hours: float | None = None
 ) -> CaseEvent:
     return event(CSEvent.F, log_index, participant=participant, hours=hours)
+
+
+def deployed(log_index: int, participant: str = VENDOR) -> CaseEvent:
+    return event(CSEvent.D, log_index, participant=participant)
 
 
 def public(log_index: int, *, hours: float | None = None) -> CaseEvent:

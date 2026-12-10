@@ -13,11 +13,12 @@
 """The basis a case status states for a P, X or A it raises (ADR-0226).
 
 A ``CaseStatus`` may carry public-state bases: who made the information
-public (P and X), a ``summary`` and evidence as case references (SDO-03-011
-to SDO-03-015).  Each basis is its sender's observation, so the parse edge
-refuses only a basis it cannot read (RSH-09-014) and records every other one
-as stated (RSH-09-016, RSH-09-017); a raised flag with no basis reads as made
-public by an unknown party (RSH-09-015).
+public and how (P and X), a ``summary`` and evidence as case references
+(SDO-03-011 to SDO-03-017, ADR-0236).  Each basis is its sender's
+observation, so the parse edge refuses only a basis it cannot read
+(RSH-09-014) and records every other one as stated (RSH-09-016, RSH-09-017,
+RSH-09-020); a raised flag with no basis reads as made public by an unknown
+party, in a way not known (RSH-09-015, RSH-09-019).
 """
 
 from typing import Any
@@ -31,6 +32,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import PxaDimension
@@ -38,6 +40,7 @@ from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
+    MadePublicHow,
     PublicStateBasis,
 )
 from vultron.core.states.cs import CS_pxa
@@ -54,6 +57,7 @@ PARTICIPANT_ID = f"{CASE}/participants/vendor"
 def _evidence() -> CaseReference:
     return make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         url=CaseReferenceLink(
             href="https://example.org/blog/leak",
             rel=[CVE_REFERENCE_TAG_RELS["media-coverage"]],
@@ -148,10 +152,80 @@ def test_a_basis_for_p_or_x_that_states_no_who_is_kept(
     "who", [MadePublicBy.SENDER, MadePublicBy.OUTSIDE, MadePublicBy.UNKNOWN]
 )
 def test_a_basis_for_a_that_states_a_who_is_kept(who: MadePublicBy) -> None:
-    """A sender SHOULD NOT state who for A; a basis that does is recorded."""
-    assert (
-        PublicStateBasis(signal=ThreatSignal.A, made_public_by=who)
-    ).made_public_by is who
+    """A sender SHOULD NOT state who for A; a basis that does is recorded,
+    but A is observed, not published, so it reads as stating none."""
+    basis = PublicStateBasis(signal=ThreatSignal.A, made_public_by=who)
+
+    assert basis.made_public_by is who
+    assert basis.read_made_public_by() is None
+
+
+@pytest.mark.spec("SDO-03-016")
+@pytest.mark.parametrize("how", list(MadePublicHow))
+@pytest.mark.parametrize("who", [*MadePublicBy, None])
+def test_a_basis_for_p_or_x_states_how_beside_who(
+    how: MadePublicHow, who: MadePublicBy | None
+) -> None:
+    """ "How" is independent of "who": every pair, and none, is a basis."""
+    participant = OTHER if who is MadePublicBy.PARTICIPANT else None
+    for signal in (ThreatSignal.P, ThreatSignal.X):
+        basis = PublicStateBasis(
+            signal=signal,
+            made_public_by=who,
+            participant=participant,
+            made_public_how=how,
+        )
+        assert basis.made_public_how is how
+        assert basis.read_made_public_how() is how
+        assert basis.made_public_by is who
+
+
+@pytest.mark.spec("SDO-03-016")
+def test_a_basis_states_its_how_on_the_wire_as_made_public_how() -> None:
+    basis = PublicStateBasis(
+        signal=ThreatSignal.P,
+        made_public_by=MadePublicBy.SENDER,
+        made_public_how=MadePublicHow.UNINTENTIONAL,
+    )
+
+    wire = basis.model_dump(mode="json", by_alias=True, exclude_none=True)
+
+    assert wire["madePublicHow"] == "UNINTENTIONAL"
+    assert PublicStateBasis.model_validate(wire) == basis
+
+
+@pytest.mark.spec("SDO-03-017")
+@pytest.mark.spec("RSH-09-020")
+@pytest.mark.parametrize("how", list(MadePublicHow))
+def test_a_basis_for_a_that_states_a_how_is_kept(how: MadePublicHow) -> None:
+    """A sender SHOULD NOT state how for A; a basis that does is recorded,
+    though A, observed rather than published, reads as having none."""
+    basis = PublicStateBasis(signal=ThreatSignal.A, made_public_how=how)
+
+    assert basis.made_public_how is how
+    assert basis.read_made_public_how() is None
+    assert basis.read_made_public_by() is None
+
+
+@pytest.mark.spec("RSH-09-019")
+@pytest.mark.parametrize("signal", [ThreatSignal.P, ThreatSignal.X])
+def test_a_basis_for_p_or_x_that_states_no_how_reads_as_not_known(
+    signal: ThreatSignal,
+) -> None:
+    basis = PublicStateBasis(signal=signal, made_public_by=MadePublicBy.SENDER)
+
+    assert basis.made_public_how is None
+    assert basis.read_made_public_how() is MadePublicHow.UNKNOWN
+
+
+@pytest.mark.spec("RSH-09-015")
+@pytest.mark.parametrize("signal", [ThreatSignal.P, ThreatSignal.X])
+def test_a_basis_for_p_or_x_that_states_no_who_reads_as_unknown(
+    signal: ThreatSignal,
+) -> None:
+    assert PublicStateBasis(signal=signal).read_made_public_by() is (
+        MadePublicBy.UNKNOWN
+    )
 
 
 @pytest.mark.spec("SDO-03-015")
@@ -209,6 +283,7 @@ def test_a_participant_status_basis_may_name_its_own_sender() -> None:
 
 
 @pytest.mark.spec("RSH-09-015")
+@pytest.mark.spec("RSH-09-019")
 def test_a_raised_flag_with_no_basis_reads_as_unknown() -> None:
     status = _status(
         CS_pxa.PXA,
@@ -222,10 +297,12 @@ def test_a_raised_flag_with_no_basis_reads_as_unknown() -> None:
     ]
     assert status.bases_for(ThreatSignal.X) == [
         PublicStateBasis(
-            signal=ThreatSignal.X, made_public_by=MadePublicBy.UNKNOWN
+            signal=ThreatSignal.X,
+            made_public_by=MadePublicBy.UNKNOWN,
+            made_public_how=MadePublicHow.UNKNOWN,
         )
     ]
-    # A states no "who", so its unknown basis states none either.
+    # A states no "who" or "how", so its unknown basis states neither.
     assert status.bases_for(ThreatSignal.A) == [
         PublicStateBasis(signal=ThreatSignal.A)
     ]
@@ -253,6 +330,28 @@ def test_naming_the_sender_writes_it_as_a_named_participant() -> None:
         participant=SENDER,
     )
     assert outside.naming_sender(SENDER) is outside
+
+
+@pytest.mark.spec("RSH-09-021")
+@pytest.mark.parametrize("how", [*MadePublicHow, None])
+def test_naming_the_sender_keeps_the_how_as_stated(
+    how: MadePublicHow | None,
+) -> None:
+    """The reporter's "how" is its own statement, so naming it as a
+    participant leaves the "how" as it said, none included."""
+    basis = PublicStateBasis(
+        signal=ThreatSignal.P,
+        made_public_by=MadePublicBy.SENDER,
+        made_public_how=how,
+        summary="We published our advisory.",
+    )
+
+    named = basis.naming_sender(SENDER)
+
+    assert named.made_public_by is MadePublicBy.PARTICIPANT
+    assert named.participant == SENDER
+    assert named.made_public_how is how
+    assert named.summary == basis.summary
 
 
 @pytest.mark.spec("RSH-09-018")
@@ -303,6 +402,7 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
                 "signal": "P",
                 "madePublicBy": "PARTICIPANT",
                 "participant": OTHER,
+                "madePublicHow": "UNINTENTIONAL",
                 "summary": "The finder posted it.",
                 "evidence": [evidence],
             },
@@ -314,6 +414,7 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
 
     assert basis[0].made_public_by is MadePublicBy.PARTICIPANT
     assert basis[0].participant == OTHER
+    assert basis[0].made_public_how is MadePublicHow.UNINTENTIONAL
     assert basis[0].evidence[0].url.href == "https://example.org/blog/leak"
     assert basis[1].signal is ThreatSignal.A
 
@@ -326,6 +427,10 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
         (
             [{"signal": "P", "madePublicBy": "LEAKER"}],
             "madePublicBy|made_public_by",
+        ),
+        (
+            [{"signal": "P", "madePublicHow": "ACCIDENTAL"}],
+            "madePublicHow|made_public_how",
         ),
         (
             [{"signal": "P", "madePublicBy": "PARTICIPANT"}],
@@ -343,6 +448,7 @@ def test_the_parse_edge_reads_a_well_formed_basis() -> None:
     ids=[
         "unknown-signal",
         "unknown-who",
+        "unknown-how",
         "participant-missing",
         "participant-named-against-its-value",
         "not-a-list",
@@ -360,6 +466,7 @@ def test_the_parse_edge_refuses_a_basis_it_cannot_read(
 
 @pytest.mark.spec("RSH-09-016")
 @pytest.mark.spec("RSH-09-017")
+@pytest.mark.spec("RSH-09-020")
 @pytest.mark.parametrize(
     ("pxa", "basis"),
     [
@@ -383,6 +490,23 @@ def test_the_parse_edge_refuses_a_basis_it_cannot_read(
         ),
         (CS_pxa.pxA, [{"signal": "A", "madePublicBy": "OUTSIDE"}]),
         (CS_pxa.Pxa, [{"signal": "P"}]),
+        (
+            CS_pxa.PXa,
+            [
+                {
+                    "signal": "P",
+                    "madePublicBy": "SENDER",
+                    "madePublicHow": "DELIBERATE",
+                },
+                {"signal": "X", "madePublicHow": "UNINTENTIONAL"},
+                {
+                    "signal": "X",
+                    "madePublicBy": "OUTSIDE",
+                    "madePublicHow": "UNKNOWN",
+                },
+            ],
+        ),
+        (CS_pxa.pxA, [{"signal": "A", "madePublicHow": "DELIBERATE"}]),
     ],
     ids=[
         "two-bases-for-one-flag",
@@ -390,6 +514,8 @@ def test_the_parse_edge_refuses_a_basis_it_cannot_read(
         "participant-is-the-sender",
         "who-on-a",
         "p-states-no-who",
+        "how-beside-who-or-alone",
+        "how-on-a",
     ],
 )
 def test_the_parse_edge_records_every_observation_as_stated(

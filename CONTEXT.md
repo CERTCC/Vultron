@@ -314,7 +314,11 @@ version of the advice does not grade, such as a consent answer, or one with no a
 open before it, each with its reason. Every narrative line has a mark. The vul becoming
 public is chance, since the ledger cannot tell a publication from a leak, except after
 an embargo that ended on its own terms, when it is graded as a participant's
-publication.
+publication. Beside the band grade, a step that took an option with a band is also
+**not beaten** when no option open before it **beats** it, or **beaten** when one does,
+naming that option and where it does better, with what the step gained (met or
+improved odds) and lost (broke or raised risk), each with its move; a step that did
+both is a **trade**, and its mark says what it traded for what (ADR-0235).
 *Avoid*: rating, score, verdict (a mark grades one step, never the case); not a move
 (every line is an activity the ledger records)
 
@@ -347,6 +351,13 @@ advises and never acts; a hindsight mark grades a step by the case advice open b
 it.
 *Avoid*: move advice, recommendation
 
+**View** (case advice sense):
+Whose options the case advice lists, set by one picker: the whole case, or one
+participant, which lists only the options it controls. Every view judges the options
+on the whole case's desiderata, and shows a shared desideratum in one row for each
+reading among the vendors' copies, naming the vendors that share it.
+*Avoid*: perspective, desiderata picker
+
 **Scope** (case advice sense):
 One vendor in the case, notified or not, holding the desiderata about that vendor,
 each group of equivalent desiderata once.
@@ -372,9 +383,10 @@ broken too when no future meets it and some future still enters its scope.
 
 **No longer applies** (desideratum):
 A desideratum that neither of its events has settled and that the case's path has
-left without a case to answer, such as an acceptance desideratum after a vendor
-closes the report as not valid while the vul is not yet public: neither met nor
-broken. Comparing options, it counts as not in play; it is never a loss.
+left without a case to answer, such as `F_i ≺ ExOwn` once the vul is public, as
+no embargo can then end on its own terms: neither met nor broken. A report closed
+as not valid breaks its validation and acceptance desiderata (SHD-03-025).
+Comparing options, it counts as not in play; it is never a loss.
 *Avoid*: moot, irrelevant, out of reach, counts as met
 
 **Likelihood zone**:
@@ -389,6 +401,28 @@ case stands: = for no change, + or − for any other rise or fall, ++ or −− 
 from unlikely to likely or from likely to unlikely.
 *Avoid*: score, delta, gradient
 
+**Meets** (option move):
+What an option does to a desideratum that it makes met where it was not. It is for
+good: nothing later can break a met desideratum.
+*Avoid*: secures, gains (gains names meets and improves odds together)
+
+**Improves odds** (option move):
+What an option does to an in-play desideratum that it moves to a higher likelihood
+zone than its chance value's, toward met. A later step can undo it. A rise inside a
+zone is no move: it shows only as its + mark.
+*Avoid*: raises (a + inside a zone raises the likelihood and improves no odds)
+
+**Raises risk** (option move):
+What an option does to an in-play desideratum that it moves to a lower likelihood
+zone than its chance value's, toward broken. A later step can undo it. A fall inside
+a zone is no move: it shows only as its − mark.
+*Avoid*: lowers, drops, harms (harm names breaks and raises risk together)
+
+**Breaks** (option move):
+What an option does to a desideratum that it makes broken where it was not. It is for
+good: no future can meet a broken desideratum.
+*Avoid*: loses, gives up (gives up names breaks and raises risk together)
+
 **Beats** (case advice sense):
 Option X beats option Y when X is at least as good as Y on every desideratum in view
 and better on one, in the order met, likely, toss-up, unlikely, then broken and no
@@ -396,8 +430,10 @@ longer applies. Two options that are each better on some desideratum are a trade
 *Avoid*: dominates, outranks
 
 **No-harm option**:
-An open option that meets or raises at least one desideratum in view, breaks none,
-and moves none to a lower zone. A fall inside a zone keeps its − mark but is no harm.
+An open option that meets or improves the odds of at least one desideratum in view,
+breaks none, and raises the risk to none. A move inside a zone shows only as its + or
+− mark and is neither gain nor harm. The advice lists what any other option gives up:
+what it breaks, then what it raises the risk to.
 *Avoid*: safe option, harm-free option, best option
 
 **Neutral option**:
@@ -413,8 +449,8 @@ attacks, with the role that takes it, its reason and the positions where it appl
 
 **Expectation** (case advice sense):
 A person's claim, checked as a test, that at the positions a pattern matches an
-option meets or raises the desiderata it names. A failed expectation marks a wrong
-claim or a blind spot of the chance model, and a person says which.
+option meets or improves the odds of the desiderata it names. A failed expectation
+marks a wrong claim or a blind spot of the chance model, and a person says which.
 *Avoid*: authored rule, assertion
 
 **Chance value**:

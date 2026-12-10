@@ -10,8 +10,8 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The recorded event each event a desideratum or a duty profile reads
-as, and where a participant's view finds it (CEH-07, ADR-0239).
+"""The recorded event each event a desideratum or a benchmark profile
+reads as, and where a participant's view finds it (CEH-07, ADR-0239).
 
 A desideratum orders the model's events; the case event history records
 its own kinds.  :func:`recorded_kind` maps one onto the other, and the
@@ -75,13 +75,16 @@ _RECORDED: dict[EventKind, _End] = {
 RECORDED_KINDS: frozenset[EventKind] = frozenset(_RECORDED)
 
 
-def _recorded(kind: EventKind) -> _End:
-    """The recorded kind *kind* reads as.
+def _recorded(kind: EventKind | RecordKind) -> _End:
+    """The recorded kind *kind* reads as: a desideratum's event by the map
+    above, a kind of the history's own as itself.
 
     Raises:
         ValueError: *kind* has no recorded kind, so no margin is read for a
             desideratum that orders it.
     """
+    if isinstance(kind, RecordKind):
+        return _End(kind)
     try:
         return _RECORDED[kind]
     except KeyError:
@@ -129,7 +132,9 @@ def _with_cause(
 
 
 def cut_off(
-    events: Sequence[CaseEvent], kind: EventKind, participant: str
+    events: Sequence[CaseEvent],
+    kind: EventKind | RecordKind,
+    participant: str,
 ) -> bool:
     """Whether a close in *events* stops an event of *kind* from being
     recorded: *participant*'s report close or the case close for one of the

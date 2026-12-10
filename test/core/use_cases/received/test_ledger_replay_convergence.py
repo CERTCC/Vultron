@@ -46,6 +46,7 @@ from test.support.future_dates import days_from_now
 from test.support.ledger import ledger_entries
 from test.support.objects import authored_at, make
 from test.support.owner_decision import (
+    index_seeded_proposals,
     seeded_activation,
     seeded_proposal_rejection,
 )
@@ -71,6 +72,7 @@ from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReference,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.case_status import CaseStatus
 from vultron.core.models.dimensions import (
@@ -85,6 +87,7 @@ from vultron.core.models.embargo_termination import (
 from vultron.core.models.pending_assertion import get_pending_assertion_store
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
+    MadePublicHow,
     PublicStateBasis,
 )
 from vultron.core.models.use_case_result import (
@@ -294,6 +297,9 @@ def _propose_revision_everywhere(
         dl.save(case)
         # The UNINVITED rows the proposal writes in production (ADR-0122).
         write_consent_rows(dl, case)
+    # The CASE_MANAGER's record of the Invite the owner's decision names
+    # (MSM-07-040).
+    index_seeded_proposals(net.stores[MANAGER], net.case_id, revision.id_)
     return revision
 
 
@@ -617,14 +623,16 @@ def _reported_basis(
 
 @pytest.mark.spec("RSH-09-016")
 @pytest.mark.spec("RSH-09-018")
+@pytest.mark.spec("RSH-09-021")
 @pytest.mark.spec("RSH-09-010")
 @pytest.mark.spec("SDO-03-004")
 @pytest.mark.spec("TB-06-007")
 def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
     """The owner's P and X report states its basis; the CASE_MANAGER records
     it as received and carries it on the case status it adopts, naming the
-    owner where the report said "the sender".  Both reach a replica through
-    the ledger, read back from each actor's DataLayer (ADR-0226)."""
+    owner where the report said "the sender" and keeping each "how" as
+    stated.  Both reach a replica through the ledger, read back from each
+    actor's DataLayer (ADR-0226, ADR-0236)."""
     net = _owned(
         LedgerNetwork(
             "https://example.org/cases/replay-basis", em_state=EM.NONE
@@ -632,6 +640,7 @@ def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
     )
     evidence = make(
         CaseReference,
+        visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         url=CaseReferenceLink(
             href="https://example.org/advisories/early",
             rel=[CVE_REFERENCE_TAG_RELS["vendor-advisory"]],
@@ -641,11 +650,14 @@ def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
         PublicStateBasis(
             signal=ThreatSignal.P,
             made_public_by=MadePublicBy.SENDER,
+            made_public_how=MadePublicHow.DELIBERATE,
             summary="We published our advisory early.",
             evidence=[evidence],
         ),
         PublicStateBasis(
-            signal=ThreatSignal.X, made_public_by=MadePublicBy.OUTSIDE
+            signal=ThreatSignal.X,
+            made_public_by=MadePublicBy.OUTSIDE,
+            made_public_how=MadePublicHow.UNINTENTIONAL,
         ),
     ]
     net.send(net.pxa_report(OWNER, CS_pxa.PXa, stated))
@@ -653,6 +665,7 @@ def test_a_replica_follows_the_basis_of_an_adopted_case_status() -> None:
 
     adopted = [stated[0].naming_sender(OWNER), stated[1]]
     assert adopted[0].participant == OWNER
+    assert adopted[0].made_public_how is MadePublicHow.DELIBERATE
     for actor_id in (MANAGER, BYSTANDER):
         # The received status, as received (RSH-09-010).
         assert _reported_basis(net, actor_id, OWNER) == stated, actor_id

@@ -226,11 +226,11 @@ def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
 # ---------------------------------------------------------------------------
 
 _RCV_END = (
-    (1 - Fraction(5, 96))  # Ac_i ≺ P
-    + (1 - Fraction(16, 81))  # Ac_i ≺ X
-    + (1 - Fraction(2, 9))  # Ac_i ≺ A
-    + (1 - Fraction(1, 6))  # Va_i ≺ P
-    + (1 - Fraction(3, 8))  # Ac_i ≺ F_i
+    (1 - Fraction(5, 192))  # Ac_i ≺ P
+    + (1 - Fraction(8, 81))  # Ac_i ≺ X
+    + (1 - Fraction(1, 9))  # Ac_i ≺ A
+    + (1 - Fraction(1, 12))  # Va_i ≺ P
+    + (1 - Fraction(1))  # Ac_i ≺ F_i: chance always meets it (ADR-0227)
 )
 _F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(763711169, 92624962689)
 
@@ -249,7 +249,7 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
     extended = _extended(vendor)
     accepted_before_public = _term(extended.end, r"\evAc_i \prec \evP")
     assert accepted_before_public.met == 1
-    assert accepted_before_public.weight == 1 - Fraction(5, 96)
+    assert accepted_before_public.weight == 1 - Fraction(5, 192)
     fix_first = _term(extended.embargo, r"\evF_i \prec \evExOwn")
     assert fix_first.met == 1
     assert fix_first.weight == _F_BEFORE_EX_OWN_WEIGHT
@@ -358,9 +358,9 @@ def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered() -> (
 
 
 def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
-    """A vendor aware, its report only received: ``Va_i ≺ P`` is in scope
-    only if the report reaches Valid, so its outcome is
-    P(not entered) + P(entered) * P(met | entered)."""
+    """A vendor aware, its report only received, under an active embargo:
+    ``F_i ≺ Ex_own`` is in scope only if the embargo ends on its own terms,
+    so its outcome is P(not entered) + P(entered) * P(met | entered)."""
     history = _history(
         _start(0),
         _event(1, RecordKind.REPORT_RECEIVED, _V1),
@@ -368,8 +368,12 @@ def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
     )
     record = CaseRecord(history, case_state_sequences(history).sequences)
     (vendor,) = score_case(history).vendors
-    end = _extended(vendor).end
-    (desideratum,) = [d for d in scope_parts().end if r"\evVa_i" in d.notation]
+    embargo = _extended(vendor).embargo
+    (desideratum,) = [
+        d
+        for d in scope_parts().embargo
+        if r"\evF_i \prec \evExOwn" in d.notation
+    ]
     prefix = WalkPrefix(
         record.state((record.path(_V1),)),
         (frozenset({Event(EventKind.V, 1)}),),
@@ -380,10 +384,38 @@ def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
     assert 0 < reading.entered < 1
     assert reading.value is not None
     assert 0 < reading.value < 1
-    term = _term(end, r"\evVa_i")
+    term = _term(embargo, r"\evF_i \prec \evExOwn")
     assert term.met == expected_outcome(reading.entered, reading.value)
     assert term.met == 1 - reading.entered + reading.entered * reading.value
-    assert end.worst < end.expected < end.best
+    assert embargo.worst < embargo.expected < embargo.best
+
+
+@pytest.mark.spec("SHD-03-025")
+def test_publication_after_an_invalid_close_scores_the_report_handling_as_broken() -> (
+    None
+):
+    """#7204 AC-2: a report received, found invalid and closed, then the vul
+    public.  Every report is held to the report-handling desiderata, so the
+    score counts each as not met in every end, as its status reads it."""
+    history = _history(
+        _event(0, RecordKind.REPORT_RECEIVED, _V1),
+        _event(0, CSEvent.V, _V1),
+        _event(1, RecordKind.REPORT_INVALID, _V1),
+        _event(2, RecordKind.REPORT_CLOSED, _V1),
+        _event(3, CSEvent.P),
+    )
+    (vendor,) = score_case(history).vendors
+    end = _extended(vendor).end
+    for notation in (
+        r"\evAc_i \prec \evP",
+        r"\evAc_i \prec \evX",
+        r"\evAc_i \prec \evA",
+        r"\evVa_i \prec \evP",
+    ):
+        term = _term(end, notation)
+        assert (term.entered, term.met) == (1, 0), notation
+    for notation in (r"\evVa_i \prec \evP", r"\evAc_i \prec \evP"):
+        assert _term(end, notation).settled is False, notation
 
 
 def test_a_part_whose_events_have_all_happened_has_one_score() -> None:
@@ -835,3 +867,58 @@ def test_a_walk_score_of_no_desiderata_is_refused() -> None:
     prefix = replay(ONE_VENDOR_MODEL, [_vendor(k) for k in _FIX_READY])
     with pytest.raises(ValueError, match="at least one desideratum"):
         walk_score(prefix, (), ("VENDOR",))
+
+
+# ---------------------------------------------------------------------------
+# A tie in a recorded history is one ledger entry (CEH-10-003)
+# ---------------------------------------------------------------------------
+
+
+def _fix_and_public(
+    fix: int, public: int, gap: timedelta = timedelta(minutes=1)
+) -> CaseEventHistory:
+    """A vendor aware and accepted at log index 1, its fix ready at *fix*
+    and the case public at *public*; the later entry commits *gap* after
+    the earlier one, and one entry holding both commits once."""
+    first = _START + timedelta(hours=1)
+
+    def at(index: int, kind: CaseEventKind, who: str | None) -> CaseEvent:
+        later = index > min(fix, public)
+        return _event(index, kind, who).model_copy(
+            update={"committed_at": first + (gap if later else timedelta())}
+        )
+
+    return _history(
+        _event(1, RecordKind.REPORT_RECEIVED, _V1),
+        _event(1, CSEvent.V, _V1),
+        _event(1, RecordKind.REPORT_VALID, _V1),
+        _event(1, RecordKind.REPORT_ACCEPTED, _V1),
+        *sorted(
+            (at(fix, CSEvent.F, _V1), at(public, CSEvent.P, None)),
+            key=lambda e: e.log_index,
+        ),
+    )
+
+
+@pytest.mark.spec("CEH-10-003")
+@pytest.mark.parametrize(
+    ("fix", "public", "gap", "met"),
+    [
+        pytest.param(2, 3, timedelta(minutes=1), 1, id="fix-entry-first"),
+        pytest.param(3, 2, timedelta(minutes=1), 0, id="public-entry-first"),
+        pytest.param(3, 2, timedelta(0), 0, id="same-instant-two-entries"),
+        pytest.param(2, 2, timedelta(0), 1, id="one-entry"),
+    ],
+)
+def test_events_of_separate_entries_are_ordered_by_log_index(
+    fix: int, public: int, gap: timedelta, met: int
+) -> None:
+    """``F ≺ P`` reads ``¬(P ≺ F)``: a fix ready in the entry after public
+    awareness breaks it however close their times, and only one entry
+    holding both is a tie, which meets it.  No time window widens a tie."""
+    history = _fix_and_public(fix, public, gap)
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert record.position(Event(EventKind.F, 1), (_V1,)) == fix
+    assert record.position(Event(EventKind.P), ()) == public
+    (vendor,) = score_case(history).vendors
+    assert _term(_extended(vendor).end, r"$\evF \prec \evP$").met == met

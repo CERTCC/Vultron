@@ -8,10 +8,10 @@ description: >-
   ledger copy it reads, the fields of one event record, how each event is derived,
   the per-participant case-state sequences it projects, the data-gap labels it
   carries, and test requirements. The measures computed from the history are research
-  material and are not specified here, except the path preferences of CEH-08,
-  the embargo terms of CEH-09 and the duty profiles of CEH-10. Each
-  `verification:` field states the criterion a test must meet; the implementation
-  names the test that meets it.
+  material and are not specified here, except the path preferences of CEH-08 and
+  CEH-09, the reading of an ordering desideratum of CEH-10 and the benchmark profiles
+  of CEH-11. Each `verification:` field states the criterion a test must meet; the
+  implementation names the test that meets it.
 scope:
 - prototype
 tags:
@@ -517,16 +517,21 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The layer MUST label a case-level public awareness, public exploit or observed
-      attacks event as stamped when the CASE_MANAGER adopted it.
+      The layer MUST label a case-level P, X or A event, and a fix-published event its
+      adoption releases, as stamped when the CASE_MANAGER adopted it.
     rationale: >-
       The case's public state changes only when the CASE_MANAGER commits its own case
       status. Both times on that entry come from the CASE_MANAGER's clock at adoption,
-      so neither is when a participant first reported the event.
+      so neither is when a participant first reported the event. A fix published that
+      waited for the case to become public (CEH-04-031) takes that adoption's time.
     verification: >-
       `test/measure/history/test_recordings.py::test_public_awareness_is_dated_to_adoption_not_the_first_report`
       asserts the adoption label on a public-awareness event whose ledger shows a
-      participant reporting it an entry earlier.
+      participant reporting it an entry earlier;
+      `test/measure/history/test_defense.py::test_a_silent_public_patch_is_published_when_the_case_becomes_public`
+      asserts it on a fix published at the adoption of public awareness, and
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      on one released when P and X are adopted together.
     relationships:
     - rel_type: implements
       spec_id: CEH-03-010
@@ -565,16 +570,21 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      The layer MUST label a public exploit or observed attacks event as reported out
-      of band.
+      The layer MUST label a public exploit or observed attacks event, and a
+      fix-published event that adopting X alone releases, as reported out of band.
     rationale: >-
       Both happen outside the protocol, and the case learns of either only when a
       participant reports it. The record does not show how long that took, so no
-      measure on these events can bound the delay.
+      measure on these events can bound the delay. A fix published that the exploit
+      made public (CEH-04-031) has the same delay; one adopted with P is P's.
     verification: >-
       `test/measure/history/test_derive.py::TestGapLabels::test_public_state_is_stamped_at_adoption_and_x_and_a_out_of_band`
       asserts the out-of-band label on a public-exploit event and on an observed-attacks
-      event.
+      event;
+      `test/measure/history/test_defense.py::test_a_public_exploit_makes_a_waiting_patch_published`
+      asserts it on a fix published at a public exploit's adoption, and
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      asserts its absence when P is adopted with X.
     relationships:
     - rel_type: implements
       spec_id: CEH-03-010
@@ -839,20 +849,24 @@ groups:
     priority: MUST_NOT
     kind: project
     statement: >-
-      The layer MUST NOT derive a participant's event from a status an entry carries as
-      a recommendation or an offer.
+      The layer MUST NOT derive an event from a status or case reference carried in a
+      recommendation, an offer, or an offer's answer.
     rationale: >-
       An entry recommending an actor for a case carries a whole participant object for
       an actor that is not yet in the case, at `RM.START`. In the committed recordings
       that object appears several entries before the actor's real record, so a layer
       that read every participant-shaped object would date the actor's first event to
       before it was invited, and would give a recommendation a vendor-awareness slot.
+      A reference offer carries its reference too (CM-34-005).
     verification: >-
       `test/measure/history/test_derive.py::test_a_recommended_participant_yields_no_event_before_its_own_record`
       builds a ledger whose recommendation precedes the actor's own record and asserts
       its first event is dated to that record;
       `test/measure/history/test_recordings.py::test_the_recommended_vendor_in_rccv_extension_is_dated_to_its_own_record`
-      asserts it on a recording.
+      asserts it on a recording;
+      `test/measure/history/test_defense.py::test_an_offer_and_its_admission_emit_only_at_the_add_entry`
+      and `test/measure/history/test_defense.py::test_a_declined_offer_emits_nothing`
+      assert that a reference offer and its answer yield no defensive fact.
     relationships:
     - rel_type: refines
       spec_id: CEH-04-001
@@ -1017,23 +1031,32 @@ groups:
     kind: project
     adr:
     - ADR-0226
+    - ADR-0236
     statement: >-
       The layer MUST keep every public-state observation beside the events. An
       observation is a basis a status states, or a flag a status raises with no basis
-      that its author had not raised before. Each is kept once per author, signal and
-      basis. It carries its author, its entry's log index and clocks, and the embargo in
-      force before that entry.
+      that its author had not raised before. Each is kept once per author, own
+      account or not, signal and basis. It carries its author, whether it is
+      the author's own account (a participant status of the author's, in an
+      entry the author sent), its entry's log index and clocks, and the
+      embargo in force before that entry.
     rationale: >-
       A participant's status is ledgered on receipt, before any adoption, and a
       basis is its sender's observation, kept beside the others (RSH-09-016,
       SDO-03-014). A breach needs the embargo in force when it arrived. A flag
       an author already raised, or a basis its reporter restates, says nothing
-      new. An adopted case status relays the
-      reporter's basis (RSH-09-018), so its author is the CASE_MANAGER relaying it.
+      new. An adopted case status relays the reporter's basis (RSH-09-018), so
+      its author is the CASE_MANAGER, and a status another actor sent naming a
+      participant is not that participant's account: only its own status, in
+      an entry it sent, is (ADR-0236).
     verification: >-
       `test/measure/history/test_public_state_basis.py::test_every_basis_and_every_flag_raised_with_none_is_an_observation`
       asserts a sender's basis, a status raising P with none, and the adoption's
-      basis are all kept with their authors and embargo;
+      basis are all kept with their authors and embargo, and that only the
+      adoption's is not its author's own account;
+      `test/measure/history/test_public_state_basis.py::test_a_case_status_basis_does_not_hide_its_authors_own_account`
+      asserts a case status's basis does not hide the same basis in its
+      author's own status;
       `test/measure/history/test_public_state_basis.py::test_a_flag_already_raised_adds_no_observation_without_a_basis`
       asserts a repeated flag adds nothing while a basis for an unraised flag is
       kept;
@@ -1205,6 +1228,141 @@ groups:
       spec_id: CEH-04-010
     adr:
     - ADR-0230
+  - id: CEH-04-029
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The layer MUST emit one mitigation-available event from the first admitted case
+      reference tagged `mitigation`, and one detection-available event from the first
+      tagged `signature`. Visibility does not matter. An admitted reference is the
+      CASE_MANAGER's `Add(CaseReference)` entry.
+    rationale: >-
+      A mitigation matters before it is public: a workaround the participants hold
+      during an embargo protects the participants that deploy it. A later reference
+      of the same tag adds nothing the case did not already hold. A mitigation
+      written as a case Note is a private reference to the Note (CM-05-027), so it
+      counts the same way.
+    verification: >-
+      `test/measure/history/test_defense.py::test_only_the_first_tagged_reference_is_available`
+      admits two references of each tag and asserts one event at the first;
+      `test/measure/history/test_defense.py::test_a_mitigation_written_as_a_note_is_available`
+      asserts it for a reference to a Note;
+      `test/measure/history/test_defense.py::test_a_tagged_reference_with_no_known_visibility_is_available_only`
+      and `test/measure/history/test_defense.py::test_an_unreadable_added_reference_is_reported`
+      assert what an unreadable reference yields and that it is reported;
+      `test/measure/history/test_defense.py::test_a_bare_string_rel_names_its_tag` and
+      `test/measure/history/test_defense.py::test_a_reference_naming_no_known_tag_yields_and_reports_nothing`
+      assert how the tag is read from the Link's `rel`.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CM-34-005
+  - id: CEH-04-030
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The layer MUST emit one mitigation-published event from the first admitted public
+      reference tagged `mitigation`, and one detection-published event from the first
+      tagged `signature`. A public reference is `public_not_disclosing` or
+      `public_disclosing`.
+    rationale: >-
+      A published defense is a fact apart from public awareness: a hardening advisory
+      or a detection signature can be public while no adversary could reproduce the
+      vul from it, so either can come before public awareness (CM-05-022).
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_later_public_reference_publishes_without_a_second_available`
+      asserts one published event at the first public reference after a private one;
+      `test/measure/history/test_defense.py::test_a_non_disclosing_mitigation_is_published_before_public_awareness`
+      asserts a mitigation published before public awareness.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CM-05-022
+  - id: CEH-04-031
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The layer MUST emit one fix-published event, naming the first admitted public case
+      reference tagged `patch`. The event takes the later of that reference's entry and
+      the entry of the case status that first raises P or X.
+    rationale: >-
+      A fix published is the vul and its fix both public, so a silent patch counts
+      once the vul is public. Public awareness comes only from the case status the
+      CASE_MANAGER adopts, never from a reference. A public exploit with the public
+      unaware is an ephemeral state whose next event must be public awareness
+      (CSB-17-012), so it implies public awareness even where the ledger never records
+      it, as the sequences place a forced event (CEH-05-009).
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_silent_public_patch_is_published_when_the_case_becomes_public`,
+      `test/measure/history/test_defense.py::test_a_public_patch_after_public_awareness_is_published_at_its_entry`,
+      `test/measure/history/test_defense.py::test_a_private_patch_is_never_published`,
+      `test/measure/history/test_defense.py::test_a_public_exploit_makes_a_waiting_patch_published`,
+      `test/measure/history/test_defense.py::test_p_and_x_raised_together_release_the_patch_as_public_awareness`
+      and
+      `test/measure/history/test_defense.py::test_a_case_created_public_publishes_a_patch_at_its_entry`
+      assert the entry the event takes in each order.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-03-012
+  - id: CEH-04-032
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      For a first public reference with no earlier one of its tag, the layer MUST emit
+      both events from its entry, the available event first.
+    rationale: >-
+      A published defense is also available to the participants, so a history that
+      holds the published fact holds the available fact no later.
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_first_public_reference_is_available_then_published`
+      admits one public reference tagged `mitigation` and `signature` and asserts the
+      four events in order at its entry.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-012
+  - id: CEH-04-034
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The defensive facts one entry records MUST come in the order mitigation events,
+      detection events, fix published, whatever order the reference lists its tags in.
+    rationale: >-
+      A Link's `rel` values are a set, so the order of the facts one entry records
+      is fixed by kind, not by how the reference spells its tags.
+    verification: >-
+      `test/measure/history/test_defense.py::test_one_reference_emits_its_facts_in_order_all_of_the_case`
+      lists the tags `patch`, `signature`, `mitigation` and asserts the five events in
+      kind order.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-012
+  - id: CEH-04-033
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      A mitigation-available, mitigation-published, detection-available,
+      detection-published or fix-published event MUST belong to the case and name
+      the admitted case reference it was read from.
+    rationale: >-
+      A fix published at the entry that makes the case public was caused by an
+      earlier reference, so the entry alone does not say which reference it was.
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_defensive_fact_belongs_to_the_case_with_its_entrys_clocks`,
+      `test/measure/history/test_defense.py::test_a_defensive_fact_must_name_its_reference`
+      and `test/measure/history/test_defense.py::test_only_a_defensive_fact_names_a_reference`.
+    relationships:
+    - rel_type: implements
+      spec_id: CEH-03-004
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -1453,20 +1611,22 @@ groups:
     kind: project
     statement: >-
       Hand-built ledger fixtures MUST cover an end-time embargo exit, a declined
-      invitation, a timed-out invitation, and a Vendor-less Deployer.
+      invitation, a timed-out invitation, a Vendor-less Deployer, and an admitted tagged
+      case reference.
     rationale: >-
-      No committed recording holds any of the four. Every recording's embargo ends
-      early with a termination cause, every consent row is agreed, invited or
-      uninvited, and the one recording with a deployer gives that actor the Vendor role
-      too. Without fixtures, the requirements on end-time exits, on the three consent
-      answers and on an unprojectable participant pass with nothing exercising them,
-      which is how a derivation bug survives a green suite.
+      No committed recording holds any of the five. Every embargo ends early with a
+      cause, every consent row is agreed, invited or uninvited, the one deployer is a
+      Vendor too, and no recording admits a case reference. Without fixtures, the
+      requirements on these shapes pass with nothing exercising them, which is how a
+      derivation bug survives a green suite.
     verification: >-
       `test/measure/history/test_derive.py` holds the end-time exit, declined and
       timed-out invitation fixtures and asserts the event, the label and the bounding
-      deadline each one calls for, and
+      deadline each one calls for,
       `test/measure/sequences/test_project.py::test_a_deployer_without_the_vendor_role_is_unprojectable_with_a_reason`
-      holds the Vendor-less Deployer and asserts it is reported unprojectable.
+      holds the Vendor-less Deployer and asserts it is reported unprojectable, and
+      `test/measure/history/test_defense.py` holds the tagged-reference fixtures and
+      asserts each defensive fact CEH-04-029 to CEH-04-033 call for.
     relationships:
     - rel_type: extends
       spec_id: CEH-06-001
@@ -1801,7 +1961,7 @@ groups:
       The layer MUST NOT judge an interval against a limit.
     rationale: >-
       The query states facts, so one interval serves every reader. Judging an
-      interval acceptable is a duty profile's job (CEH-10-003), with limits that the
+      interval acceptable is a benchmark profile's job (CEH-11-003), with limits that the
       profile's source sets. A limit built into the query would become the number
       every case is judged by.
     verification: >-
@@ -2699,36 +2859,138 @@ groups:
     - rel_type: refines
       spec_id: CEH-09-022
 - id: CEH-10
-  title: Duty Profiles
+  title: Reading an Ordering Desideratum
   specs:
   - id: CEH-10-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read an ordering desideratum A ≺ B as ¬(B ≺ A), broken only
+      when B occurs while A has not yet occurred. So A before B, a tie, A without B,
+      and neither event all meet it.
+    rationale: >-
+      The goal behind A ≺ B is that B does not come first, so it fails at the moment B
+      occurs while A has not. An optional event, such as a mitigation, may never occur
+      in the history a desideratum prefers, and a strict reading would break it there.
+      An event that never occurs is placed after every event that does.
+    verification: >-
+      `test/measure/baselines/test_walk.py::test_a_before_b_holds_unless_b_comes_first`
+      scores one history of each kind and asserts A before B, a tie, A only and
+      neither met, and B before A and B only broken.
+    adr:
+    - ADR-0227
+  - id: CEH-10-002
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read a group on the left, (A₁ ∨ A₂) ≺ B, as broken only when
+      B occurs while no member has occurred. The group orders its first member.
+    rationale: >-
+      A fallback desideratum such as "a fix or a mitigation before public awareness"
+      keeps a fallback's credit only under this reading. The conjunction
+      ¬(B ≺ A₁) ∧ ¬(B ≺ A₂) is a different claim, that no member follows B, and it
+      breaks the history that has only the fallback.
+    verification: >-
+      `test/measure/baselines/test_walk.py::test_a_group_on_the_left_orders_its_first_member`
+      asserts F ≺ P and (F ∨ M) ≺ P give a fix-first history 2 credits, a
+      mitigation-only history 1 and a history with neither 0;
+      `test/measure/baselines/test_walk.py::test_a_group_is_not_the_conjunction_of_its_members`
+      asserts a mitigation first and a fix after P meets the group and breaks the
+      conjunction.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0227
+  - id: CEH-10-003
+    priority: MUST
+    kind: project
+    statement: >-
+      In a recorded history, two events MUST tie only when one ledger entry records
+      both or a chance-model rule places one at the other's entry. Events of separate
+      entries are ordered by log index, however close their times.
+    rationale: >-
+      The ledger does not group the entries of one act, so a cascade that one message
+      starts is several entries. Whether B followed A within a bounded time is a path
+      preference with an allowance, such as the 24-hour allowance of ADR-0226, and a
+      time window here would count that gap twice.
+    verification: >-
+      `test/measure/scoring/test_scope.py::test_events_of_separate_entries_are_ordered_by_log_index`
+      asserts a recorded fix ready in the entry before public awareness meets F ≺ P,
+      one in the entry after it breaks F ≺ P whether a minute or no time passed
+      between the two entries, and one entry recording both meets it;
+      `test/measure/scoring/test_scope.py::test_a_vendor_made_aware_by_publication_is_aware_at_publication`
+      asserts a model rule places a forced event at the entry of the event that
+      forced it, so the two are one step of the walk's history.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0227
+  - id: CEH-10-004
+    priority: MUST
+    kind: project
+    statement: >-
+      Every measure that reads a desideratum MUST use the reading of CEH-10-001 and
+      CEH-10-002, for every desideratum of the catalog. These are the chance walk, the
+      implication search, the baselines, the case scores and case advice.
+    rationale: >-
+      One reading serves every desideratum, so a consumer never asks which reading a
+      desideratum takes, and the implication search never compares unlike claims.
+      The twelve's baselines are unchanged, in the current model and the 2021 report's.
+      One added desideratum does change: Ac_i ≺ F_i has baseline 1, since the walk
+      makes a fix ready only after acceptance.
+    verification: >-
+      `test/measure/baselines/test_desiderata.py::test_a_tie_in_the_walk_meets_both_orders`
+      asserts a one-vendor walk step that emits two ordered events meets each order
+      in the solved table every consumer reads;
+      `test/measure/baselines/test_walk.py::test_the_implication_search_reads_a_tie_as_met`
+      asserts the reachable ends, which the implication search and a case
+      score's best and worst read, meet a tie;
+      `test/measure/action_rules/test_expectations.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
+      asserts the expectation check reads a desideratum as settled once its
+      earlier event has occurred, and a group as open until a member or the
+      later event has;
+      `test/measure/advice/test_judgment.py::test_a_group_on_the_left_needs_any_one_of_its_members`
+      asserts case advice asks for any one member of a group.
+    relationships:
+    - rel_type: extends
+      spec_id: CEH-10-001
+    - rel_type: extends
+      spec_id: CEH-10-002
+    adr:
+    - ADR-0227
+- id: CEH-11
+  title: Benchmark Profiles
+  specs:
+  - id: CEH-11-001
     priority: MUST
     kind: project
     adr:
     - ADR-0239
     statement: >-
-      The layer MUST read a duty profile against one participant's case event
-      history and give each entry of the profile one verdict.
+      The layer MUST read a benchmark profile against one participant's case
+      event history and give each entry of the profile one verdict.
     rationale: >-
-      A maker checks its own case against a list of duties, such as those of the
-      EU Cyber Resilience Act, and reads which ones the case met or missed. One
-      verdict per entry lets a reader find each duty's answer without reading the
-      others.
+      A maker checks its own case against a list of rules, such as the
+      obligations of the EU Cyber Resilience Act, and reads which ones the case
+      met or missed. One verdict per entry lets a reader find each rule's answer
+      without reading the others.
     verification: >-
       `test/measure/profiles/test_verdicts.py::test_a_reading_gives_one_verdict_per_entry_with_its_margin`
       asserts one verdict per entry in the profile's order, and
       `test/measure/profiles/test_cra.py::test_each_judged_entry_against_a_case_that_goes_well_and_one_that_does_not`
       judges each CRA entry that has a verdict against two case histories.
-  - id: CEH-10-002
+  - id: CEH-11-002
     priority: MUST
     kind: project
     adr:
     - ADR-0239
     statement: >-
-      A duty profile MUST be data that the layer validates, so that a new profile
-      needs no code change.
+      A benchmark profile MUST be data that the layer validates, so that a new
+      profile needs no code change.
     rationale: >-
-      A second list of duties is likely, such as a CVD program's own policy, NIS2
+      A second list of rules is likely, such as a CVD program's own policy, NIS2
       or ISO/IEC 29147. If each list were code, each would copy the verdict rules
       or force a change to them.
     verification: >-
@@ -2738,8 +3000,8 @@ groups:
       that the CRA profile reads back equal from its JSON form.
     relationships:
     - rel_type: refines
-      spec_id: CEH-10-001
-  - id: CEH-10-003
+      spec_id: CEH-11-001
+  - id: CEH-11-003
     priority: MUST
     kind: project
     adr:
@@ -2748,12 +3010,13 @@ groups:
       A limit entry MUST judge the signed interval from its start event to its end
       event against its bounds, on the clock it names.
     rationale: >-
-      A duty can ask for an event soon after another, such as a fix soon after the
-      vendor learns, or no sooner than a time after it. An upper bound beside a
+      A rule can ask for an event soon after another, such as a fix soon after
+      the vendor learns, or no sooner than a time after it. An upper bound beside a
       lower bound caps how long publication may trail a fix, which the desiderata
       alone cannot say. The clock matters, because a vendor's own awareness is the
-      time it claims, not the CASE_MANAGER's commit stamp. A limit has a lower
-      bound, an upper bound or both.
+      time it claims, not the CASE_MANAGER's commit stamp. An end may be an event a
+      desideratum orders or another kind the history holds, such as a fix
+      published.
     verification: >-
       `test/measure/profiles/test_verdicts.py::test_an_upper_bound_gives_each_verdict`,
       `test/measure/profiles/test_verdicts.py::test_a_lower_bound_gives_each_verdict`
@@ -2761,44 +3024,53 @@ groups:
       `test/measure/profiles/test_verdicts.py::test_both_bounds_cap_how_long_publication_trails_a_fix`
       assert met, missed, open, does not apply and unknown for each kind of bound;
       `test/measure/profiles/test_verdicts.py::test_a_limit_on_claimed_times_reads_the_claimed_times`
-      that a limit reads the clock it names.
+      that a limit reads the clock it names, and
+      `test/measure/profiles/test_verdicts.py::test_a_limit_to_a_kind_of_the_historys_own_is_judged`
+      that a limit may end at a kind of the history's own.
     relationships:
     - rel_type: depends_on
       spec_id: CEH-07-001
-  - id: CEH-10-004
+  - id: CEH-11-004
     priority: MUST
     kind: project
     adr:
     - ADR-0239
     statement: >-
-      An ordering entry MUST be met only when its desideratum's first event is
-      recorded before its second, by log order.
+      An ordering entry MUST be missed only when its desideratum's second event
+      comes before its first, by log order, as CEH-10-001 reads a desideratum.
     rationale: >-
-      The desiderata are scored by log order, and a profile's verdict must agree
-      with the desideratum's margin over the same recorded events. One entry that
-      records both events gives neither event first, so it does not meet the
-      ordering.
+      Every measure reads a desideratum one way (CEH-10-004), and a profile's
+      verdict must agree with the desideratum's margin over the same events. A tie
+      in one entry, or the first event without the second, meets it. With neither
+      event, it is open until a close stops the second from being recorded.
     verification: >-
       `test/measure/profiles/test_verdicts.py::test_an_ordering_gives_each_verdict`
       asserts each verdict of an ordering,
-      `test/measure/profiles/test_verdicts.py::test_an_ordering_reads_log_order_so_one_entry_recording_both_misses`
-      that a tie misses it, and
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_reads_one_entry_recording_both_as_a_tie_that_meets_it`
+      that a tie meets it,
+      `test/measure/profiles/test_verdicts.py::test_an_ordering_is_met_once_a_close_stops_its_second_event`
+      that a close stopping its second event meets it, and
       `test/measure/profiles/test_verdicts.py::test_an_ordering_ignores_commit_stamps_that_run_backwards`
       that log order decides it, and
       `test/measure/profiles/test_verdicts.py::test_an_ordering_reads_the_recorded_events_as_the_margin_does`
       that the verdict reads the desideratum's margin.
-  - id: CEH-10-005
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-10-001
+    - rel_type: depends_on
+      spec_id: CEH-10-004
+  - id: CEH-11-005
     priority: MUST
     kind: project
     adr:
     - ADR-0239
     statement: >-
       An entry MUST NOT apply to a participant that does not hold its role, or
-      to a case that has not recorded its conditions.
+      to a case that does not have its conditions.
     rationale: >-
-      A duty is the maker's, not every participant's, and some duties apply only
+      A rule is the maker's, not every participant's, and some rules apply only
       in some cases, such as one about an embargo that ends on its own terms. A
-      verdict for a participant or a case that a duty does not cover would count
+      verdict for a participant or a case that a rule does not cover would count
       against it unfairly.
     verification: >-
       `test/measure/profiles/test_verdicts.py::test_a_participant_without_the_role_has_no_case_to_answer`,
@@ -2806,7 +3078,7 @@ groups:
       `test/measure/profiles/test_cra.py::test_a_reporter_has_no_case_to_answer_even_for_unjudged_duties`
       and
       `test/measure/profiles/test_verdicts.py::test_an_entry_does_not_apply_until_its_condition_is_recorded`.
-  - id: CEH-10-006
+  - id: CEH-11-006
     priority: MUST
     kind: project
     adr:
@@ -2815,28 +3087,28 @@ groups:
       Each profile's docs fragment MUST state that a verdict says the case
       evidence is consistent with an entry, not that a maker is compliant.
     rationale: >-
-      A case records what its participants told the case, not all that a maker
-      did, and a recorded event can have a cause the entry does not name. A reader
+      A case holds what its participants told the case, not all that a maker did,
+      and a case event can have a cause the entry does not name. A reader
       who took a verdict as a finding of compliance would trust it too much.
     verification: >-
       `test/measure/profiles/test_pages.py::test_the_fragment_says_a_verdict_is_not_compliance`.
-  - id: CEH-10-007
+  - id: CEH-11-007
     priority: MUST
     kind: project
     adr:
     - ADR-0239
     statement: >-
-      An entry that needs an event no case records MUST give no verdict and name
+      An entry that needs an event no case holds MUST give no verdict and name
       each such event.
     rationale: >-
-      Some duties end at an event outside the case, such as a report to an
+      Some rules end at an event outside the case, such as a report to an
       authority. Listing them with the missing event shows a reader what the case
       cannot judge, and gives a proposal the event to ask for.
     verification: >-
       `test/measure/profiles/test_cra.py::test_an_entry_needing_an_unrecorded_event_gives_no_verdict`
       and
       `test/measure/profiles/test_cra.py::test_each_kind_of_missing_event_is_named`.
-  - id: CEH-10-008
+  - id: CEH-11-008
     priority: MUST
     kind: project
     adr:
@@ -2853,3 +3125,40 @@ groups:
       `test/measure/profiles/test_pages.py::test_the_committed_fragments_are_current`
       and
       `test/measure/profiles/test_pages.py::test_the_check_fails_when_the_fragment_and_the_profile_differ`.
+  - id: CEH-11-009
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      Each profile's docs fragment MUST list, beside each entry, the facts it
+      assumes that no case holds.
+    rationale: >-
+      A rule can turn on a fact outside the case, such as the vendor being a
+      manufacturer under the law, and a verdict is read as if that fact were true.
+      Showing it lets a reader discard a verdict for a vendor the rule does not
+      bind, rather than read a miss the source never asked for.
+    verification: >-
+      `test/measure/profiles/test_cra.py::test_each_entry_assumes_the_vendor_is_a_party_the_cra_binds`
+      asserts every CRA entry assumes the vendor is a party the CRA binds,
+      `test/measure/profiles/test_cra.py::test_an_assumption_leaves_the_verdict_as_the_events_give_it`
+      that an assumption leaves the verdict as the events give it, and
+      `test/measure/profiles/test_pages.py::test_the_cra_fragment_lists_every_entry_in_plain_words`
+      that the fragment prints each one.
+  - id: CEH-11-010
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0239
+    statement: >-
+      A limit entry whose sources set no number MUST give no verdict and say that
+      its source sets no time limit.
+    rationale: >-
+      A source can ask for an act "without delay" and set no number. Listing the
+      rule keeps it in view, and the profile states no number its source does not,
+      so it never judges a case by a deadline it invented.
+    verification: >-
+      `test/measure/profiles/test_verdicts.py::test_a_limit_its_sources_set_no_number_for_gives_no_verdict`
+      asserts a limit with no bound gives no verdict whatever the case holds, and
+      `test/measure/profiles/test_cra.py::test_an_obligation_with_no_time_limit_gives_no_verdict`
+      that each CRA entry with no number gives none.

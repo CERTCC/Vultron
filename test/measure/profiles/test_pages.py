@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The duty profiles' generated docs: one command builds them, and a check
-fails when a committed fragment differs from its profile (CEH-10-008,
+fails when a committed fragment differs from its profile (CEH-11-008,
 ADR-0128)."""
 
 from datetime import timedelta
@@ -19,9 +19,12 @@ from pathlib import Path
 
 import pytest
 
+from vultron.measure.baselines import EventKind
 from vultron.measure.profiles import CRA
 from vultron.measure.profiles.pages import (
+    EVENT_WORDS,
     FRAGMENTS,
+    ISSUES,
     ROOT,
     VERDICT_MEANING,
     WRITE_COMMAND,
@@ -42,14 +45,14 @@ def _rows(text: str) -> list[list[str]]:
     return [[c.strip() for c in row.split("|")[1:-1]] for row in rows[1:]]
 
 
-@pytest.mark.spec("CEH-10-008")
+@pytest.mark.spec("CEH-11-008")
 def test_the_committed_fragments_are_current() -> None:
     """The committed fragments equal what the command builds from the
     current profiles; run the command if not."""
     assert stale_fragments() == [], f"run {WRITE_COMMAND}"
 
 
-@pytest.mark.spec("CEH-10-008")
+@pytest.mark.spec("CEH-11-008")
 def test_the_check_fails_when_the_fragment_and_the_profile_differ(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -65,14 +68,22 @@ def test_the_check_fails_when_the_fragment_and_the_profile_differ(
     assert f"leftover: {leftover}; no longer built, delete it" in err
 
 
-@pytest.mark.spec("CEH-10-008")
+@pytest.mark.spec("CEH-11-008")
 def test_a_changed_profile_changes_its_fragment() -> None:
     """The fragment is built from the profile, so a changed entry shows."""
     first = CRA.entries[0]
     changed = CRA.model_copy(
         update={
             "entries": (
-                first.model_copy(update={"citation": "Article 99(9)"}),
+                first.model_copy(
+                    update={
+                        "sources": (
+                            first.sources[0].model_copy(
+                                update={"citation": "Article 99(9)"}
+                            ),
+                        )
+                    }
+                ),
                 *CRA.entries[1:],
             )
         }
@@ -85,29 +96,65 @@ def test_the_cra_fragment_lists_every_entry_in_plain_words() -> None:
     rows = _rows(built_fragments()[_CRA_FRAGMENT])
     assert [row[0] for row in rows] == [e.summary for e in CRA.entries]
     for row, entry in zip(rows, CRA.entries, strict=True):
-        assert row[1:3] == [entry.strength.value, entry.citation]
+        assert row[1:3] == [
+            "; ".join(s.legal_force.value for s in entry.sources),
+            "; ".join(s.citation for s in entry.sources),
+        ]
+        for fact in entry.assumes:
+            assert fact.name[1:] in row[4]
         if entry.needs:
-            assert row[4].startswith("No verdict: no case records ")
+            assert row[5].startswith("No verdict: no case event shows ")
             for event in entry.needs:
-                assert event.name in row[4]
+                assert event.name in row[5]
+        elif entry.unlimited:
+            assert row[5] == "No verdict: the cited text sets no time limit."
         else:
-            assert row[4] == "A verdict."
+            assert row[5] == "A verdict."
+
+
+def test_the_fragment_uses_no_formal_notation() -> None:
+    """The crosswalk pages name each event in words (#7226)."""
+    text = built_fragments()[_CRA_FRAGMENT]
+    assert "$" not in text
+    assert "\\ev" not in text
+
+
+def test_every_ordered_event_has_words() -> None:
+    """A second profile may order any event, so each has its words."""
+    assert set(EVENT_WORDS) == set(EventKind)
+
+
+def test_a_missing_fact_links_its_proposal() -> None:
+    """An event or an assumption a proposal would have the case hold links
+    that proposal's issue."""
+    text = built_fragments()[_CRA_FRAGMENT]
+    for number in (7271, 7272):
+        assert f"([#{number}]({ISSUES}/{number}))" in text
 
 
 def test_the_cra_fragment_states_its_limits_and_clocks_in_words() -> None:
     rows = {row[0]: row[3] for row in _rows(built_fragments()[_CRA_FRAGMENT])}
     early = rows[CRA.entry("early-warning").summary]
     assert early.startswith(
-        r"At most 24 hours from $\evA$ to an early warning"
+        "At most 24 hours from the vendor's own awareness that the "
+        "vulnerability is actively exploited to an early warning"
     )
-    assert early.endswith("on the times the senders claim.")
+    assert "on the times the senders claim." in early
     fix = rows[CRA.entry("fix-before-public").summary]
-    assert fix == r"The order $\evF_i \prec \evP$."
+    assert fix == (
+        "The order: fix ready, then public awareness. This check is the "
+        "profile's reading of the cited text."
+    )
     exit_ = rows[CRA.entry("embargo-ends-after-fix").summary]
-    assert exit_.endswith(r"Applies once the case records $\evExOwn$.")
+    assert (
+        "Applies once the case has the event embargo end on its own terms."
+        in exit_
+    )
+    quick = rows[CRA.entry("fix-without-delay").summary]
+    assert quick.startswith("No time limit from vendor awareness to fix ready")
 
 
-@pytest.mark.spec("CEH-10-006")
+@pytest.mark.spec("CEH-11-006")
 def test_the_fragment_says_a_verdict_is_not_compliance() -> None:
     """A reader of any profile's page learns what a verdict does not say."""
     for text in built_fragments().values():

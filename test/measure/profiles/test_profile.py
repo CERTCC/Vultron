@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """A profile is data: a second one needs no code, and a malformed one is
-refused at construction (CEH-10-002, ADR-0239)."""
+refused at construction (CEH-11-002, ADR-0239)."""
 
 import json
 from datetime import timedelta
@@ -28,10 +28,13 @@ from test.measure.profiles._cases import (
     history,
     public,
 )
+from vultron.measure.history import EventKind as RecordKind
 from vultron.measure.profiles import (
     CRA,
+    LegalForce,
     LimitCheck,
     Profile,
+    ProfileEntry,
     UnrecordedEvent,
     Verdict,
     evaluate_profile,
@@ -48,8 +51,12 @@ _SECOND = json.dumps(
                 "key": "coordinator-informs-vendor",
                 "summary": "The coordinator's vendor is aware within a day.",
                 "role": "vendor",
-                "strength": "duty",
-                "citation": "Section 1",
+                "sources": [
+                    {
+                        "citation": "Section 1",
+                        "legal_force": "binding provision",
+                    }
+                ],
                 "check": {
                     "type": "limit",
                     "start": "Va",
@@ -61,8 +68,9 @@ _SECOND = json.dumps(
                 "key": "aware-before-public",
                 "summary": "The vendor is aware before the public.",
                 "role": "vendor",
-                "strength": "expectation",
-                "citation": "Section 2",
+                "sources": [
+                    {"citation": "Section 2", "legal_force": "recital"}
+                ],
                 "check": {
                     "type": "ordering",
                     "desideratum": r"$\evV \prec \evP$",
@@ -72,8 +80,12 @@ _SECOND = json.dumps(
                 "key": "advisory",
                 "summary": "The vendor publishes an advisory.",
                 "role": "vendor",
-                "strength": "duty",
-                "citation": "Section 3",
+                "sources": [
+                    {
+                        "citation": "Section 3",
+                        "legal_force": "binding provision",
+                    }
+                ],
                 "unrecorded": [{"name": "an advisory"}],
             },
         ],
@@ -86,8 +98,9 @@ def _entry(**fields: object) -> dict[str, object]:
         "key": "entry",
         "summary": "An entry.",
         "role": "vendor",
-        "strength": "duty",
-        "citation": "Somewhere",
+        "sources": [
+            {"citation": "Somewhere", "legal_force": "binding provision"}
+        ],
         **fields,
     }
 
@@ -96,7 +109,7 @@ def _limit(**fields: object) -> dict[str, object]:
     return {"type": "limit", "start": "V", "end": "F", **fields}
 
 
-@pytest.mark.spec("CEH-10-002")
+@pytest.mark.spec("CEH-11-002")
 def test_a_second_profile_is_read_from_data_with_no_code_change(
     tmp_path: Path,
 ) -> None:
@@ -118,23 +131,23 @@ def test_a_second_profile_is_read_from_data_with_no_code_change(
     assert second.key != CRA.key
 
 
-@pytest.mark.spec("CEH-10-002")
+@pytest.mark.spec("CEH-11-002")
 def test_a_profile_round_trips_through_json() -> None:
     """A profile written as JSON reads back equal, its limits as ISO 8601
     durations in canonical form (DUR-05-002, DUR-03-001)."""
     written = CRA.model_dump_json()
-    early = json.loads(written)["entries"][5]
-    assert (early["key"], early["check"]["at_most"]) == (
-        "early-warning",
-        "P1D",
+    (early,) = (
+        entry
+        for entry in json.loads(written)["entries"]
+        if entry["key"] == "early-warning"
     )
+    assert early["check"]["at_most"] == "P1D"
     assert Profile.model_validate_json(written) == CRA
 
 
 @pytest.mark.parametrize(
     ("check", "match"),
     [
-        pytest.param(_limit(), "lower bound, an upper bound", id="no-bound"),
         pytest.param(
             _limit(at_least="P2D", at_most="P1D"),
             "above the upper bound",
@@ -214,6 +227,70 @@ def test_a_condition_must_be_a_recorded_kind() -> None:
                     _entry(conditions=["Rp"], unrecorded=[{"name": "x"}])
                 ],
             }
+        )
+
+
+@pytest.mark.spec("CEH-11-010")
+def test_a_limit_with_no_bound_is_an_entry_whose_source_sets_no_number() -> (
+    None
+):
+    """A limit may name its interval with no number, as "without delay"
+    does; its entry is unlimited, and a bounded one is not."""
+    profile = Profile.model_validate(
+        {
+            "key": "p",
+            "title": "P",
+            "source": "S",
+            "entries": [
+                _entry(key="no-number", check=_limit()),
+                _entry(key="a-day", check=_limit(at_most="P1D")),
+            ],
+        }
+    )
+    assert profile.entry("no-number").unlimited
+    assert not profile.entry("a-day").unlimited
+
+
+def test_a_limit_may_end_at_a_kind_of_the_historys_own() -> None:
+    """A defensive fact, such as a fix published, is a kind the history
+    holds that no desideratum orders, and a limit may run to it."""
+    limit = LimitCheck.model_validate(_limit(start="F", end="fix_published"))
+    assert limit.end == RecordKind.FIX_PUBLISHED
+    with pytest.raises(ValidationError, match="two different"):
+        LimitCheck.model_validate(
+            _limit(start="embargo_start", end="E", at_most="P1D")
+        )
+
+
+def test_an_entry_names_each_source_with_its_legal_force() -> None:
+    """An entry may rest on several texts, each with its own legal force,
+    and needs at least one."""
+    entry = ProfileEntry.model_validate(
+        _entry(
+            sources=[
+                {"citation": "Article 1", "legal_force": "binding provision"},
+                {
+                    "citation": "Paragraph 2",
+                    "legal_force": "Commission guidance",
+                },
+            ],
+            unrecorded=[{"name": "x"}],
+        )
+    )
+    assert [s.legal_force for s in entry.sources] == [
+        LegalForce.BINDING_PROVISION,
+        LegalForce.COMMISSION_GUIDANCE,
+    ]
+    with pytest.raises(ValidationError, match="at least 1"):
+        ProfileEntry.model_validate(
+            _entry(sources=[], unrecorded=[{"name": "x"}])
+        )
+    with pytest.raises(ValidationError, match="legal_force"):
+        ProfileEntry.model_validate(
+            _entry(
+                sources=[{"citation": "A", "legal_force": "duty"}],
+                unrecorded=[{"name": "x"}],
+            )
         )
 
 

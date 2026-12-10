@@ -26,7 +26,10 @@ from test.support.act_runner import run_in_act
 from test.support.embargo_register import propose
 from test.support.future_dates import days_from_now
 from test.support.objects import authored_at, make
-from test.support.owner_decision import SEEDED_PROPOSAL_ID
+from test.support.owner_decision import (
+    SEEDED_PROPOSAL_ID,
+    index_seeded_proposals,
+)
 from test.support.received import received_event
 from vultron.adapters.driven.datalayer_sqlite import SqliteDataLayer
 from vultron.adapters.driven.sync_activity_adapter import SyncActivityAdapter
@@ -125,6 +128,8 @@ def _seed_revision(dl: SqliteDataLayer, case: VulnerabilityCase) -> str:
     dl.create(revision)
     propose(case, revision)
     dl.save(case)
+    # The proposal's Invite the owner's decision names (MSM-07-040).
+    index_seeded_proposals(dl, case.id_, revision.id_)
     return revision.id_
 
 

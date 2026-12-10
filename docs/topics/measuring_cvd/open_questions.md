@@ -109,13 +109,12 @@ We look forward to the "would you rather" discussions that these pairs start.
 ## When does a desideratum hold?
 
 A desideratum $a \prec b$ prefers $a$ before $b$.
-The measures today count it as met only when $a$ occurs in a step before the step in which $b$ occurs.
-Under that reading, a history in which $a$ and $b$ occur in one step fails the desideratum, and so does a history in which neither event occurs.
+The measures read it as met unless $b$ comes first ([ADR-0227](../../adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md)), so a tie and a history in which neither event occurs both meet it ([How a history meets a desideratum](what_makes_a_case_go_well.md#how-a-history-meets-a-desideratum)).
+The reading matters for an event that a case may never need, such as a mitigation: a fix that comes first can remove the need for a mitigation.
 
-The six events of the 2021 model all occur in a complete history, so this reading has rarely mattered.
-It matters for an event that a case may never need, such as a mitigation: a fix that comes first can remove the need for a mitigation.
-[ADR-0227](../../adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md), which is proposed, reads $a \prec b$ as met unless $b$ comes first.
-Until the measures use that reading, how a desideratum reads a tie or a missing event stays open.
+What stays open is the scope of such a desideratum.
+A history in which nothing happens meets every desideratum about the events that did not happen.
+Where that matters, the scope of the desideratum, not its reading, must leave such histories out.
 
 ---
 
@@ -252,6 +251,20 @@ Criteria other than a high median and a low variance can also apply.
 
 Accurate values for these weights and estimates will probably stay difficult to get.
 Equity in MPCVD can be a topic for groups such as the [FIRST Ethics SIG](https://www.first.org/global/sigs/ethics/){:target="_blank"}.
+
+---
+
+## Whom does a desideratum protect?
+
+Every desideratum in the catalog protects the users of the parties it concerns.
+A desideratum about one vendor protects that vendor's users, and a desideratum of only case-wide events protects every vendor's users ([Whom each desideratum protects](case_advice.md#whom-each-desideratum-protects)).
+So case advice groups the desiderata by whom they concern, and it has no separate tag for whom they protect.
+
+That stops being true when a desideratum protects someone other than the parties it concerns.
+A goal for each deploying organization, or a goal about credit for the reporter, would be the first such desideratum.
+When the first one appears, case advice gets a separate grouping by whom each desideratum protects.
+That grouping, like the grouping by whom a desideratum concerns, never weights desiderata or vendors.
+[Is the multi-party measure fair?](#is-the-multi-party-measure-fair) discusses why weights are hard to justify.
 
 ---
 

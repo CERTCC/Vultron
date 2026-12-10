@@ -21,9 +21,8 @@ from fractions import Fraction
 
 import pytest
 
-from test.measure.advice.cases import CASES, Case
-from test.measure.advice.pathologies import ALL_CASES
-from vultron.measure.advice.goals import GoalJudgment, Mark
+from test.measure.advice.cases import ALL_CASES, CASES, Case
+from vultron.measure.advice.goals import GoalJudgment, Mark, Move
 from vultron.measure.advice.judgment import (
     Group,
     Option,
@@ -55,6 +54,7 @@ from vultron.measure.baselines import (
     Event,
     EventKind,
     VendorDesideratum,
+    desiderata_readings,
     scope_desiderata,
 )
 from vultron.measure.standing import DesideratumStatus
@@ -106,6 +106,8 @@ def _option(label: int, *goals: GoalJudgment) -> OptionJudgment:
     return OptionJudgment(_LABELS[label], goals)
 
 
+@pytest.mark.spec("SHD-03-002")
+@pytest.mark.spec("SHD-03-001")
 @pytest.mark.spec("SHD-03-007")
 @pytest.mark.parametrize("case", ALL_CASES, ids=str)
 def test_each_option_gives_each_desideratum_of_the_case_one_of_the_six_states(
@@ -121,6 +123,27 @@ def test_each_option_gives_each_desideratum_of_the_case_one_of_the_six_states(
             in_play = goal.state is _S.IN_PLAY
             assert (goal.zone is not None) == in_play
             assert (goal.mark is not None) == in_play
+
+
+@pytest.mark.spec("SHD-03-001")
+@pytest.mark.parametrize("case", CASES, ids=str)
+def test_a_vendors_own_fix_changes_no_other_vendors_reading(
+    case: Case,
+) -> None:
+    """Each vendor's desiderata are read on its own projection of the case,
+    so a vendor's own fix or deployment changes its own reading and leaves
+    every other vendor's reading as it was."""
+    desiderata = case_desiderata(len(case.prefix.state.vendors))
+    before = desiderata_readings(case.prefix)
+    own = [m for m in case.options if m.event.kind in (_K.F, _K.D)]
+    assert own
+    for option in own:
+        after = desiderata_readings(case.prefix.then(option))
+        mine = [k for k in desiderata if k.vendor == option.event.vendor]
+        others = [k for k in desiderata if k.vendor != option.event.vendor]
+        assert others
+        assert any(after[k] != before[k] for k in mine), option.event
+        assert [after[k] for k in others] == [before[k] for k in others]
 
 
 @pytest.mark.spec("SHD-03-014")
@@ -224,7 +247,8 @@ def test_options_judged_on_different_desiderata_do_not_compare() -> None:
     ("goals", "no_harm"),
     [
         ((_met(_K1), _same(_K2)), True),
-        ((_in_play(_K1, Fraction(51, 100)), _same(_K2)), True),
+        ((_in_play(_K1, Fraction(51, 100)), _same(_K2)), False),
+        ((_in_play(_K1, Fraction(7, 10), Fraction(6, 10)), _same(_K2)), True),
         ((_met(_K1), _gone(_K2)), True),
         ((_met(_K1), _in_play(_K2, Fraction(49, 100))), True),
         ((_met(_K1), _in_play(_K2, Fraction(8, 10), Fraction(9, 10))), True),
@@ -235,12 +259,45 @@ def test_options_judged_on_different_desiderata_do_not_compare() -> None:
         ((_same(_K1), _gone(_K2)), False),
     ],
 )
-def test_a_no_harm_option_meets_or_raises_one_and_breaks_or_drops_none_a_zone(
+def test_a_no_harm_option_meets_or_improves_one_and_breaks_or_risks_none(
     goals: tuple[GoalJudgment, ...], no_harm: bool
 ) -> None:
-    """A desideratum that no longer applies is no loss, and no gain.  A fall
-    inside its zone is no harm; a fall to a lower zone is."""
+    """A desideratum that no longer applies is no loss, and no gain.  A move
+    inside its zone is neither gain nor harm; a move to another zone is."""
     assert is_no_harm(_option(0, *goals)) is no_harm
+
+
+@pytest.mark.spec("SHD-03-011")
+def test_an_option_that_raises_the_risk_to_any_goal_is_not_no_harm() -> None:
+    """Raising the risk to a desideratum, a move to a lower zone, is
+    recoverable, unlike breaking it, but the no-harm group still excludes
+    it: an option that meets one desideratum and raises the risk to another
+    is a trade-off, and gives the second up as raised risk."""
+    risked = _in_play(_K2, Fraction(6, 10), Fraction(7, 10))
+    option = _option(0, _met(_K1), risked)
+    assert risked.move is Move.RAISES_RISK
+    assert option.gives_up == (risked,)
+    assert not is_no_harm(option)
+    (placed,) = advise_judgments([option])
+    assert placed.group is Group.TRADE_OFF
+
+
+@pytest.mark.spec("SHD-03-011")
+def test_an_unbeaten_option_whose_only_gain_is_inside_a_zone_is_not_no_harm() -> (
+    None
+):
+    """An option that nothing beats and that is not neutral, since it moves a
+    desideratum to no longer applies, but whose only rise stays inside its
+    zone, gains nothing: it is a trade-off, not a no-harm option."""
+    lifts = _in_play(_K1, Fraction(51, 100))
+    option = _option(0, lifts, _gone(_K2))
+    assert lifts.mark is Mark.UP
+    assert lifts.move is None
+    assert option.gains == ()
+    assert not is_neutral(option)
+    assert not is_no_harm(option)
+    (placed,) = advise_judgments([option])
+    assert placed.group is Group.TRADE_OFF
 
 
 @pytest.mark.spec("SHD-03-011")
@@ -492,3 +549,23 @@ def test_a_desideratum_whose_first_event_has_happened_needs_nothing() -> None:
     assert [n.event for n in needed_events(later, _CASE.prefix)] == [
         Event(_K.F, 2)
     ]
+
+
+@pytest.mark.spec("CEH-10-004")
+def test_a_group_on_the_left_needs_any_one_of_its_members() -> None:
+    """``(F ∨ D) ≺ P`` lists each member as an alternative until one has
+    happened (ADR-0227): vendor 1's fix is in the history, so it needs
+    nothing; vendor 2 needs its fix or its deployment ahead of ``P``."""
+    from vultron.measure.baselines import FirstOf, ordering
+
+    template = _named(r"$\evF \prec \evP$")
+    group = FirstOf(frozenset({Event(_K.F, 1), Event(_K.D, 1)}))
+    either = template._replace(query=ordering(group, Event(_K.P)))
+    assert needed_events(VendorDesideratum(either, 1), _CASE.prefix) == ()
+    needed = needed_events(VendorDesideratum(either, 2), _CASE.prefix)
+    # Each member is asked of its own controller, in a fixed order.
+    assert [(n.event, n.controller) for n in needed] == [
+        (Event(_K.D, 2), vendor_controller(2)),
+        (Event(_K.F, 2), vendor_controller(2)),
+    ]
+    assert {n.ahead_of for n in needed} == {Event(_K.P)}

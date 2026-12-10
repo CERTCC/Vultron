@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """A profile read against one participant's case: one verdict per entry
-(ADR-0239, CEH-10).
+(ADR-0239, CEH-11).
 
 :func:`evaluate_profile` reads one case event history, at an as-of time the
 caller passes, for one participant, and gives each entry of the profile one
@@ -60,8 +60,10 @@ class EntryVerdict(BaseModel):
     Fields:
         key: The entry.
         verdict: Its verdict; ``None`` exactly when it needs an event no
-            case records (CEH-10-007).
-        needs: Each event the entry needs that no case records.
+            case holds (CEH-11-007), or limits an interval its sources set
+            no number for (CEH-11-010).
+        needs: Each event the entry needs that no case holds.
+        unlimited: Whether its sources set no number for its limit.
         margin: The signed margin the verdict was read from; ``None`` when
             no margin was read: no verdict, or one decided by role or
             condition alone.
@@ -72,15 +74,16 @@ class EntryVerdict(BaseModel):
     key: NonEmptyString
     verdict: Verdict | None = None
     needs: tuple[UnrecordedEvent, ...] = ()
+    unlimited: bool = False
     margin: DesideratumMargin | None = None
 
     @model_validator(mode="after")
-    def _no_verdict_exactly_when_it_needs_an_event(self) -> EntryVerdict:
-        """Refuse a verdict beside a needed event, or neither."""
-        if (self.verdict is None) != bool(self.needs):
+    def _no_verdict_exactly_when_it_cannot_judge(self) -> EntryVerdict:
+        """Refuse a verdict beside a reason for none, or neither."""
+        if (self.verdict is None) != (bool(self.needs) or self.unlimited):
             raise ValueError(
                 "an entry has no verdict exactly when it needs an event no "
-                "case records"
+                "case holds or its sources set no number for its limit"
             )
         return self
 
@@ -121,7 +124,7 @@ class ProfileReading(BaseModel):
 def held_roles(history: CaseEventHistory, participant: str) -> set[CVDRole]:
     """Every CVD role *participant* holds at an entry of *history* after it
     joined the case.  An invitee that never accepted its invitation holds
-    no role a duty attaches to (CEH-10-005)."""
+    no role an entry attaches to (CEH-11-005)."""
     return {
         role
         for record in history.participant_roles
@@ -137,7 +140,7 @@ def _unmet_condition(
     unobservable: AbstractSet[CaseEventKind],
 ) -> Verdict | None:
     """Unknown when a condition is unobservable, does not apply when one is
-    not recorded, else ``None``."""
+    not in the case, else ``None``."""
     for kind in entry.all_conditions:
         if recorded_kind(kind) in unobservable:
             return Verdict.UNKNOWN
@@ -156,14 +159,17 @@ def _judge(
 ) -> EntryVerdict:
     """*entry*'s verdict for *participant*'s case.
 
-    The role is read first: a duty of another role does not apply to the
-    participant, whatever events it needs.  Then an entry that needs an
-    event no case records gives no verdict (CEH-10-007).
+    The role is read first: a rule of another role does not apply to the
+    participant, whatever events it needs.  Then an entry gives no verdict
+    when it needs an event no case holds (CEH-11-007) or its sources set
+    no number for its limit (CEH-11-010).
     """
     if entry.role not in held_roles(history, participant):
         return EntryVerdict(key=entry.key, verdict=Verdict.DOES_NOT_APPLY)
-    if entry.needs:
-        return EntryVerdict(key=entry.key, needs=entry.needs)
+    if entry.needs or entry.unlimited:
+        return EntryVerdict(
+            key=entry.key, needs=entry.needs, unlimited=entry.unlimited
+        )
     unmet = _unmet_condition(history, entry, participant, unobservable)
     if unmet is not None:
         return EntryVerdict(key=entry.key, verdict=unmet)
@@ -177,11 +183,11 @@ def _judge(
             unobservable=unobservable,
         )
         (ordering,) = check.ordered.query.orderings
-        both_cut_off = all(
-            cut_off(history.events, end.kind, participant)
-            for end in (ordering.before, ordering.after)
+        _, after = ordering.single
+        verdict = ordering_verdict(
+            margin,
+            after_cut_off=cut_off(history.events, after.kind, participant),
         )
-        verdict = ordering_verdict(margin, cut_off=both_cut_off)
     elif isinstance(check, LimitCheck):
         start, end = check.start, check.end
         if isinstance(start, UnrecordedEvent) or isinstance(
@@ -217,7 +223,7 @@ def evaluate_profile(
     unobservable: AbstractSet[CaseEventKind] = frozenset(),
 ) -> ProfileReading:
     """*profile* read against *participant*'s view of *history*: one verdict
-    per entry, in the profile's order (CEH-10-001).
+    per entry, in the profile's order (CEH-11-001).
 
     *as_of* measures an open limit, on each limit's own clock; it is never a
     clock read (ADR-0176), and on commit stamps it is no earlier than the

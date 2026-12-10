@@ -1,9 +1,14 @@
 ---
 status: accepted-provisional
+status_override: >-
+  Decided by the maintainer in the interview on case advice of 2026-12-08;
+  rule 7 amended by the maintainer on 2026-12-09 to one picker for whose
+  options (#7155).
 date: 2026-12-08
 created: 2026-12-08
-updated: 2026-12-08
-revision: 1
+updated: 2026-12-09
+revision: 2
+amended: "2026-12-09"
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the grill-with-docs interview on case advice of 2026-12-08;
@@ -69,7 +74,7 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
      An option that causes the first event locks the desideratum in.
    - **Broken**: its second event came first, so no future can meet it, whatever the scope of the futures left.
      A desideratum that neither event has settled is broken too when some future still enters its scope and no future meets it.
-   - **No longer applies**: neither event has settled it, and the case's path has left it without a case to answer, such as an acceptance desideratum after a vendor closes the report as not valid while the vul is not yet public.
+   - **No longer applies**: neither event has settled it, and the case's path has left it without a case to answer, such as `F_i ≺ ExOwn` once the vul is public, as no embargo can then end on its own terms.
      It is neither met nor broken, and the advice does not call it a loss.
    - **In play**: not met, not broken, and still possible in some future of the case.
    - **Unknown**: it orders an event that the case's source cannot observe, so nothing can say whether that event happened.
@@ -96,6 +101,15 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    The zones and the marks are ordered labels.
    The advice does not average them, add them, or weight them.
    Exact likelihoods are available to a reader who asks for them.
+
+   What an option does to a desideratum is one of four moves, or none.
+   - **Meets**: it makes the desideratum met, for good.
+   - **Breaks**: it makes the desideratum broken, for good.
+   - **Improves odds**: it moves an in-play desideratum to a higher zone than the zone of its chance value, toward met.
+   - **Raises risk**: it moves an in-play desideratum to a lower zone than the zone of its chance value, toward broken.
+
+   A later step can undo improved odds or raised risk.
+   A rise or fall inside a zone is not a move: it shows only as its + or − mark.
 4. **Options are compared desideratum by desideratum.**
    The order of the states is: met, then likely, then toss-up, then unlikely, then broken and no longer applies, which are equal.
    An unknown or not-scored desideratum is shown with its state and is left out of every comparison, so an option does not look better or worse because of an event that nobody can see.
@@ -104,31 +118,38 @@ Chosen option: "Judge each option desideratum by desideratum, with a state and a
    The advice shows first the options that no open option beats.
    For each option that another option beats, it names that option and the desiderata on which it does better.
 5. **A no-harm option comes first.**
-   A no-harm option meets or raises at least one desideratum in view, breaks none, and moves none to a lower zone.
-   A fall inside a zone keeps its − mark, but it is no harm, so the no-harm test reads zones, as the comparison does.
-   Among the options that no option beats, the no-harm options come first, and the trade-offs follow, each with what it gives up.
+   A no-harm option meets or improves the odds of at least one desideratum in view, breaks none, and raises the risk to none.
+   A rise or fall inside a zone shows only as its + or − mark, and it is neither gain nor harm, so the no-harm test reads zones, as the comparison does.
+   Among the options that no option beats, the no-harm options come first, and the trade-offs follow, each with what it gives up: what it breaks, then what it raises the risk to.
    The neutral options come last among them: a neutral option moves no desideratum to another state or zone, so it changes nothing the advice judges, though it still changes the case.
    Its marks inside a zone still show, and it is not a no-harm option.
 6. **Each option says what has to go right.**
    For each desideratum the option leaves in play, the advice lists the events still needed, sorted by who controls them: the participant in view, another participant, or nobody.
-   Where another participant must act, the advice shows "ask that participant to take that action" with the stakes of the action: the desiderata it would meet or raise, and for whom.
+   Where another participant must act, the advice shows "ask that participant to take that action" with the stakes of the action: the desiderata it would meet or improve the odds of, and for whom.
    The suggestion has no score of its own.
-7. **Two pickers set the view.**
-   One picker chooses whose options are shown and the other whose desiderata are judged.
-   Each can be one participant or the whole case.
+7. **One picker sets whose options are shown.**
+   It offers the whole case or one participant.
+   Every view judges the options on the whole case's desiderata: the advice shows what is good for the case, and a participant's view shows how that participant can contribute to the good of the case.
+   The whole-case view is for a person who monitors the case to see whether to intervene, or who reviews the case later to see who did what and when.
+   It lists every open option, and the events still needed by who must act, with no ask entries.
+   A participant's view lists only the options that the participant controls, with "ask that participant to take that action" entries where another participant must act.
+   For example, when vendors A and B have their fix ready and vendor C does not, C's view lists "create the fix" and the views of A and B do not, and the whole-case view shows that vendor C can create a fix.
    Each outcome records whom it concerns: one vendor, or every vendor for a desideratum of only shared events, such as public before exploit.
-   The whole-case view shows a shared desideratum once.
-   A one-participant view shows every desideratum that concerns that participant, shared ones included, and notes a no-harm option that harms another vendor.
+   A view shows a shared desideratum in one row for each reading among the vendors' copies, so it shows the desideratum once when every vendor reads it alike.
+   Each copy is read on that vendor's own projection of the case, so copies can differ.
+   Each row says how many vendors share its reading and names them, so a case with many vendors reads as "73 vendors see this as good, 23 see it as bad", not as a row for each vendor.
+   The rows come best reading first.
 8. **A hindsight mark grades a step by the options open before it.**
    The step is **not beaten** when no open option beat it, or **beaten** when one did, and the mark names that option and the desiderata on which it would have done better.
-   Every mark says what the step gained, lost and traded.
+   Every mark says what the step gained, the desiderata it met or improved the odds of, and what it lost, the desiderata it broke or raised the risk to, each with its move.
+   A step that did both is a trade, whose mark says what it traded for what.
    *Chance* (an event that no participant chooses), *not graded* (with a reason), and *no change* stay as they are.
 9. **One list of what a participant could do next.**
    The list holds the open options and the good practices.
    A **good practice** is an action that changes no state that the chance model holds, such as monitoring for attacks or publishing a detection after the vul is public.
    It has a role that takes it, a reason, and a pattern over one vendor's position.
    An action rule for an action that changes state is no longer a second list.
-   It becomes an **expectation**: a test that, at the positions its pattern matches, its option meets or raises the desiderata it names.
+   It becomes an **expectation**: a test that, at the positions its pattern matches, its option meets or improves the odds of the desiderata it names.
    A failed expectation is reported to a person, because it marks either a wrong expectation or a blind spot of the chance model, such as an embargo's protection (#6492).
 10. **A pattern reads one vendor's position.**
     The position is the vendor's report management (RM) state, the vendor's compound case state (CS), the case's embargo management (EM) state, and the vendor's participant embargo consent (PEC) state for the embargo in force and for an open proposal.
@@ -191,7 +212,7 @@ A result that overturns a rule above changes this record.
 
 ## More Information
 
-Decided by the maintainer in the interview on case advice of 2026-12-08.
+Decided by the maintainer in the interview on case advice of 2026-12-08, and the one picker of rule 7 on 2026-12-09 (#7155).
 This record supersedes [ADR-0200](archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md) and [ADR-0216](archived/0216-action-rules-span-cs-rm-em-and-pec-and-authored-rules-are-compared-with-rules-generated-from-move-advice.md).
 The chance model is [ADR-0182](0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md), and the shadow is [ADR-0190](0190-shadow-mode-is-a-standalone-read-only-advisor-that-translates-a-case-on-request.md).
 The work is under Epic #7114, starting from Idea #7115.

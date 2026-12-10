@@ -51,8 +51,9 @@ Validation is the first RM decision.
 It is a weaker form of $\evF_i \prec \evP$: a vendor usually validates the report before its fix is ready, so a fix before public awareness usually comes with a validation before it too.
 The exception is a vendor that decides the report is invalid, closes it, and later reports a fix (CSB-18-001), which the protocol permits but which is rare.
 
-The desiderata of this theme about a report's validation or acceptance count only the vendors whose report reaches Valid.
-The case does not record which vendors the vul affects, so these desiderata measure the timing of the decisions, not whether a decision of Invalid was correct ([Scope](what_makes_a_case_go_well.md#scope)).
+The desiderata of this theme about a report's validation or acceptance count every vendor, whether or not its report reaches Valid.
+A report that the vendor closes as invalid breaks them, because public awareness, a public exploit and attacks each come in every complete history of the model.
+This loss is intentional: an invalid report that enters the process uses effort that a valid case could have had ([Scope](what_makes_a_case_go_well.md#scope)).
 
 [What Does *Success* Mean in CVD?](../background/cvd_success.md) gives the reasons for the three vendor-awareness desiderata of the 2021 report in plain words.
 

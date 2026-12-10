@@ -132,6 +132,7 @@
         "@type": "@id"
       },
       "madePublicBy": "vultron:madePublicBy",
+      "madePublicHow": "vultron:madePublicHow",
       "maximumDuration": "vultron:maximumDuration",
       "minimumDuration": "vultron:minimumDuration",
       "notes": {
@@ -274,6 +275,7 @@
         "@container": "@set"
       },
       "vfState": "vultron:vfState",
+      "visibility": "vultron:visibility",
       "vulNotes": {
         "@id": "vultron:vulNotes",
         "@container": "@list"

@@ -42,6 +42,7 @@ from vultron.measure.history import (
     CaseEventHistory,
     CaseEventInterval,
     CaseEventKind,
+    EventKind as RecordKind,
     IntervalClock,
     IntervalForm,
     IntervalOrder,
@@ -167,8 +168,8 @@ _IMPLIED_IN_ONE_WRITE: tuple[EventKind, ...] = (EventKind.P,)
 
 def event_margin(
     events: Sequence[CaseEvent],
-    before: EventKind,
-    after: EventKind,
+    before: EventKind | RecordKind,
+    after: EventKind | RecordKind,
     participant: str,
     *,
     notation: str,
@@ -234,19 +235,21 @@ def desideratum_margin(
 
     Raises:
         ValueError: *desideratum* orders an event the history does not
-            record, or the interval query refuses its ends or *as_of*.
+            record, its left side is a group rather than one event, or the
+            interval query refuses its ends or *as_of*.
     """
     (ordering,) = desideratum.query.orderings
+    before, after = ordering.single
     margin = event_margin(
         events,
-        ordering.before.kind,
-        ordering.after.kind,
+        before.kind,
+        after.kind,
         participant,
         notation=desideratum.notation,
         as_of=as_of,
         unobservable=unobservable,
     )
-    ends = {ordering.before.kind, ordering.after.kind}
+    ends = {before.kind, after.kind}
     own = tuple(entry for entry in missing if entry.kind in ends)
     return margin.model_copy(update={"missing": own})
 

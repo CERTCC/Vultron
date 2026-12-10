@@ -55,6 +55,7 @@ from vultron.measure.history.intervals import (
 )
 from vultron.measure.history.kinds import (
     CASE_KINDS,
+    DEFENSIVE_KINDS,
     RM_EVENT_KINDS,
     CaseEventKind,
     EventKind,
@@ -96,6 +97,7 @@ from vultron.measure.history.render import (
 __all__ = [
     "BY_NAME",
     "CASE_KINDS",
+    "DEFENSIVE_KINDS",
     "PARTICIPANT_MACHINES",
     "RM_EVENT_KINDS",
     "THREAT_SIGNALS",

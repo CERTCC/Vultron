@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The verdicts of a limit and of an ordering, from a signed margin
-(ADR-0239, CEH-10).
+(ADR-0239, CEH-11).
 
 Both read the margin :func:`~vultron.measure.standing.event_margin` gives,
 the signed interval from an entry's first event to its second, which the
@@ -44,8 +44,8 @@ class Verdict(StrEnum):
     #: The recorded events do not decide it yet.
     OPEN = "open"
     #: It has no case to answer: its role is not held, a condition is not
-    #: recorded, a limit's start never happened (a close stops it from being
-    #: recorded), or an ordering's two events never happened.
+    #: in the case, or a limit's start never happened (a close stops it
+    #: from being recorded).
     DOES_NOT_APPLY = "does not apply"
     #: The case cannot say: an end is unobservable, a time is missing on the
     #: chosen clock, or a close stopped the case recording before the limit
@@ -57,7 +57,7 @@ def limit_verdict(
     margin: DesideratumMargin, limit: LimitCheck, *, start_cut_off: bool
 ) -> Verdict:
     """*margin*, from *limit*'s start to its end, judged against *limit*
-    (CEH-10-003).
+    (CEH-11-003).
 
     * Both events recorded: met when the signed margin is within both
       bounds, else missed.  An end recorded before the start gives a
@@ -70,7 +70,13 @@ def limit_verdict(
       having stopped it from being recorded, else open, since a later start
       can still decide it.
     * An end unobservable, or without a time on the limit's clock: unknown.
+
+    Raises:
+        ValueError: *limit* has no bound, so its entry gives no verdict
+            (CEH-11-010).
     """
+    if not limit.bounded:
+        raise ValueError("a limit with no bound gives no verdict")
     form = margin.form
     if form is MarginForm.UNKNOWN:
         return Verdict.UNKNOWN
@@ -86,31 +92,37 @@ def limit_verdict(
     return Verdict.OPEN if margin.close is None else Verdict.UNKNOWN
 
 
-def ordering_verdict(margin: DesideratumMargin, *, cut_off: bool) -> Verdict:
-    """*margin*, of an ordering desideratum, as a verdict (CEH-10-004).
+def ordering_verdict(
+    margin: DesideratumMargin, *, after_cut_off: bool
+) -> Verdict:
+    """*margin*, of an ordering desideratum ``A ≺ B``, as a verdict
+    (CEH-11-004).
 
-    Read by log order, as the desiderata are, so one entry recording both
-    events misses it:
+    Read as every measure reads a desideratum, ``¬(B ≺ A)``: broken only
+    when B occurs while A has not (CEH-10-001), with events of separate
+    entries ordered by log index and one entry recording both a tie
+    (CEH-10-003):
 
-    * the first event came first, with or without the second: met;
-    * the second came first, or with the first: missed;
-    * neither is recorded: does not apply when *cut_off*, a close having
-      stopped both from being recorded, else open;
+    * A before B, a tie, or A without B: met, since nothing later can
+      break it;
+    * B before A, or B without A: missed;
+    * neither: met when *after_cut_off*, a close having stopped B from
+      being recorded, else open, since a B before any A would break it;
     * an event is one the source cannot observe: unknown.
     """
     form = margin.form
     if form is MarginForm.UNKNOWN:
         return Verdict.UNKNOWN
     if form is MarginForm.NOT_SEEN:
-        return Verdict.DOES_NOT_APPLY if cut_off else Verdict.OPEN
+        return Verdict.MET if after_cut_off else Verdict.OPEN
     if form is MarginForm.AT_LEAST:
         return Verdict.MET
     if form is MarginForm.AT_MOST:
         return Verdict.MISSED
     interval = margin.interval
-    if interval is not None and interval.order is IntervalOrder.A_FIRST:
-        return Verdict.MET
-    return Verdict.MISSED
+    if interval is not None and interval.order is IntervalOrder.B_FIRST:
+        return Verdict.MISSED
+    return Verdict.MET
 
 
 def _length(margin: DesideratumMargin) -> timedelta:

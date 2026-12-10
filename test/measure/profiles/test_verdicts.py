@@ -10,8 +10,8 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Each verdict of a lower bound, an upper bound and an ordering (CEH-10-003,
-CEH-10-004, ADR-0239)."""
+"""Each verdict of a lower bound, an upper bound and an ordering (CEH-11-003,
+CEH-11-004, ADR-0239)."""
 
 from datetime import timedelta
 
@@ -34,15 +34,22 @@ from test.measure.profiles._cases import (
 )
 from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.measure.history import CaseEvent, ParticipantRoles
+from vultron.measure.baselines import EventKind
+from vultron.measure.history import (
+    CaseEvent,
+    EventKind as RecordKind,
+    ParticipantRoles,
+)
 from vultron.measure.profiles import (
     EntryVerdict,
+    LimitCheck,
     Profile,
     UnrecordedEvent,
     Verdict,
     evaluate_profile,
+    limit_verdict,
 )
-from vultron.measure.standing import MarginForm
+from vultron.measure.standing import DesideratumMargin, MarginForm
 
 #: A test-only profile: a CVD program's own policy, as plain data.
 PROGRAM = Profile.model_validate(
@@ -55,8 +62,12 @@ PROGRAM = Profile.model_validate(
                 "key": "time-to-fix",
                 "summary": "The vendor's fix is ready within 10 hours.",
                 "role": "vendor",
-                "strength": "duty",
-                "citation": "Policy 1",
+                "sources": [
+                    {
+                        "citation": "Policy 1",
+                        "legal_force": "binding provision",
+                    }
+                ],
                 "check": {
                     "type": "limit",
                     "start": "V",
@@ -68,8 +79,9 @@ PROGRAM = Profile.model_validate(
                 "key": "warning-time",
                 "summary": "Publication follows the fix by 5 hours or more.",
                 "role": "vendor",
-                "strength": "expectation",
-                "citation": "Policy 2",
+                "sources": [
+                    {"citation": "Policy 2", "legal_force": "recital"}
+                ],
                 "check": {
                     "type": "limit",
                     "start": "F",
@@ -81,8 +93,12 @@ PROGRAM = Profile.model_validate(
                 "key": "publication-window",
                 "summary": "Publication follows the fix by 1 to 10 hours.",
                 "role": "vendor",
-                "strength": "duty",
-                "citation": "Policy 3",
+                "sources": [
+                    {
+                        "citation": "Policy 3",
+                        "legal_force": "binding provision",
+                    }
+                ],
                 "check": {
                     "type": "limit",
                     "start": "F",
@@ -95,8 +111,12 @@ PROGRAM = Profile.model_validate(
                 "key": "fix-before-public",
                 "summary": "The fix is ready before the public learns.",
                 "role": "vendor",
-                "strength": "duty",
-                "citation": "Policy 4",
+                "sources": [
+                    {
+                        "citation": "Policy 4",
+                        "legal_force": "binding provision",
+                    }
+                ],
                 "check": {
                     "type": "ordering",
                     "desideratum": r"$\evF_i \prec \evP$",
@@ -125,7 +145,7 @@ def _verdict(
 # --- An upper bound: time to fix at most 10 hours. --------------------------
 
 
-@pytest.mark.spec("CEH-10-003")
+@pytest.mark.spec("CEH-11-003")
 @pytest.mark.parametrize(
     ("events", "as_of", "expected"),
     [
@@ -158,7 +178,7 @@ def test_an_upper_bound_gives_each_verdict(
     assert _verdict("time-to-fix", *events, as_of=as_of).verdict is expected
 
 
-@pytest.mark.spec("CEH-10-003")
+@pytest.mark.spec("CEH-11-003")
 def test_an_upper_bound_cut_off_after_it_passed_is_missed() -> None:
     """A close after the bound passed cannot save it."""
     found = _verdict("time-to-fix", aware(1), case_closed(20))
@@ -168,7 +188,7 @@ def test_an_upper_bound_cut_off_after_it_passed_is_missed() -> None:
 # --- A lower bound: publication at least 5 hours after the fix. ------------
 
 
-@pytest.mark.spec("CEH-10-003")
+@pytest.mark.spec("CEH-11-003")
 @pytest.mark.parametrize(
     ("events", "as_of", "expected"),
     [
@@ -202,7 +222,7 @@ def test_a_lower_bound_gives_each_verdict(
 # --- Both bounds: publication 1 to 10 hours after the fix. ------------------
 
 
-@pytest.mark.spec("CEH-10-003")
+@pytest.mark.spec("CEH-11-003")
 @pytest.mark.parametrize(
     ("events", "as_of", "expected"),
     [
@@ -238,7 +258,7 @@ def test_both_bounds_cap_how_long_publication_trails_a_fix(
 # --- An ordering: the fix is ready before the public learns. ----------------
 
 
-@pytest.mark.spec("CEH-10-004")
+@pytest.mark.spec("CEH-11-004")
 @pytest.mark.parametrize(
     ("events", "expected"),
     [
@@ -247,9 +267,7 @@ def test_both_bounds_cap_how_long_publication_trails_a_fix(
         pytest.param((public(1), fix(2)), Verdict.MISSED, id="second-first"),
         pytest.param((public(1),), Verdict.MISSED, id="second-only"),
         pytest.param((), Verdict.OPEN, id="neither-case-open"),
-        pytest.param(
-            (case_closed(1),), Verdict.DOES_NOT_APPLY, id="neither-case-closed"
-        ),
+        pytest.param((case_closed(1),), Verdict.MET, id="neither-case-closed"),
         pytest.param(
             (report_closed(1),), Verdict.OPEN, id="neither-only-fix-cut-off"
         ),
@@ -258,25 +276,25 @@ def test_both_bounds_cap_how_long_publication_trails_a_fix(
 def test_an_ordering_gives_each_verdict(
     events: tuple[CaseEvent, ...], expected: Verdict
 ) -> None:
-    """Met once the first event comes first, missed once the second does,
-    open while neither is recorded, does not apply once the case closed
-    with neither."""
+    """Read as ``¬(P ≺ F_i)`` (CEH-10-001): met once the fix comes first,
+    missed once public awareness does, open while neither is recorded,
+    and met once a close stops public awareness from being recorded."""
     assert _verdict("fix-before-public", *events).verdict is expected
 
 
-@pytest.mark.spec("CEH-10-004")
-def test_an_ordering_reads_log_order_so_one_entry_recording_both_misses() -> (
+@pytest.mark.spec("CEH-11-004")
+def test_an_ordering_reads_one_entry_recording_both_as_a_tie_that_meets_it() -> (
     None
 ):
-    """A tie is a miss, as the desiderata score it, even though its margin
-    is 0."""
+    """One entry recording both events is a tie, which meets the ordering,
+    as every measure reads a desideratum (CEH-10-001, CEH-10-003)."""
     found = _verdict("fix-before-public", fix(1), event(CSEvent.P, 1))
-    assert found.verdict is Verdict.MISSED
+    assert found.verdict is Verdict.MET
     assert found.margin is not None
     assert found.margin.length == timedelta(0)
 
 
-@pytest.mark.spec("CEH-10-004")
+@pytest.mark.spec("CEH-11-004")
 def test_an_ordering_ignores_commit_stamps_that_run_backwards() -> None:
     """Log order decides it, though the stamps put the second event first."""
     found = _verdict("fix-before-public", fix(1, hours=9), public(2, hours=3))
@@ -289,8 +307,8 @@ def test_an_ordering_ignores_commit_stamps_that_run_backwards() -> None:
 # --- Unknown: what the case cannot say. -------------------------------------
 
 
-@pytest.mark.spec("CEH-10-003")
-@pytest.mark.spec("CEH-10-004")
+@pytest.mark.spec("CEH-11-003")
+@pytest.mark.spec("CEH-11-004")
 @pytest.mark.parametrize("key", [e.key for e in PROGRAM.entries])
 def test_an_unobservable_end_makes_every_check_unknown(key: str) -> None:
     """The source cannot observe public awareness or a fix, so no entry
@@ -312,9 +330,10 @@ def _only(
     **changes: object,
 ) -> Profile:
     """:data:`PROGRAM` with entry *key* alone, *changes* applied to it and
-    *check* to its check."""
+    *check* to its check; a ``None`` in *check* drops that field."""
     entry = PROGRAM.entry(key).model_dump(mode="json")
     changed_check = {**entry["check"], **(check or {})}
+    changed_check = {k: v for k, v in changed_check.items() if v is not None}
     return Profile.model_validate(
         {
             **PROGRAM.model_dump(mode="json"),
@@ -323,7 +342,7 @@ def _only(
     )
 
 
-@pytest.mark.spec("CEH-10-003")
+@pytest.mark.spec("CEH-11-003")
 def test_a_limit_on_claimed_times_with_no_claimed_time_is_unknown() -> None:
     """The limit reads the clock it names, and a missing claimed time is not
     replaced by the commit stamp."""
@@ -334,7 +353,7 @@ def test_a_limit_on_claimed_times_with_no_claimed_time_is_unknown() -> None:
     assert reading.verdict("time-to-fix").verdict is Verdict.UNKNOWN
 
 
-@pytest.mark.spec("CEH-10-003")
+@pytest.mark.spec("CEH-11-003")
 def test_a_limit_on_claimed_times_reads_the_claimed_times() -> None:
     """The commit stamps say 1 hour, the claimed times 20 hours: only the
     claimed-time limit is missed."""
@@ -352,7 +371,7 @@ def test_a_limit_on_claimed_times_reads_the_claimed_times() -> None:
 # --- Scope: role and conditions. --------------------------------------------
 
 
-@pytest.mark.spec("CEH-10-005")
+@pytest.mark.spec("CEH-11-005")
 @pytest.mark.parametrize("key", [e.key for e in PROGRAM.entries])
 def test_a_participant_without_the_role_has_no_case_to_answer(
     key: str,
@@ -374,7 +393,7 @@ def test_a_participant_without_the_role_has_no_case_to_answer(
     assert found.margin is None
 
 
-@pytest.mark.spec("CEH-10-005")
+@pytest.mark.spec("CEH-11-005")
 def test_an_entry_does_not_apply_until_its_condition_is_recorded() -> None:
     """An entry conditioned on observed attacks does not apply before
     them, and is judged once they are recorded."""
@@ -401,7 +420,7 @@ def test_an_entry_does_not_apply_until_its_condition_is_recorded() -> None:
     assert unseen.verdict(key).verdict is Verdict.UNKNOWN
 
 
-@pytest.mark.spec("CEH-10-001")
+@pytest.mark.spec("CEH-11-001")
 def test_a_reading_gives_one_verdict_per_entry_with_its_margin() -> None:
     """One verdict per entry, in the profile's order, each with the signed
     margin it was read from."""
@@ -459,8 +478,12 @@ def test_an_embargo_exit_of_another_cause_is_not_an_exit_on_its_own_terms() -> (
                     "key": "exit-soon",
                     "summary": "The embargo ends on its terms within a day.",
                     "role": "vendor",
-                    "strength": "duty",
-                    "citation": "Test",
+                    "sources": [
+                        {
+                            "citation": "Test",
+                            "legal_force": "binding provision",
+                        }
+                    ],
                     "check": {
                         "type": "limit",
                         "start": "F",
@@ -499,8 +522,9 @@ def test_a_role_name_that_is_no_cvd_role_is_ignored() -> None:
     assert reading.verdict("time-to-fix").verdict is Verdict.MET
 
 
-@pytest.mark.spec("CEH-10-007")
-def test_a_verdict_beside_a_needed_event_or_neither_is_refused() -> None:
+@pytest.mark.spec("CEH-11-007")
+@pytest.mark.spec("CEH-11-010")
+def test_a_verdict_beside_a_reason_for_none_or_neither_is_refused() -> None:
     with pytest.raises(ValueError, match="no verdict exactly when"):
         EntryVerdict(key="k")
     with pytest.raises(ValueError, match="no verdict exactly when"):
@@ -509,21 +533,75 @@ def test_a_verdict_beside_a_needed_event_or_neither_is_refused() -> None:
             verdict=Verdict.MET,
             needs=(UnrecordedEvent(name="a report"),),
         )
+    with pytest.raises(ValueError, match="no verdict exactly when"):
+        EntryVerdict(key="k", verdict=Verdict.MET, unlimited=True)
+    assert EntryVerdict(key="k", unlimited=True).verdict is None
 
 
-@pytest.mark.spec("CEH-10-004")
-def test_an_ordering_does_not_apply_once_a_close_stops_both_of_its_events() -> (
-    None
-):
-    """The vendor's own report close stops its fix, and the case close stops
-    public awareness, so neither can still be recorded (CEH-07-003)."""
+@pytest.mark.spec("CEH-11-004")
+def test_an_ordering_is_met_once_a_close_stops_its_second_event() -> None:
+    """The case close stops public awareness, so it can never come first:
+    the ordering is met; the vendor's own report close stops only its fix,
+    which leaves public awareness free to come first (CEH-07-003)."""
     reading = _verdict("time-to-fix", report_closed(1), case_closed(2))
     assert reading.verdict is Verdict.DOES_NOT_APPLY
     found = _verdict("fix-before-public", report_closed(1), case_closed(2))
-    assert found.verdict is Verdict.DOES_NOT_APPLY
+    assert found.verdict is Verdict.MET
+    open_ = _verdict("fix-before-public", report_closed(1))
+    assert open_.verdict is Verdict.OPEN
 
 
-@pytest.mark.spec("CEH-10-005")
+@pytest.mark.spec("CEH-11-010")
+def test_a_limit_its_sources_set_no_number_for_gives_no_verdict() -> None:
+    """With no bound, the entry names its interval and gives no verdict,
+    whatever the case holds: the profile states no number its source does
+    not."""
+    unlimited = _only("time-to-fix", check={"at_most": None})
+    for events in ((), (aware(1), fix(2)), (aware(1), fix(40))):
+        found = evaluate_profile(
+            unlimited, history(*events), VENDOR, as_of=at(50)
+        ).verdict("time-to-fix")
+        assert (found.verdict, found.unlimited, found.margin) == (
+            None,
+            True,
+            None,
+        )
+    with pytest.raises(ValueError, match="no bound gives no verdict"):
+        limit_verdict(
+            DesideratumMargin(notation="n", form=MarginForm.NOT_SEEN),
+            LimitCheck(start=EventKind.V, end=EventKind.F),
+            start_cut_off=False,
+        )
+
+
+@pytest.mark.spec("CEH-11-003")
+def test_a_limit_to_a_kind_of_the_historys_own_is_judged() -> None:
+    """A limit from the fix to the fix being published reads the history's
+    own defensive fact."""
+    to_published = _only(
+        "time-to-fix", check={"start": "F", "end": "fix_published"}
+    )
+    published = event(
+        RecordKind.FIX_PUBLISHED, 9, reference_id="https://example.org/patch"
+    )
+    soon = evaluate_profile(
+        to_published, history(fix(1), published), VENDOR, as_of=at(50)
+    ).verdict("time-to-fix")
+    late = evaluate_profile(
+        to_published,
+        history(
+            fix(1),
+            published.model_copy(
+                update={"log_index": 20, "committed_at": at(20)}
+            ),
+        ),
+        VENDOR,
+        as_of=at(50),
+    ).verdict("time-to-fix")
+    assert (soon.verdict, late.verdict) == (Verdict.MET, Verdict.MISSED)
+
+
+@pytest.mark.spec("CEH-11-005")
 def test_an_invitee_that_never_joined_holds_no_role() -> None:
     """A vendor invited but never joined has no case to answer, and once it
     joins, it does."""
@@ -552,7 +630,7 @@ def test_an_invitee_that_never_joined_holds_no_role() -> None:
     assert reading(joined=True) is Verdict.MISSED
 
 
-@pytest.mark.spec("CEH-10-004")
+@pytest.mark.spec("CEH-11-004")
 def test_an_ordering_reads_the_recorded_events_as_the_margin_does() -> None:
     """The verdict's margin is the desideratum's margin over the recorded
     events; an event the scoring places where the ledger records none, such

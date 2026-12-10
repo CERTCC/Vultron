@@ -31,14 +31,43 @@ It is written $a \prec b$, which reads "$a$ before $b$".
 For example, $\evF \prec \evP$ is the desideratum that a fix is ready before the vul is public.
 The plural is *desiderata*.
 
-A history meets a desideratum $a \prec b$ when $a$ occurs before $b$, and fails it when $b$ occurs first.
-[ADR-0227](../../adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md), which is proposed, states how a history that holds $a$ and $b$ in one step, or that never holds one of them, reads.
-
 The set of desiderata is one set.
 The [2021 report](https://doi.org/10.1184/R1/16416771){:target="_blank"} by Householder and Spring listed twelve desiderata over six events.
 The protocol's process models, such as Report Management (RM) and Embargo Management (EM), add more.
 Every desideratum counts in the same way, whichever report first listed it.
 The catalog records that first listing as an origin tag on each row, and no measure reads the tag.
+
+### How a history meets a desideratum
+
+A desideratum $a \prec b$ reads as $\neg(b \prec a)$: "$b$ does not come before $a$" ([ADR-0227](../../adr/0227-a-desideratum-a-before-b-holds-unless-b-comes-first.md)).
+A history fails it only when $b$ occurs while $a$ has not yet occurred.
+Every other history meets it, so the desideratum is met in four kinds of history:
+
+- $a$ occurs before $b$.
+- $a$ and $b$ occur together.
+- $a$ occurs and $b$ never does.
+- Neither $a$ nor $b$ occurs.
+
+An event that never occurs counts as later than every event that does.
+This reading gives an optional event, such as a mitigation that a case may never need, the meaning that its author intends.
+
+In a recorded case, two events occur together only when one ledger entry records both, or when a rule of the chance model puts one at the other's entry.
+For example, public awareness ends an active embargo at once, so the embargo's exit counts as part of the entry that records public awareness.
+The ledger orders the events of separate entries by their log index, however close their times are.
+How soon one event follows another is a separate measure, a path preference with an allowance, such as the embargo-outlive goal below.
+
+The left side of a desideratum can be a group, such as $(\evF \lor M) \prec \evP$, "a fix or a mitigation before public awareness".
+Here $M$ stands for a mitigation, an event that the catalog does not have yet ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+A group orders its first member.
+So the desideratum is met unless $\evP$ occurs while no member of the group has occurred yet.
+A history that has only the mitigation still meets it.
+The group is not the same as "each member before $\evP$", which a mitigation that follows public awareness would fail even when a fix came first.
+
+The measures use this one reading for every desideratum, the twelve of the 2021 report included.
+The chance walk used to read $a \prec b$ as "$a$ strictly before $b$", which a tie or a history with neither event fails.
+For each of the twelve, the two readings give the same baseline, in both the 2021 report's model and the current model.
+The twelve's current baselines differ from the 2021 report's only because the current model is different ([The twelve in 2021 and now](judging_against_chance.md#the-twelve-in-2021-and-now)).
+One desideratum that the process models added does change: $\evAc_i \prec \evF_i$ now has a baseline of 1 ([Acceptance before a fix](handling_and_completion.md#acceptance-before-a-fix)).
 
 ### A desideratum is one that a case can fail
 
@@ -63,6 +92,15 @@ Three events expose the users of vulnerable software: public awareness ($\evP$),
 Almost every desideratum puts a protection before one of these exposure events.
 The protection can be a fix, a vendor that knows of the vul, a warning to the public, or an embargo.
 The few desiderata with no exposure event on the right order two steps of a vendor's own work, or a fix before the end of the embargo that protects it.
+
+Each exposure event exposes some vendor's users, and each kind of desideratum protects a known group of them:
+
+- A desideratum about one vendor, such as $\evF_i \prec \evP$, protects that vendor's users.
+- A desideratum of only case-wide events, such as $\evP \prec \evX$ or an embargo desideratum, protects every vendor's users.
+- $\evAc_i \prec \evF_i$ and $\evF_i \prec \evExOwn$, which name no exposure event, protect that vendor's users indirectly, through its fix.
+
+No desideratum protects the reporter.
+[Whom each desideratum protects](case_advice.md#whom-each-desideratum-protects) shows how case advice groups the desiderata by whom they concern, which is also whom they protect.
 
 ---
 
@@ -192,11 +230,12 @@ The case cannot observe information shared by other routes, so a measure of the 
 Each desideratum is measured over a set of cases or vendors, its scope.
 A desideratum over only the case's events, such as $\evP \prec \evX$, is measured over every case.
 A desideratum about one vendor is measured for every vendor, each scored alone.
-A desideratum about a report's validation or acceptance is measured only for the vendors whose report reaches Valid.
+A desideratum about a report's validation or acceptance is measured for every vendor, whether or not its report reaches Valid.
 
-The case does not record which vendors the vul affects.
-A vendor that the vul does not affect decides that the report is invalid, and a measure cannot tell this decision from a wrong decision about a real vul.
-Thus a desideratum scoped to valid reports measures the timing of the decisions, and the path preference for correct validation measures whether they were right.
+The goal is a process in which only valid reports enter, and in which every report is handled.
+Thus a report that the vendor decides is invalid misses these desiderata, and the loss shows that the process let an invalid report in.
+The decision that a report is invalid uses effort that a valid case could have had, so the loss is a real cost of the process, not a mistake of the measure.
+The case does not record which vendors the vul affects, so the path preference for correct validation measures whether each decision was right.
 
 A scope for scoring is one vendor ([ADR-0200](../../adr/archived/0200-move-advice-puts-moves-in-bands-by-outcome-shift-not-by-one-case-score.md)).
 A vendor's scope holds every desideratum of every theme, with each group of equivalent desiderata counted once.

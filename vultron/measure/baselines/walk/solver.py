@@ -37,32 +37,33 @@ class WalkNeverEndsError(ValueError):
 
 
 class _Node[S: Hashable, E: Hashable](NamedTuple):
-    """A model state, with the watched events seen and the orderings met so far."""
+    """A model state, with the watched events seen and the orderings broken so far.
+
+    An ordering ``a ≺ b`` is broken once ``b`` occurs while ``a`` has not
+    (ADR-0227), and stays broken; every ordering not broken at an end is met.
+    """
 
     state: S
     seen: frozenset[E]
-    met: frozenset[int]
+    broken: frozenset[int]
 
 
 def _advance[E: Hashable](
     query: OrderingQuery[E],
     seen: frozenset[E],
-    met: frozenset[int],
+    broken: frozenset[int],
     emitted: frozenset[E],
 ) -> tuple[frozenset[E], frozenset[int]]:
-    """The remembered events and met orderings after a step emitting *emitted*."""
+    """The remembered events and broken orderings after a step emitting *emitted*."""
     watched_now = emitted & query.watched
     if not watched_now - seen:
-        return seen, met
-    newly_met = {
+        return seen, broken
+    newly_broken = {
         index
-        for index, (before, after) in enumerate(query.orderings)
-        if before in watched_now
-        and before not in seen
-        and after not in seen
-        and after not in emitted
+        for index, ordering in enumerate(query.orderings)
+        if ordering.broken_by(seen, watched_now)
     }
-    return seen | watched_now, met | newly_met
+    return seen | watched_now, broken | newly_broken
 
 
 def _strongly_connected[N: Hashable](
@@ -169,13 +170,17 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
             model.initial, frozenset(), frozenset()
         )
 
+    def met(self, node: _Node[S, E]) -> frozenset[int]:
+        """The orderings not broken at *node*: at an end, the orderings met."""
+        return self._query.every - node.broken
+
     def node(self, prefix: WalkPrefix[S, E]) -> _Node[S, E]:
         """The augmented node a walk is at after *prefix*."""
         seen: frozenset[E] = frozenset()
-        met: frozenset[int] = frozenset()
+        broken: frozenset[int] = frozenset()
         for emitted in prefix.history:
-            seen, met = _advance(self._query, seen, met, emitted)
-        return _Node(prefix.state, seen, met)
+            seen, broken = _advance(self._query, seen, broken, emitted)
+        return _Node(prefix.state, seen, broken)
 
     def successors(self, node: _Node[S, E]) -> list[_Node[S, E]]:
         known = self._successors.get(node)
@@ -183,8 +188,10 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
             return known
         found: list[_Node[S, E]] = []
         for step in self._model.steps(node.state):
-            seen, met = _advance(self._query, node.seen, node.met, step.events)
-            found.append(_Node(step.state, seen, met))
+            seen, broken = _advance(
+                self._query, node.seen, node.broken, step.events
+            )
+            found.append(_Node(step.state, seen, broken))
         self._successors[node] = found
         return found
 
@@ -267,8 +274,9 @@ class _Absorption[S: Hashable, E: Hashable]:
         """One average of already-solved values, or an ended walk's own score."""
         nexts = self.walk.successors(node)
         if not nexts:
+            met = self.walk.met(node)
             self._value[node] = tuple(
-                Fraction(v) for v in self._terminal_values(node.seen, node.met)
+                Fraction(v) for v in self._terminal_values(node.seen, met)
             )
             return
         share = Fraction(1, len(nexts))

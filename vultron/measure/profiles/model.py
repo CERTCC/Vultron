@@ -10,17 +10,19 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""A duty profile and its entries, as data (ADR-0239, CEH-10).
+"""A benchmark profile and its entries, as data (ADR-0239, CEH-11).
 
 A :class:`Profile` is a named list of :class:`ProfileEntry` values.  Each
 entry states its scope (an :class:`OrderingCheck` over a desideratum or a
 :class:`LimitCheck` on the interval between two kinds of case event, the
-role it applies to, and its conditions), its :class:`Strength`, its limit,
-the clock it reads and its citation.  An entry that needs an event no case
-records names it with an :class:`UnrecordedEvent` and gives no verdict.
+role it applies to, and its conditions), each :class:`Source` it rests on
+with that text's :class:`LegalForce`, its limit, the clock it reads, and the
+:class:`Assumption` values a case cannot check.  An entry that needs an event
+no case holds names it with an :class:`UnrecordedEvent` and gives no
+verdict, as does a limit whose sources set no number.
 
 Every type here validates from plain data (``Profile.model_validate``), so a
-new profile is a new value, never new code (CEH-10-002).
+new profile is a new value, never new code (CEH-11-002).
 """
 
 from __future__ import annotations
@@ -46,7 +48,11 @@ from vultron.measure.baselines import (
     EventKind,
     desideratum_by_notation,
 )
-from vultron.measure.history import IntervalClock
+from vultron.measure.history import (
+    CaseEventKind,
+    EventKind as RecordKind,
+    IntervalClock,
+)
 from vultron.measure.standing import RECORDED_KINDS, recorded_kind
 from vultron.primitives import NonEmptyString
 
@@ -59,34 +65,75 @@ type Limit = Annotated[
 restricted ISO 8601 grammar, such as ``PT24H`` (DUR-01-001, DUR-05-002)."""
 
 
-class Strength(StrEnum):
-    """How strongly an entry's source asks for it (ADR-0239)."""
+class LegalForce(StrEnum):
+    """The legal force of the text an entry cites, in the terms of the law it
+    comes from (ADR-0239)."""
 
-    #: From the source's enacted text: in the CRA, an article or an annex.
-    DUTY = "duty"
-    #: From its explanatory text: in the CRA, a recital.
-    EXPECTATION = "expectation"
+    #: An article or an annex of the act, or of an act adopted under it.
+    BINDING_PROVISION = "binding provision"
+    #: A recital: it explains the provisions and binds no one.
+    RECITAL = "recital"
+    #: The Commission's reading of the act, which binds no one.
+    COMMISSION_GUIDANCE = "Commission guidance"
+
+
+class Source(BaseModel):
+    """One text an entry rests on.
+
+    Fields:
+        citation: Where in the text, such as ``Article 14(2)(a)``.
+        legal_force: That text's legal force.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    citation: NonEmptyString
+    legal_force: LegalForce
+
+
+type Proposal = Annotated[int, Field(gt=0)]
+"""The number of the Vultron issue that proposes a missing fact."""
 
 
 class UnrecordedEvent(BaseModel):
-    """An event an entry needs that no case records, such as a report to an
-    authority (CEH-10-007).
+    """An event an entry needs that no case holds, such as a report to an
+    authority (CEH-11-007).
 
     Fields:
         name: The event, in plain words, so a proposal can ask for it.
+        proposal: The issue that proposes the case hold it, if any.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     name: NonEmptyString
+    proposal: Proposal | None = None
 
 
-type End = EventKind | UnrecordedEvent
-"""One end of a limit: a kind of case event, or an event no case records."""
+class Assumption(BaseModel):
+    """A fact an entry turns on that no case holds, so a verdict is read as
+    if it were true, such as the vendor being a manufacturer under the law
+    (CEH-11-009).
+
+    Fields:
+        name: The fact, in plain words.
+        proposal: The issue that proposes the case hold it, if any.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    name: NonEmptyString
+    proposal: Proposal | None = None
+
+
+type End = EventKind | RecordKind | UnrecordedEvent
+"""One end of a limit: an event a desideratum can order, another kind of
+case event the history holds (such as ``fix_published``), or an event no
+case holds."""
 
 
 def _recordable(kind: EventKind) -> EventKind:
-    """*kind*, when the case event history records events of it."""
+    """*kind*, when the case event history holds events of it."""
     if kind not in RECORDED_KINDS:
         raise ValueError(
             f"the case event history records no event of kind {kind}; "
@@ -97,7 +144,7 @@ def _recordable(kind: EventKind) -> EventKind:
 
 class OrderingCheck(BaseModel):
     """An entry that judges an ordering desideratum: met when its first event
-    comes before its second, by log order (CEH-10-004).
+    comes before its second, by log order (CEH-11-004).
 
     Fields:
         desideratum: The desideratum, as the Measuring CVD pages print it.
@@ -129,14 +176,23 @@ class OrderingCheck(BaseModel):
 
 
 def _ordered_kinds(desideratum: Desideratum) -> tuple[EventKind, ...]:
+    """The kinds *desideratum* reads: its two ordered events, then its
+    scope's.
+
+    Raises:
+        ValueError: Its left side is a group, which no entry judges.
+    """
     (ordering,) = desideratum.query.orderings
+    before, after = ordering.single
     given = (event.kind for event in desideratum.query.given)
-    return (ordering.before.kind, ordering.after.kind, *given)
+    return (before.kind, after.kind, *given)
 
 
 class LimitCheck(BaseModel):
     """An entry that judges the signed interval from *start* to *end*
-    against a lower bound, an upper bound or both (CEH-10-003).
+    against a lower bound, an upper bound or both (CEH-11-003).  With
+    neither, its sources set no number, and the entry gives no verdict
+    (CEH-11-010).
 
     Fields:
         start: The event the interval runs from.
@@ -160,21 +216,16 @@ class LimitCheck(BaseModel):
     @field_validator("start", "end")
     @classmethod
     def _recorded_or_named(cls, value: End) -> End:
-        """Refuse a kind the history never records, which must be named as
-        an unrecorded event instead."""
+        """Refuse an ordered kind the history never holds, which must be
+        named as an unrecorded event instead."""
         if isinstance(value, EventKind):
             return _recordable(value)
         return value
 
     @model_validator(mode="after")
     def _a_real_limit(self) -> LimitCheck:
-        """Refuse a limit with no bound, bounds that admit nothing, or one
-        event at both ends."""
+        """Refuse bounds that admit nothing, or one event at both ends."""
         problems: list[str] = []
-        if self.at_least is None and self.at_most is None:
-            problems.append(
-                "a limit needs a lower bound, an upper bound or both"
-            )
         if (
             self.at_least is not None
             and self.at_most is not None
@@ -190,8 +241,14 @@ class LimitCheck(BaseModel):
         return self
 
     @property
+    def bounded(self) -> bool:
+        """Whether the limit has a number to judge by: a lower bound, an
+        upper bound or both."""
+        return self.at_least is not None or self.at_most is not None
+
+    @property
     def unrecorded(self) -> tuple[UnrecordedEvent, ...]:
-        """Each end no case records."""
+        """Each end no case holds."""
         return tuple(
             end
             for end in (self.start, self.end)
@@ -206,12 +263,19 @@ class LimitCheck(BaseModel):
         return self.at_most is None or length <= self.at_most
 
 
+def history_kind(end: EventKind | RecordKind) -> CaseEventKind:
+    """The kind of case event *end* reads as in the history."""
+    if isinstance(end, EventKind):
+        return recorded_kind(end)
+    return end
+
+
 def _one_recorded_kind(start: End, end: End) -> bool:
     """Whether *start* and *end* read as one kind of recorded event, as two
     causes of embargo exit do, which no interval can run between."""
     if isinstance(start, UnrecordedEvent) or isinstance(end, UnrecordedEvent):
         return False
-    return recorded_kind(start) == recorded_kind(end)
+    return history_kind(start) == history_kind(end)
 
 
 type Check = Annotated[OrderingCheck | LimitCheck, Field(discriminator="type")]
@@ -219,22 +283,25 @@ type Check = Annotated[OrderingCheck | LimitCheck, Field(discriminator="type")]
 
 
 class ProfileEntry(BaseModel):
-    """One duty or expectation of a profile (ADR-0239).
+    """One rule of a profile, from one or more texts (ADR-0239).
 
     Fields:
         key: The entry's name, unique in its profile.
         summary: What the entry asks for, in plain words.
         role: The CVD role the entry applies to; a participant that does
             not hold it has no case to answer.
-        strength: A duty or an expectation.
-        citation: Where in the profile's source the entry comes from.
+        sources: Each text the entry rests on, with its legal force.
+        reading: ``True`` when no source states the ordering or limit the
+            entry judges, so linking them is the profile's own reading.
         check: What the entry judges; ``None`` when no limit or ordering
             over case events states it, so it names its events in
             *unrecorded* alone.
-        conditions: Events that must be recorded for the entry to apply,
+        conditions: Events that must be in the case for the entry to apply,
             besides those its desideratum's scope needs.
-        unrecorded: Events no case records that the entry needs, besides
-            the ends of its limit.
+        unrecorded: Events no case holds that the entry needs, besides the
+            ends of its limit.
+        assumes: Facts the entry turns on that no case holds; a verdict is
+            read as if each were true (CEH-11-009).
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -242,11 +309,12 @@ class ProfileEntry(BaseModel):
     key: NonEmptyString
     summary: NonEmptyString
     role: CVDRole
-    strength: Strength
-    citation: NonEmptyString
+    sources: tuple[Source, ...] = Field(min_length=1)
+    reading: bool = False
     check: Check | None = None
     conditions: tuple[EventKind, ...] = ()
     unrecorded: tuple[UnrecordedEvent, ...] = ()
+    assumes: tuple[Assumption, ...] = ()
 
     @field_validator("conditions")
     @classmethod
@@ -265,15 +333,21 @@ class ProfileEntry(BaseModel):
         if self.check is None and not self.unrecorded:
             raise ValueError(
                 f"entry {self.key} has no check, so it must name the "
-                "events no case records that it needs"
+                "events no case holds that it needs"
             )
         return self
 
     @property
+    def unlimited(self) -> bool:
+        """Whether the entry limits an interval its sources set no number
+        for, so it gives no verdict (CEH-11-010)."""
+        return isinstance(self.check, LimitCheck) and not self.check.bounded
+
+    @property
     def needs(self) -> tuple[UnrecordedEvent, ...]:
-        """Every event the entry needs that no case records, once each: the
+        """Every event the entry needs that no case holds, once each: the
         unrecorded ends of its limit, then :attr:`unrecorded`
-        (CEH-10-007)."""
+        (CEH-11-007)."""
         ends = (
             self.check.unrecorded if isinstance(self.check, LimitCheck) else ()
         )
@@ -281,7 +355,7 @@ class ProfileEntry(BaseModel):
 
     @property
     def all_conditions(self) -> tuple[EventKind, ...]:
-        """Every event that must be recorded for the entry to apply: its
+        """Every event that must be in the case for the entry to apply: its
         own :attr:`conditions`, then its desideratum's scope."""
         given = (
             self.check.conditions
@@ -292,8 +366,8 @@ class ProfileEntry(BaseModel):
 
 
 class Profile(BaseModel):
-    """A named list of duties and expectations over case events
-    (ADR-0239).
+    """A benchmark profile: a named list of rules from one source over case
+    events (ADR-0239).
 
     Fields:
         key: The profile's name.
@@ -331,13 +405,17 @@ class Profile(BaseModel):
 
 
 __all__ = [
+    "Assumption",
     "Check",
     "End",
+    "LegalForce",
     "Limit",
     "LimitCheck",
     "OrderingCheck",
     "Profile",
     "ProfileEntry",
-    "Strength",
+    "Proposal",
+    "Source",
     "UnrecordedEvent",
+    "history_kind",
 ]

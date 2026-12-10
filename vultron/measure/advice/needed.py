@@ -16,9 +16,10 @@
 :func:`controller` says who controls an event of the case's joint model:
 one vendor, the coordinator, or nobody.  :func:`needed_events` lists, for a
 desideratum an option leaves in play, the events still needed to meet it,
-each with its controller.  :class:`Ask` is an "ask that participant to take
-that action" entry; :mod:`.judgment` builds the asks from the needed events.
-It writes nothing (CEH-01-002).
+each with its controller; the members of a group on the left are listed as
+alternatives, any one of which meets it (CEH-10-002).  :class:`Ask` is an
+"ask that participant to take that action" entry; :mod:`.judgment` builds
+the asks from the needed events.  It writes nothing (CEH-01-002).
 """
 
 from __future__ import annotations
@@ -27,7 +28,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-from vultron.measure.advice.shifts import CHANCE_EVENTS
+from vultron.measure.advice.options import CHANCE_EVENTS
 from vultron.measure.baselines import Event, EventKind, VendorDesideratum
 from vultron.measure.baselines.values import CasePrefix
 
@@ -86,6 +87,21 @@ COORDINATOR = Controller(ControllerKind.COORDINATOR)
 NOBODY = Controller(ControllerKind.NOBODY)
 """No participant: a chance event."""
 
+type Viewer = Controller | frozenset[Controller]
+"""The participant whose view it is, by the controllers it holds: one, or
+several for a participant that holds more than one, such as a vendor that
+coordinates its own case."""
+
+
+def holds(viewer: Viewer | None, held: Controller) -> bool:
+    """Whether *viewer* holds *held*; the whole case's view, ``None``, holds
+    every controller."""
+    if viewer is None:
+        return True
+    if isinstance(viewer, Controller):
+        return viewer == held
+    return held in viewer
+
 
 def vendor_controller(number: int) -> Controller:
     """Vendor *number*, numbered as in :attr:`.JointState.vendors`."""
@@ -117,9 +133,13 @@ class Concern(StrEnum):
 class NeededEvent(NamedTuple):
     """One event an in-play desideratum still needs, to be met.
 
+    When the desideratum's left side is a group, each member is one
+    ``NeededEvent``, and the entries that share a ``goal`` and ``ahead_of``
+    are alternatives: any one of them happening meets it (CEH-10-002).
+
     Fields:
         goal: The desideratum and its vendor.
-        event: The event that has to happen.
+        event: The event that has to happen, or one alternative to it.
         ahead_of: The event it has to happen before.
         controller: Who controls *event*.
     """
@@ -129,7 +149,7 @@ class NeededEvent(NamedTuple):
     ahead_of: Event
     controller: Controller
 
-    def concern(self, viewer: Controller | None) -> Concern:
+    def concern(self, viewer: Viewer | None) -> Concern:
         """Whom *event* is up to, seen by *viewer*.
 
         In the whole case's view, *viewer* ``None``, every participant is
@@ -137,7 +157,7 @@ class NeededEvent(NamedTuple):
         """
         if not self.controller.is_participant:
             return Concern.NOBODY
-        if viewer is None or viewer == self.controller:
+        if holds(viewer, self.controller):
             return Concern.IN_VIEW
         return Concern.OTHER
 
@@ -148,8 +168,8 @@ class Ask(NamedTuple):
     Fields:
         participant: The participant to ask.
         event: The action to ask for.
-        stakes: The desiderata the action would meet or raise, each with the
-            vendor it is for.  The ask has no score of its own.
+        stakes: The desiderata the action would meet or improve the odds of,
+            each with the vendor it is for.  The ask has no score of its own.
     """
 
     participant: Controller
@@ -174,13 +194,21 @@ def needed_events(
 
     Its first event, unless the history already holds it, has to happen
     ahead of its second.  A desideratum whose first event has happened is
-    in play only until its scope is settled, and needs nothing.
+    in play only until its scope is settled, and needs nothing.  A group on
+    the left (ADR-0227) needs any one of its members, so each member is
+    listed as an alternative until one has happened.
     """
+    seen = _seen(after)
     found = []
     for ordering in goal.desideratum.query.orderings:
-        first = _for_vendor(ordering.before, goal.vendor)
-        if first in _seen(after):
+        firsts = sorted(
+            (_for_vendor(e, goal.vendor) for e in ordering.firsts), key=str
+        )
+        if any(first in seen for first in firsts):
             continue
         second = _for_vendor(ordering.after, goal.vendor)
-        found.append(NeededEvent(goal, first, second, controller(first)))
+        found.extend(
+            NeededEvent(goal, first, second, controller(first))
+            for first in firsts
+        )
     return tuple(found)

@@ -443,13 +443,16 @@ The crosswalk (#7226) has several parts. The findings above feed each one.
 - **Concept mapping, coverage, proposals and conclusion**, in the layout of
   `docs/reference/csaf_crosswalk/`. I-1 to I-20 below are the candidates for the
   concept mapping.
-- **A CRA profile over Vultron's desiderata and measures**: built as the `CRA` duty
-  profile in `vultron/measure/profiles/cra.py` (ADR-0239, CEH-10). The profile page
-  includes its generated table, `docs/reference/cra_crosswalk/_profile_cra.md`
-  (`uv run profile-docs --write`), rather than restating it. An entry gives one of five
-  verdicts (met, missed, open, does not apply, unknown), or none when it needs an event
-  the case does not record. Confirm or drop entries by changing the profile, not the
-  page. The symbols in I-21 to I-56 are shorthand for this note only.
+- **A CRA profile over Vultron's desiderata and measures**: built as the EU CRA
+  Profile, the `CRA` benchmark profile in `vultron/measure/profiles/cra.py`
+  (ADR-0239, CEH-11). The profile page includes its generated table,
+  `docs/reference/cra_crosswalk/_profile_cra.md` (`uv run profile-docs --write`),
+  rather than restating it. An entry gives one of five verdicts (met, missed, open,
+  does not apply, unknown), or none when it needs an event no case holds or its text
+  sets no time limit. Each entry cites its texts with their legal force (binding
+  provision, recital, Commission guidance) and lists what it assumes. Confirm or drop
+  entries by changing the profile, not the page. The symbols in I-21 to I-56 are
+  shorthand for this note only.
 
 ## AC-4: Candidate intersections with Vultron
 

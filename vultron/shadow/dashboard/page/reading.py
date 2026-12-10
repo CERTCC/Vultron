@@ -105,6 +105,6 @@ def _show_reading(
             # The terms-goal rules read decisions made after the point, so
             # their marks come from the whole case (SHD-06-009).
             terms = view.terms_at(analysis.standing, after)
-    _show_standing(shown, past_point=past_point, terms=terms)
+    _show_standing(shown, past_point=past_point, terms=terms, draw=draw)
     _show_narrative(analysis)
     _show_reader_report(reading)

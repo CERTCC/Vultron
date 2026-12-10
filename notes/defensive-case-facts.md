@@ -1,16 +1,16 @@
 ---
 title: "Defensive Case Facts: Mitigations, Detections and Published Fixes"
-status: draft
+status: active
 kind: plan
 tracks:
   - "#6905"   # A ≺ B reads ¬(B ≺ A); a group on the left orders its first member
-  - "#6906"   # a case reference states whether its resource is public
+  - "#6906"   # a case reference states its resource's visibility
   - "#6907"   # a reference implying a public state agrees with its sender's status
   - "#6908"   # the event history emits the five defensive facts
   - "#6909"   # the defensive desiderata and their optional events
   - "#6910"   # case advice and the defensive action rules
   - "#6932"   # a public-state claim comes with evidence; unsupported is declined
-  - "#6968"   # epic: desiderata grade a fix above a mitigation above no defense
+  - "#6969"   # epic: the measures grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
   not come before A"; a case reference states whether its resource is public;
@@ -23,6 +23,7 @@ related_specs:
   - specs/case-event-history.yaml
   - specs/case-management.yaml
   - specs/case-shadow.yaml
+  - specs/cs-behavior.yaml
   - specs/received-status-handling.yaml
 related_notes:
   - notes/case-event-history.md
@@ -40,8 +41,16 @@ relevant_packages:
 # Defensive Case Facts: Mitigations, Detections and Published Fixes
 
 The measures order defensive facts beside the original six events (ADR-0228),
-under one reading of every ordering desideratum (ADR-0227). None of this is built
-yet.
+under one reading of every ordering desideratum (ADR-0227). The reading is built
+(#6905, CEH-10): `Ordering` takes a `FirstOf` group on its left, and the walk
+breaks an ordering only when its right side comes first. Case advice asks for any
+one member of a group. A margin or a standing reads one event on each side
+through `Ordering.single`, which refuses a group, so #6909's group desiderata
+must teach those two a group before they enter a scope; a margin then counts
+from the group's first member. A case reference's three-valued `visibility` and
+its link to a case Note are built (CM-05-022, CM-05-023, CM-05-027, CM-05-028),
+and so are the five facts in the event history (CEH-04-029 to CEH-04-034). The
+rest is not built yet.
 
 ## Rulings and Their Reasons
 
@@ -87,12 +96,16 @@ yet.
   published occurs at the later of the first public patch reference and P. Reason:
   a fix published is the vul and its fix both public, so a silent patch counts
   once the vul is public (ADR-0228).
+- **A public exploit makes the case public for fix published.** The history emits
+  fix published at the adoption of X when no P came first. Reason: `pX` is
+  ephemeral and its next event must be P (CSB-17-012), and the history already
+  places the event a transient state forces (CEH-05-009).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 
 ## Order of the Work
 
-1. #6905 (the reading) and #6906 (the public and disclosure markers) start in parallel.
+1. #6905 (the reading) and #6906 (the reference visibility) start in parallel.
 2. #6908 (the event history) and #6907 (the consistency check) follow #6906;
    #6932 (evidence with a claim) follows the public-state basis of ADR-0226 (#6895).
 3. #6909 (the desiderata) follows #6905 and #6908.

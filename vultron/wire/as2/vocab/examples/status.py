@@ -17,6 +17,7 @@ from datetime import timedelta
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
     CaseReferenceLink,
+    CaseReferenceVisibility,
 )
 from vultron.core.models.dimensions import (
     DDimension,
@@ -28,6 +29,7 @@ from vultron.core.models.dimensions import (
 from vultron.core.models.embargo_termination import ThreatSignal
 from vultron.core.models.public_state_basis import (
     MadePublicBy,
+    MadePublicHow,
     PublicStateBasis,
 )
 from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
@@ -80,22 +82,41 @@ def case_status(
     return status
 
 
-def _evidence(number: int, href: str, tag: str) -> as_CaseReference:
-    """Evidence for a public-state basis, in the case reference format."""
+def _evidence(
+    number: int,
+    href: str,
+    tag: str,
+    *,
+    visibility: CaseReferenceVisibility = (
+        CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
+    ),
+) -> as_CaseReference:
+    """Evidence for a public-state basis, in the case reference format.
+
+    Each example's evidence is a published resource, and *visibility* says
+    whether it would let an adversary reproduce the vul (CM-05-022).
+    """
     return as_CaseReference(
         id_=f"https://vultron.example/cases/1/evidence/{number}",
         url=CaseReferenceLink(href=href, rel=[CVE_REFERENCE_TAG_RELS[tag]]),
+        visibility=visibility,
         **_example_stamp(),
     )
 
 
 def _public_awareness_basis() -> list[PublicStateBasis]:
-    """The public learned of the vul from a news story outside the case."""
+    """The public learned of the vul from a news story outside the case.
+
+    The story reports that a researcher outside the case pushed the details
+    to a public repository by mistake, so the "who" is ``OUTSIDE`` and the
+    "how" ``UNINTENTIONAL``, two separate statements (SDO-03-016, ADR-0236).
+    """
     return [
         PublicStateBasis(
             signal=ThreatSignal.P,
             made_public_by=MadePublicBy.OUTSIDE,
-            summary="A news site wrote about the vulnerability.",
+            made_public_how=MadePublicHow.UNINTENTIONAL,
+            summary="A news site reported details that a researcher outside the case pushed to a public repository by mistake.",
             evidence=[
                 _evidence(
                     1,
@@ -110,9 +131,11 @@ def _public_awareness_basis() -> list[PublicStateBasis]:
 def _exploit_public_basis() -> list[PublicStateBasis]:
     """The sender published a proof-of-concept exploit itself.
 
-    As the sender states it, the "who" is ``SENDER`` (SDO-03-012); on the
-    case status the CASE_MANAGER adopts from it, the sender is named by
-    actor id (RSH-09-018, :meth:`PublicStateBasis.naming_sender`).
+    As the sender states it, the "who" is ``SENDER`` (SDO-03-012) and the
+    "how" ``DELIBERATE`` (SDO-03-016); on the case status the CASE_MANAGER
+    adopts from it, the sender is named by actor id and the "how" kept
+    (RSH-09-018, RSH-09-021, :meth:`PublicStateBasis.naming_sender`).  The P
+    basis states no "how", so it reads as not known (RSH-09-019).
     """
     return [
         PublicStateBasis(
@@ -121,10 +144,15 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
         PublicStateBasis(
             signal=ThreatSignal.X,
             made_public_by=MadePublicBy.SENDER,
+            made_public_how=MadePublicHow.DELIBERATE,
             summary="We published a proof-of-concept exploit.",
             evidence=[
+                # A published proof of concept discloses the vul.
                 _evidence(
-                    2, "https://finder.example.org/poc/widget", "exploit"
+                    2,
+                    "https://finder.example.org/poc/widget",
+                    "exploit",
+                    visibility=CaseReferenceVisibility.PUBLIC_DISCLOSING,
                 )
             ],
         ),
@@ -132,7 +160,8 @@ def _exploit_public_basis() -> list[PublicStateBasis]:
 
 
 def _attacks_observed_basis() -> list[PublicStateBasis]:
-    """Attacks were seen; A carries evidence, and no "who" (SDO-03-013)."""
+    """Attacks were seen; A carries evidence, and no "who" or "how"
+    (SDO-03-013, SDO-03-017)."""
     return [
         PublicStateBasis(
             signal=ThreatSignal.A,

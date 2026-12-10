@@ -10,17 +10,17 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Duty profiles: lists of duties over case events, and their verdicts for a
-case (ADR-0239, CEH-10).
+"""Benchmark profiles: lists of rules from one source over case events, and
+their verdicts for a case (ADR-0239, CEH-11).
 
 A profile is data (:mod:`.model`).  Its entries judge an ordering desideratum
 or a limit on the interval between two kinds of case event, and each gives a
 participant's case one :class:`~.verdicts.Verdict` (:mod:`.evaluate`).  An
-entry that needs an event no case records names it and gives no verdict.  A
-verdict says the case evidence is consistent with an entry, never that a maker
-is compliant with its source.
+entry that needs an event no case holds names it and gives no verdict, as does
+a limit its sources set no number for.  A verdict says the case evidence is
+consistent with an entry, never that a maker is compliant with its source.
 
-:data:`~.cra.CRA`, the EU Cyber Resilience Act, is the one profile today.
+:data:`~.cra.CRA`, the EU CRA Profile, is the one profile today.
 :mod:`.pages` generates each profile's docs fragment.
 """
 
@@ -32,14 +32,16 @@ from vultron.measure.profiles.evaluate import (
     held_roles,
 )
 from vultron.measure.profiles.model import (
+    Assumption,
     Check,
     End,
+    LegalForce,
     Limit,
     LimitCheck,
     OrderingCheck,
     Profile,
     ProfileEntry,
-    Strength,
+    Source,
     UnrecordedEvent,
 )
 from vultron.measure.profiles.verdicts import (
@@ -50,16 +52,18 @@ from vultron.measure.profiles.verdicts import (
 
 __all__ = [
     "CRA",
+    "Assumption",
     "Check",
     "End",
     "EntryVerdict",
+    "LegalForce",
     "Limit",
     "LimitCheck",
     "OrderingCheck",
     "Profile",
     "ProfileEntry",
     "ProfileReading",
-    "Strength",
+    "Source",
     "UnrecordedEvent",
     "Verdict",
     "evaluate_profile",

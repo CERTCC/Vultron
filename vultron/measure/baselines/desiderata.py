@@ -212,7 +212,6 @@ ORIGINAL: tuple[Desideratum, ...] = tuple(
 )
 """The twelve original desiderata, each for vendor 1 of the one-vendor model."""
 
-_VALID = "vendors whose report reaches Valid"
 _EVERY_VENDOR = "every vendor, each scored alone"
 
 
@@ -260,16 +259,16 @@ EXTENDED: tuple[Desideratum, ...] = (
         _E_ONLY,
     ),
     _extended(
-        r"$\evAc_i \prec \evP$", Theme.AWARENESS, _one(_AC, _P, [_VA]), _VALID
+        r"$\evAc_i \prec \evP$", Theme.AWARENESS, _one(_AC, _P), _EVERY_VENDOR
     ),
     _extended(
-        r"$\evAc_i \prec \evX$", Theme.AWARENESS, _one(_AC, _X, [_VA]), _VALID
+        r"$\evAc_i \prec \evX$", Theme.AWARENESS, _one(_AC, _X), _EVERY_VENDOR
     ),
     _extended(
-        r"$\evAc_i \prec \evA$", Theme.AWARENESS, _one(_AC, _A, [_VA]), _VALID
+        r"$\evAc_i \prec \evA$", Theme.AWARENESS, _one(_AC, _A), _EVERY_VENDOR
     ),
     _extended(
-        r"$\evVa_i \prec \evP$", Theme.AWARENESS, _one(_VA, _P, [_VA]), _VALID
+        r"$\evVa_i \prec \evP$", Theme.AWARENESS, _one(_VA, _P), _EVERY_VENDOR
     ),
     _extended(
         r"$\evAc_i \prec \evF_i$", Theme.HANDLING, _one(_AC, _F), _EVERY_VENDOR
@@ -297,7 +296,7 @@ def ordered_cs_events(desideratum: Desideratum) -> frozenset[CSEvent]:
     return frozenset(
         _CS_KINDS[event.kind]
         for ordering in desideratum.query.orderings
-        for event in (ordering.before, ordering.after)
+        for event in (*ordering.firsts, ordering.after)
         if event.kind in _CS_KINDS
     )
 

@@ -348,8 +348,9 @@ while queue:
 
 def test_the_step_order_does_not_follow_the_string_hash_seed() -> None:
     """The walk order is the same whatever ``PYTHONHASHSEED`` is: the
-    generated action rule docs are compared byte for byte with a fresh
-    build (SHD-05-009), so a set's iteration order must not reach them."""
+    authored action-rule table's docs are compared byte for byte with a
+    fresh build (SHD-05-009), so a set's iteration order must not reach
+    them."""
     outputs = set()
     for seed in ("1", "2"):
         done = subprocess.run(

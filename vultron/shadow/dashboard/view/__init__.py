@@ -22,11 +22,8 @@ reads is tested without a browser.  :mod:`~vultron.shadow.dashboard.page`
 lays the rows out.
 
 A state reads as an icon and a short label, so the page reads at a glance
-(ADR-0192).  The open options are read from the case's
-:class:`~vultron.measure.advice.CaseAdvice` (ADR-0200): each band in its
-order, each option shaded by its layer and marked as the advice marks it, and
-each vendor's harm on its own.  No column combines the vendors' numbers into
-one score, and nothing here reorders an option (SHD-03-002).
+(ADR-0192).  The open options are judged goal by goal (ADR-0235): no column
+combines the desiderata or the vendors into one score.
 
 The case narrative reads one row per ledger entry
 (:func:`narrative_rows`), each with its state changes in words, and a
@@ -40,17 +37,20 @@ Each concern has its own module, and every name is imported from here:
 * :mod:`~vultron.shadow.dashboard.view.standing` — the case's public state,
   the participants table, and the holes that keep a standing from showing.
 * :mod:`~vultron.shadow.dashboard.view.desiderata` — the Desiderata table.
-* :mod:`~vultron.shadow.dashboard.view.bands` — the case advice's bands.
-* :mod:`~vultron.shadow.dashboard.view.shades` — each option's shade and a
-  band's legend.
-* :mod:`~vultron.shadow.dashboard.view.action_rules` — the authored action
-  rules beside the bands, compared with them (ADR-0216).
+* :mod:`~vultron.shadow.dashboard.view.goal_advice` — the open options judged
+  goal by goal (ADR-0235); the page imports it as a module.
+* :mod:`~vultron.shadow.dashboard.view.action_rules` — the terms-goal
+  rules, each judged on its terms mark (ADR-0230).
+* :mod:`~vultron.shadow.dashboard.view.next_actions` — one list of what a
+  participant could do next: its options and the matching good practices
+  (ADR-0235).
 * :mod:`~vultron.shadow.dashboard.view.preferences` — the case's path
   preferences: embargo Invites, revisions, duration, outlive readings
   against the allowance, and embargo breaches with their perspectives.
 * :mod:`~vultron.shadow.dashboard.view.narrative` — the case narrative.
 * :mod:`~vultron.shadow.dashboard.view.marks` — each narrative line's
-  hindsight mark: its icon, note and shade (#6672).
+  hindsight mark: its icon and note (#6672), and its goal-by-goal grade,
+  beaten or not beaten (ADR-0235).
 * :mod:`~vultron.shadow.dashboard.view.points` — the point picker's words.
 * :mod:`~vultron.shadow.dashboard.view.reader_report` — the case reader's
   report: untranslated, inferred and unobservable facts.
@@ -67,18 +67,6 @@ from vultron.shadow.dashboard.view.action_rules import (
     flagged_note,
     rule_comparisons,
     terms_at,
-)
-from vultron.shadow.dashboard.view.bands import (
-    BAND_EMPTY,
-    BAND_TITLES,
-    LEADING_MARK,
-    TOP_MARK,
-    BandView,
-    band_views,
-    harm_text,
-    option_label,
-    size_text,
-    unbanded_rows,
 )
 from vultron.shadow.dashboard.view.desiderata import (
     CLOSE_LABELS,
@@ -104,21 +92,36 @@ from vultron.shadow.dashboard.view.labels import (
     RM_BADGES,
     Row,
     actor_label,
+    option_label,
 )
 from vultron.shadow.dashboard.view.marks import (
+    GOALS_COLUMN,
     HINDSIGHT_COLUMN,
     HINDSIGHT_ICONS,
     HINDSIGHT_NOTE_COLUMN,
+    goal_change_text,
+    goal_text,
+    goals_note,
     mark_label,
     mark_note,
-    mark_shades,
     marked_narrative_rows,
+    trade_text,
 )
 from vultron.shadow.dashboard.view.narrative import (
     UNKNOWN_FLAG,
     change_text,
     cs_spelling,
     narrative_rows,
+)
+from vultron.shadow.dashboard.view.next_actions import (
+    NEXT_ACTIONS_NOTE,
+    NO_NEXT_ACTION,
+    NextAction,
+    next_action_rows,
+    next_actions,
+    next_actions_label,
+    participant_next_actions,
+    practice_entries,
 )
 from vultron.shadow.dashboard.view.points import (
     LATEST_POINT,
@@ -161,14 +164,6 @@ from vultron.shadow.dashboard.view.reader_report import (
     unobservable_rows,
     untranslated_rows,
 )
-from vultron.shadow.dashboard.view.shades import (
-    COLOUR_STOPS,
-    LEGEND_BETTER,
-    LEGEND_DOMINATED,
-    Shade,
-    band_legend_shades,
-    shade,
-)
 from vultron.shadow.dashboard.view.standing import (
     gap_lines,
     participant_rows,
@@ -176,6 +171,14 @@ from vultron.shadow.dashboard.view.standing import (
 )
 
 __all__ = [
+    "NEXT_ACTIONS_NOTE",
+    "NO_NEXT_ACTION",
+    "NextAction",
+    "next_action_rows",
+    "next_actions",
+    "next_actions_label",
+    "participant_next_actions",
+    "practice_entries",
     "ACTION_RULES_NOTE",
     "NO_CHECKED_RULE",
     "NO_UNNUMBERED_RULE",
@@ -186,10 +189,6 @@ __all__ = [
     "flagged_note",
     "rule_comparisons",
     "terms_at",
-    "size_text",
-    "BAND_EMPTY",
-    "BAND_TITLES",
-    "COLOUR_STOPS",
     "CLOSE_LABELS",
     "DESIDERATA_NOTE",
     "DESIDERATUM_BADGES",
@@ -199,16 +198,11 @@ __all__ = [
     "MISSING_ENTRY_MARK",
     "NOT_SEEN_CELL",
     "UNKNOWN_CELL",
+    "GOALS_COLUMN",
     "HINDSIGHT_COLUMN",
     "HINDSIGHT_ICONS",
     "HINDSIGHT_NOTE_COLUMN",
-    "LEADING_MARK",
-    "LEGEND_BETTER",
-    "LEGEND_DOMINATED",
-    "TOP_MARK",
     "UNKNOWN_FLAG",
-    "BandView",
-    "Shade",
     "EM_BADGES",
     "EVENT_LABELS",
     "LATEST_POINT",
@@ -218,14 +212,12 @@ __all__ = [
     "UNOBSERVABLE_NOTE",
     "actor_label",
     "Row",
-    "band_legend_shades",
     "desiderata_rows",
     "desideratum_code",
     "desideratum_label",
     "duration_text",
     "gap_lines",
     "inference_rows",
-    "band_views",
     "change_text",
     "cs_spelling",
     "narrative_rows",
@@ -257,17 +249,17 @@ __all__ = [
     "ratio_text",
     "reference_text",
     "revisions_line",
-    "harm_text",
+    "goal_change_text",
+    "goal_text",
+    "goals_note",
     "mark_label",
     "mark_note",
     "margin_cell",
     "missing_entry_text",
-    "mark_shades",
     "marked_narrative_rows",
     "option_label",
-    "shade",
     "signed_text",
-    "unbanded_rows",
+    "trade_text",
     "participant_rows",
     "public_badges",
     "unobservable_rows",

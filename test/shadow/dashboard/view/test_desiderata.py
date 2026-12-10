@@ -5,7 +5,6 @@ Spec: CRD-02-005.
 """
 
 from datetime import UTC, datetime, timedelta
-from fractions import Fraction
 
 import pytest
 
@@ -19,13 +18,9 @@ from vultron.core.states.cs import CS_pxa
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
-from vultron.measure.advice import scope_shift
+from vultron.measure.advice.judgment import case_desiderata
 from vultron.measure.baselines import (
-    EXTENDED,
-    ORIGINAL,
     EventKind as JointKind,
-    ModelName,
-    VendorDesideratum,
     desideratum_by_notation,
     scope_desiderata,
 )
@@ -93,21 +88,10 @@ def test_desiderata_rows_give_each_scored_vendor_its_own_column() -> None:
     assert rows[0]["Vendor"] in view.DESIDERATUM_BADGES.values()
 
 
-def _counted_by_case_advice() -> list[str]:
-    """Each catalog desideratum whose reading moves a vendor's scope, found
-    by asking :func:`scope_shift`, not by reading its list."""
-    counted = []
-    for d in (*ORIGINAL, *EXTENDED):
-        other = 2 if d.model is ModelName.TWO_VENDOR else None
-        shift = scope_shift({VendorDesideratum(d, 1, other): Fraction(1)}, 2)
-        if any(part for parts in shift for part in parts):
-            counted.append(d.notation)
-    return counted
-
-
-def test_the_table_shows_exactly_the_desiderata_case_advice_sums() -> None:
-    """#6669 AC-2: the table's rows and case advice's scope are one list, so
-    a desideratum added to either and not the other fails here."""
+def test_the_table_shows_exactly_the_desiderata_case_advice_judges() -> None:
+    """#6669 AC-2: the table's rows and the desiderata case advice judges
+    each option on are one list, so a desideratum added to either and not
+    the other fails here (ADR-0235)."""
     analysis = recording_analysis()
     assert analysis.standing is not None
     participants = analysis.standing.participants
@@ -118,12 +102,14 @@ def test_the_table_shows_exactly_the_desiderata_case_advice_sums() -> None:
     assert [row["Events"] for row in rows] == [
         view.desideratum_code(d) for d in vendor.desiderata
     ]
-    assert [d.notation for d in vendor.desiderata] == _counted_by_case_advice()
+    assert [d.notation for d in vendor.desiderata] == [
+        key.desideratum.notation for key in case_desiderata(1)
+    ]
 
 
 def test_each_group_of_equivalent_desiderata_shows_once() -> None:
     """#6669 AC-3: ``E ≺ P`` stands for ``E ≺ X`` and ``E ≺ A``, and
-    ``ExOwn ≺ P`` for its two (ADR-0200)."""
+    ``ExOwn ≺ P`` for its two (ADR-0235)."""
     analysis = recording_analysis()
     assert analysis.standing is not None
     codes = [

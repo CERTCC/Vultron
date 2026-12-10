@@ -194,10 +194,11 @@ nav:
       - Warning Before Harm: 'topics/measuring_cvd/warning_before_harm.md'
       - Embargo: 'topics/measuring_cvd/embargo_desiderata.md'
       - Handling and Completion: 'topics/measuring_cvd/handling_and_completion.md'
+      - Case Advice: 'topics/measuring_cvd/case_advice.md'
+      - Expectations and Good Practices: 'topics/measuring_cvd/expectations_and_good_practices.md'
+      - Open Questions: 'topics/measuring_cvd/open_questions.md'
       - Chance Values for Path Preferences: 'topics/measuring_cvd/path_preference_chance.md'
       - Can a Chance Model See an Embargo's Protection?: 'topics/measuring_cvd/embargo_protection_chance.md'
-      - Action Rules Against Case Advice: 'topics/measuring_cvd/action_rule_comparison.md'
-      - Open Questions: 'topics/measuring_cvd/open_questions.md'
       - 'Origins: the 2021 Model':
         - 'topics/measuring_cvd/origins/index.md'
         - Possible Histories: 'topics/measuring_cvd/possible_histories.md'
@@ -331,7 +332,7 @@ exclude_docs: |
   # vultron/measure/baselines/pages.py), for the measuring-CVD pages to
   # include-markdown; never pages of their own.
   topics/measuring_cvd/_desiderata_*.md
-  # The generated duty-profile tables (ADR-0128, ADR-0239,
+  # The generated benchmark-profile tables (ADR-0128, ADR-0239,
   # vultron/measure/profiles/pages.py), for each profile's crosswalk page to
   # include-markdown; never pages of their own.
   reference/*/_profile_*.md
@@ -518,6 +519,13 @@ plugins:
         # is the answer a reader following the old URL is after.
         topics/future_work/ontology.md: reference/ontology/index.md
         topics/future_work/reward_functions.md: topics/measuring_cvd/origins/reward_criteria_2022.md
+        # Expectations and Good Practices replaced the comparison of action rules
+        # with option bands (#7132), and the superseded history page and its
+        # two generated fragments went with the bands (#7125).
+        topics/measuring_cvd/_action_rule_comparison.md: topics/measuring_cvd/expectations_and_good_practices.md
+        topics/measuring_cvd/_generated_action_rules.md: topics/measuring_cvd/expectations_and_good_practices.md
+        topics/measuring_cvd/action_rule_comparison.md: topics/measuring_cvd/expectations_and_good_practices.md
+        topics/measuring_cvd/action_rules_against_option_bands.md: topics/measuring_cvd/expectations_and_good_practices.md
         # The Foundations group became Origins: the 2021 Model (#6993).
         topics/measuring_cvd/foundations/index.md: topics/measuring_cvd/origins/index.md
         topics/measuring_cvd/mod_sim.md: topics/measuring_cvd/origins/reward_criteria_2022.md#modeling-and-simulation

@@ -5,19 +5,13 @@ one line per ledger entry, each with its hindsight mark (#6670,
 
 from __future__ import annotations
 
-import re
-
+import pytest
 from streamlit.testing.v1 import AppTest
 
 from test.shadow.dashboard._support import RCVV, texts
-from test.shadow.dashboard.page._support import (
-    BACKGROUND,
-    page_frame,
-    page_table,
-)
+from test.shadow.dashboard.page._support import page_table
 from test.shadow.wording import ISSUE_NUMBER, MARK_ICONS, MOVE_WORD
 from test.support.ledger_stream import recording_rows
-from vultron.measure.advice import BAND_COLOUR_MAPS
 from vultron.shadow.dashboard import view
 from vultron.shadow.dashboard.page import HINDSIGHT_NOTE, NARRATIVE_NOTE
 
@@ -42,12 +36,13 @@ def test_a_recorded_case_shows_its_narrative_one_line_per_entry(
     assert "PXA: " in changes
 
 
-def test_each_narrative_line_carries_its_hindsight_mark_in_its_shade(
+@pytest.mark.spec("SHD-09-021")
+def test_each_narrative_line_carries_its_hindsight_mark(
     recordings_app: AppTest,
 ) -> None:
     """#6672 AC-1: one mark per line, each an icon from the mark table,
-    with the note saying what it graded; a best, good or sub-optimal mark's
-    cell alone takes a shade from its band's legend."""
+    with the note saying what it graded or why it grades nothing; no cell
+    is shaded."""
     at = recordings_app.run()
     at.selectbox[0].select("rcvv-embargo/case-actor.jsonl").run()
     assert not at.exception
@@ -56,7 +51,7 @@ def test_each_narrative_line_carries_its_hindsight_mark_in_its_shade(
     marks = narrative[view.HINDSIGHT_COLUMN].tolist()
     labels = {f"{icon} {mark}" for mark, icon in view.HINDSIGHT_ICONS.items()}
     assert set(marks) <= labels
-    assert "⭐ best" in marks
+    assert "⭐ not beaten" in marks
     assert "🔘 not graded" in marks
     assert "➖ neutral" in marks
     notes = narrative[view.HINDSIGHT_NOTE_COLUMN].tolist()
@@ -65,28 +60,16 @@ def test_each_narrative_line_carries_its_hindsight_mark_in_its_shade(
         for mark, note in zip(marks, notes, strict=True)
         if mark.split()[0] in ("🎲", "🔘")
     )
-    styles = page_frame(at, "Case narrative").proto.arrow_data.styler.styles
-    # Only the mark's column is styled, and only on a shaded mark's row.
-    assert set(re.findall(r"_col(\d+)", styles)) == {"1"}
-    assert {int(r) for r in re.findall(r"row(\d+)_col1", styles)} == {
-        row
-        for row, mark in enumerate(marks)
-        if mark.split()[0] in ("⭐", "👍", "⚠️")
-    }
-    shaded = BACKGROUND.findall(styles)
-    legend_shades = {
-        s.background
-        for colour_map in BAND_COLOUR_MAPS.values()
-        for deepest in range(1, 6)
-        for s in view.band_legend_shades(colour_map, deepest)
-    }
-    assert set(shaded) <= legend_shades
+    frame = next(
+        f for f in at.dataframe if view.HINDSIGHT_COLUMN in f.value.columns
+    )
+    assert "background-color" not in frame.proto.arrow_data.styler.styles
 
 
 def test_every_line_has_a_mark_and_none_calls_an_activity_not_a_move(
     recordings_app: AppTest,
 ) -> None:
-    """#6888 AC-1, AC-3: every line's mark is one of ⭐ 👍 ⚠️ ➖ 👎 🎲 🔘,
+    """#6888 AC-1, AC-3: every line's mark is one of ⭐ ⚠️ 👎 ➖ 🎲 🔘,
     none is empty, and no text or table cell on the page shows 💬, a word
     naming a move, or an issue number."""
     at = recordings_app.run()
