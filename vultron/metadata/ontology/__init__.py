@@ -21,13 +21,17 @@ committed file differs from a fresh generation.  The package splits:
 - :mod:`~vultron.metadata.ontology.layer` — :class:`GeneratedLayer`, the
   record one layer registers, and :func:`declared_terms`;
 - one module per layer: :mod:`~vultron.metadata.ontology.wire_terms`,
-  :mod:`~vultron.metadata.ontology.semantic_types` and
-  :mod:`~vultron.metadata.ontology.state_machines`;
+  :mod:`~vultron.metadata.ontology.semantic_types`,
+  :mod:`~vultron.metadata.ontology.occasions`,
+  :mod:`~vultron.metadata.ontology.state_machines` and
+  :mod:`~vultron.metadata.ontology.formal_protocol`;
 - :mod:`~vultron.metadata.ontology.sync` — :data:`GENERATED_LAYERS`, the
   entry file ``ontology/vultron.ttl``, the Protégé catalog, and the write
   and in-sync check over all of them;
+- :mod:`~vultron.metadata.ontology.formal_report` — the report of what the
+  layers declare with no formal-protocol counterpart;
 - :mod:`~vultron.metadata.ontology.cli` — ``uv run --group ontology
-  ontology --check|--write``.
+  ontology --check|--write|--report``.
 
 These modules are the only ones under ``vultron/`` that may import
 ``rdflib`` (IMPLTS-06-003).  It is in the ``ontology`` dependency group,

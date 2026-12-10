@@ -45,6 +45,7 @@ from rdflib.namespace import OWL, RDF, RDFS
 from rdflib.term import Node
 
 from vultron import semantic_registry
+from vultron.core.models.events.base import MessageSemantics
 from vultron.enums.object_types import VultronActorType
 from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
 from vultron.metadata.ontology.turtle import AS, VULTRON, new_graph
@@ -279,6 +280,12 @@ def _declare_vocabulary(graph: Graph) -> None:
     graph.add((VULTRON.pattern, RDFS.range, VULTRON.ActivityPattern))
 
 
+def semantic_type_iri(semantics: MessageSemantics) -> URIRef:
+    """The term of *semantics*: ``vultron:<value>``, such as
+    ``vultron:create_report``."""
+    return VULTRON[str(semantics.value)]
+
+
 def build_semantic_type_graph() -> Graph:
     """The semantic-type layer's triples, one semantic type per registry entry.
 
@@ -294,7 +301,7 @@ def build_semantic_type_graph() -> Graph:
     _declare_vocabulary(graph)
     writer = _PatternWriter(graph)
     for entry in semantic_registry.SEMANTIC_REGISTRY:
-        semantic_type = VULTRON[str(entry.semantics.value)]
+        semantic_type = semantic_type_iri(entry.semantics)
         graph.add((semantic_type, RDF.type, OWL.NamedIndividual))
         graph.add((semantic_type, RDF.type, VULTRON.SemanticType))
         graph.add((semantic_type, RDFS.label, Literal(entry.semantics.name)))
@@ -334,4 +341,4 @@ LAYER = GeneratedLayer(
     build=build_semantic_type_graph,
 )
 
-__all__ = ["LAYER", "build_semantic_type_graph"]
+__all__ = ["LAYER", "build_semantic_type_graph", "semantic_type_iri"]

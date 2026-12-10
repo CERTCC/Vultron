@@ -8,6 +8,8 @@
 <https://certcc.github.io/Vultron/ns> a owl:Ontology ;
     rdfs:label "Vultron" ;
     rdfs:comment "The Vultron protocol as the code defines it. Open this file to load every layer; catalog-v001.xml resolves each import to its file in this directory." ;
-    owl:imports <https://certcc.github.io/Vultron/ns/ontology/semantic-types>,
+    owl:imports <https://certcc.github.io/Vultron/ns/ontology/formal-protocol>,
+        <https://certcc.github.io/Vultron/ns/ontology/occasions>,
+        <https://certcc.github.io/Vultron/ns/ontology/semantic-types>,
         <https://certcc.github.io/Vultron/ns/ontology/state-machines>,
         <https://certcc.github.io/Vultron/ns/ontology/wire-terms> .
