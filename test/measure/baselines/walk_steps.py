@@ -14,12 +14,8 @@
 """Steps of the joint models that the baseline tests share."""
 
 from vultron.core.states.em import EM
-from vultron.measure.baselines.joint import (
-    Event,
-    EventKind,
-    JointModel,
-    JointState,
-)
+from vultron.measure.baselines.events import Event, EventKind
+from vultron.measure.baselines.joint import JointModel, JointState
 from vultron.measure.baselines.walk import Step
 
 

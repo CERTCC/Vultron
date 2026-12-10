@@ -61,10 +61,15 @@ def test_the_generated_files_are_each_layer_the_entry_and_the_catalog(
         ENTRY_PATH,
         CATALOG_PATH,
     }
-    assert {layer.name for layer in GENERATED_LAYERS} == {
+    # A subset, not equality: a layer added by a concurrent change must not
+    # fail this test, only one this list names going missing.
+    assert {
         "wire-terms",
         "semantic-types",
-    }
+        "objects",
+        "case-state-events",
+        "state-machines",
+    } <= {layer.name for layer in GENERATED_LAYERS}
 
 
 def test_the_entry_file_imports_every_layer(desired: dict[str, str]) -> None:

@@ -67,22 +67,19 @@ class Ordering[E: Hashable](NamedTuple):
             return self.before.members
         return frozenset((self.before,))
 
-    @property
-    def single(self) -> tuple[E, E]:
-        """``(before, after)`` when the left side is one event.
+    def decided_by(self, emitted: frozenset[E]) -> bool | None:
+        """Whether a step emitting *emitted* decides this ordering met
+        (``True``) or broken (``False``), when no event of it came before;
+        ``None`` when the step emits none of its events.
 
-        For a consumer that reads one event on each side, such as a
-        margin's interval.
-
-        Raises:
-            ValueError: the left side is a group.
+        A step with a left-side event meets it, ``after`` with it or not;
+        a step with ``after`` alone breaks it (ADR-0227).
         """
-        before = self.before
-        if not isinstance(before, FirstOf):
-            return before, self.after
-        raise ValueError(
-            f"{self!r} orders the first of a group, not one event"
-        )
+        if self.firsts & emitted:
+            return True
+        if self.after in emitted:
+            return False
+        return None
 
     def broken_by(self, seen: frozenset[E], emitted: frozenset[E]) -> bool:
         """Whether a step emitting *emitted*, after *seen*, breaks this ordering.

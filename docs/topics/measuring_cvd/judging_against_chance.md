@@ -61,7 +61,7 @@ So the model holds one vendor, or two vendors for the one desideratum that relat
 
 | Model | Holds | Desiderata |
 |---|---|---|
-| One vendor | One vendor's Report Management (RM) state and fix path, the case's public awareness, exploit and attack events, and the embargo | Every desideratum that names at most one vendor, the twelve of the 2021 report included |
+| One vendor | One vendor's Report Management (RM) state and fix path, the case's public awareness, exploit and attack events, the embargo, and the case's mitigation, detection and fix-published facts | Every desideratum that names at most one vendor, the twelve of the 2021 report included |
 | Two vendors | Two vendors, with the same shared events and embargo | $\evV_i \prec \evF_j$ |
 
 The one-vendor and two-vendor walks obey these rules:
@@ -73,6 +73,14 @@ The one-vendor and two-vendor walks obey these rules:
   Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
 - Each of these events also cancels a pending embargo proposal (EMB-16-001), and after any of them no new embargo is proposed.
 - An embargo that ends without a threat signal ends either on its own terms or otherwise, with the same probability.
+- A mitigation or a detection can become available, or published, before public awareness too, and a published one is also available from that step on ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+- A fix is published only once a vendor's fix is ready and the public is aware.
+- These defensive events are optional: each is allowed only at a step where another event is allowed too, so a walk ends where the other rules end it, with or without them.
+- No defensive event is allowed in a state whose next event is forced, such as public awareness while the vendor is unaware.
+
+The defensive events change no other event's chance.
+No other rule reads them, so the other events occur in the same order with the same probability, and every baseline of a desideratum that does not name them is the same as in a model without them.
+For the same reason, a desideratum is solved over only the defensive facts that it names, which gives it the same value over fewer states.
 
 The models do not hold embargo consent or joining, because no desideratum names those events.
 To judge an answer to an embargo Invite, [case advice](case_advice.md) adds only the Case Owner's consent to a proposal, and only while that consent is open or declined.
@@ -193,6 +201,10 @@ $\evF \prec \evP$ and $\evF_i \prec \evP$ order the same two events, so a score 
 In the model, $\evExOwn \prec \evP$ holds whenever $\evExOwn$ occurs.
 Thus $\evF_i \prec \evExOwn$ alone implies $\evF_i \prec \evP$.
 
+A defensive fallback is never equivalent to the desideratum that it falls back from.
+$\evF \prec \evP$ implies $(\evF \lor \evM) \prec \evP$, but a mitigation before public awareness meets the fallback alone.
+So a score counts both: a fix first earns both, a mitigation only earns the fallback, and a case with neither earns neither.
+
 ---
 
 ## Scoring a case in progress
@@ -260,9 +272,10 @@ The **end part** holds the desiderata of every theme but Embargo.
 The **embargo part** holds the desiderata of the Embargo theme.
 Each part is one walk of the vendor's one-vendor model, with an expected, a best, and a worst score, and the vendor's total adds up the two parts.
 
-Two desiderata are in neither part.
+Some desiderata are in neither part.
 $\evF_i \prec \evP$ asks the same order as $\evF \prec \evP$, which the end part already counts.
 $\evV_i \prec \evF_j$ is contested ([Handling and Completion](handling_and_completion.md)).
+The four fix-first desiderata, such as $\evF \prec \evM$, are contested too ([Defense Ready Before Exposure](defense_before_exposure.md#fix-first)).
 
 Each walk reads one vendor and the case's events, so the measures never combine the events of two vendors.
 When a score adds up more than one walk, its best and worst scores are bounds, not scores that a completion reaches, because the walks share the events of the case.

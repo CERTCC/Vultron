@@ -25,3 +25,10 @@ signal" for every module under `vultron/metadata/ontology/`, and
 **Corroboration to look for.** #7249, #6426 and #6429 add layers and the
 drift check on the same footing. If they also find no requirement to mark,
 a VM or IMPLTS group for the generated ontology is due.
+
+**Corroborated by #6426.** The state-machine layer
+(`vultron/metadata/ontology/state_machines.py`) found no requirement either.
+SM-11 governs the generated statecharts, not the ontology's projection of
+the same tables, so `test/metadata/ontology/test_state_machines.py` cites
+the issue's acceptance criteria with no spec marker. Three layers now rest on
+ADR-0238 alone, so the VM or IMPLTS group this file asks for is due.

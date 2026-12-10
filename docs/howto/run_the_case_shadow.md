@@ -142,7 +142,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   The case score counts such a desideratum as met, even once its events have broken it.
   For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it no longer applies to a report that the Vendor closes before it reaches Valid, until public awareness breaks it.
   Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
-  The table leaves out the contested desideratum that every Vendor is aware before any fix is ready, because case advice does not use it.
+  The table leaves out the contested desiderata, because case advice does not use them: every Vendor is aware before any fix is ready, and the four that put a fix before a mitigation or a detection.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) defines the margin.
   The margin is positive when the first event came first and negative when the second did.
   When only one event is seen, the column shows a bound instead: at least (≥) the time since the first event, or at most (≤) minus the time since the second.

@@ -15,8 +15,9 @@
 
 :func:`open_options` lists every step a participant can take in the case's
 joint model: every allowed step but the events no participant chooses
-(:data:`CHANCE_EVENTS`), which the chance value already counts.  Given the
-case's consent rows, it lists each participant's answers to its open
+(:data:`CHANCE_EVENTS`), which the chance value already counts, and the
+optional defensive facts (:data:`UNOFFERED_EVENTS`).  Given the case's
+consent rows, it lists each participant's answers to its open
 embargo Invites too (:class:`~vultron.measure.standing.PECOption`, #6677),
 and no embargo start while the Case Owner's own row refuses the proposal
 (MSM-07-037, :mod:`vultron.measure.baselines.answers`).
@@ -27,7 +28,13 @@ from typing import overload
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.measure.baselines import Event, EventKind, JointState, Step
+from vultron.measure.baselines import (
+    OPTIONAL_EVENTS,
+    Event,
+    EventKind,
+    JointState,
+    Step,
+)
 from vultron.measure.baselines.answers import HOLDING_EM, answer_model, follow
 from vultron.measure.baselines.values import CasePrefix, case_model
 from vultron.measure.standing.consent import CaseConsent
@@ -41,6 +48,16 @@ CHANCE_EVENTS: frozenset[EventKind] = frozenset({EventKind.X, EventKind.A})
 """Events that no participant chooses, so no open option is one of them.
 
 Public awareness is left in: publication is a participant's option.
+"""
+
+
+UNOFFERED_EVENTS: frozenset[EventKind] = CHANCE_EVENTS | OPTIONAL_EVENTS
+"""Events no open option is: the :data:`CHANCE_EVENTS`, and the optional
+defensive facts (ADR-0228).
+
+A participant does publish a mitigation, a detection or a fix, by offering
+a case reference, but case advice does not yet weigh that act as an
+option, so the walk takes these steps only as chance does.
 """
 
 
@@ -105,7 +122,7 @@ def open_options(
     """Every option a participant can take from *prefix*.
 
     The allowed steps of the case's joint model, less those of the
-    :data:`CHANCE_EVENTS` and, while the Case Owner's row refuses the
+    :data:`UNOFFERED_EVENTS` and, while the Case Owner's row refuses the
     proposal, the embargo start; then each answer to an open Invite in
     *consent* (:meth:`~vultron.measure.standing.CaseConsent.answers`).
 
@@ -115,7 +132,7 @@ def open_options(
     steps = joint_options(prefix, owner_row(prefix, consent))
     answers = () if consent is None else consent.answers()
     return (
-        *(s for s in steps if s.event.kind not in CHANCE_EVENTS),
+        *(s for s in steps if s.event.kind not in UNOFFERED_EVENTS),
         *answers,
     )
 
@@ -149,6 +166,7 @@ def option_after(
 __all__ = [
     "CHANCE_EVENTS",
     "Option",
+    "UNOFFERED_EVENTS",
     "is_chance_option",
     "joint_options",
     "open_options",

@@ -300,22 +300,22 @@ def test_a_step_that_was_not_judged_is_refused() -> None:
         step_goals(judgment, _NO_EMBARGO.options[1], _VENDORS)
 
 
-def test_a_goal_change_of_a_group_ordering_is_refused() -> None:
-    """A goal change names one event on each side, so a desideratum that
-    orders the first of a group, ``(F ∨ D) ≺ P``, has none to name: it is
-    refused as ``Ordering.single`` refuses it (ADR-0227)."""
+def test_a_goal_change_of_a_group_ordering_names_each_member() -> None:
+    """A goal change names each member of a group on the left, in
+    event-kind order: ``(F ∨ D) ≺ P`` names F and D (ADR-0227, #6909)."""
     group = FirstOf(frozenset({Event(EventKind.F, 1), Event(EventKind.D, 1)}))
     template = _KEYS[0].desideratum
     either = template._replace(query=ordering(group, Event(EventKind.P)))
     goal = GoalJudgment(VendorDesideratum(either, 1), _S.MET, _S.IN_PLAY)
-    with pytest.raises(ValueError, match="first of a group"):
-        GoalChange.of(goal, _VENDOR_NAMES)
+    change = GoalChange.of(goal, _VENDOR_NAMES)
+    assert change.first == (EventKind.F, EventKind.D)
+    assert change.second is EventKind.P
 
 
 def test_a_goal_change_holds_zones_only_in_play() -> None:
     fields = {
         "desideratum": "D ≺ P",
-        "first": EventKind.D,
+        "first": (EventKind.D,),
         "second": EventKind.P,
         "vendor": _VENDOR,
         "before": _S.IN_PLAY,
@@ -329,7 +329,7 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
 def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
     change = GoalChange(
         desideratum="D ≺ P",
-        first=EventKind.D,
+        first=(EventKind.D,),
         second=EventKind.P,
         vendor=_VENDOR,
         before=_S.IN_PLAY,

@@ -19,17 +19,26 @@ the triples alone, never on the order a generator added them or on the
 blank-node labels a run happened to draw.  ``rdflib``'s Turtle serializer
 sorts subjects and predicates but orders the blank nodes under one
 predicate by their labels, which are random, so :func:`render_turtle`
-first relabels every blank node from its content
-(:func:`rdflib.compare.to_canonical_graph`).
+first relabels every blank node from its content.
+
+Most generated graphs hold their blank nodes as trees: each one is the
+object of exactly one triple, as an OWL restriction, a union or an RDF list
+cell is.  Such a node is labelled in one pass from its place and its
+content (:func:`_tree_labels`).  A graph whose blank nodes are not trees,
+or where two of them would get one label, is relabelled by
+:func:`rdflib.compare.to_canonical_graph` instead, which handles any graph
+but whose time grows fast with the number of blank nodes.
 """
 
 from __future__ import annotations
 
+import hashlib
 from collections.abc import Iterable
 
-from rdflib import Graph, Namespace
+from rdflib import BNode, Graph, Namespace
 from rdflib.compare import to_canonical_graph
 from rdflib.namespace import OWL, RDF, RDFS, XSD
+from rdflib.term import Node
 
 from vultron.core.models.base.context import ACTIVITY_STREAMS_NS
 from vultron.wire.as2.vocab.base.base import VULTRON_NS_URI
@@ -74,11 +83,99 @@ def render_turtle(graph: Graph, *, header: Iterable[str]) -> str:
     were added in and whatever their blank nodes are called.
     """
     canonical = new_graph()
-    for triple in to_canonical_graph(graph):
-        canonical.add(triple)
+    if (labels := _tree_labels(graph)) is not None:
+        for subject, predicate, value in graph:
+            canonical.add(
+                (
+                    labels.get(subject, subject),
+                    predicate,
+                    labels.get(value, value),
+                )
+            )
+    else:
+        for triple in to_canonical_graph(graph):
+            canonical.add(triple)
     body = canonical.serialize(format="turtle").strip("\n")
     comment = "".join(f"# {line}".rstrip() + "\n" for line in header)
     return f"{comment}\n{body}\n" if comment else f"{body}\n"
+
+
+def _digest(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
+def _blank_tree(
+    graph: Graph,
+) -> tuple[dict[BNode, tuple[Node, Node]], list[BNode]] | None:
+    """Each blank node's one holder and predicate, and the blank nodes top
+    down from those an IRI holds (a parent before its children); ``None``
+    unless the blank nodes form trees held by IRIs."""
+    holders: dict[BNode, list[tuple[Node, Node]]] = {}
+    children: dict[BNode, list[BNode]] = {}
+    nodes: set[BNode] = set()
+    for subject, predicate, value in graph:
+        if isinstance(subject, BNode):
+            nodes.add(subject)
+        if isinstance(value, BNode):
+            nodes.add(value)
+            holders.setdefault(value, []).append((subject, predicate))
+            if isinstance(subject, BNode):
+                children.setdefault(subject, []).append(value)
+    if any(len(holders.get(node, [])) != 1 for node in nodes):
+        return None
+    order = [
+        node for node in nodes if not isinstance(holders[node][0][0], BNode)
+    ]
+    for node in order:
+        order.extend(children.get(node, []))
+    # A blank node not reached is in a cycle no IRI holds.
+    if len(order) != len(nodes):
+        return None
+    return {node: held[0] for node, held in holders.items()}, order
+
+
+def _tree_labels(graph: Graph) -> dict[Node, BNode] | None:
+    """A content label for each blank node of *graph*, or ``None``.
+
+    A blank node's label is a digest of the triple that holds it (its
+    holder's label or IRI, and the predicate) and of everything under it.
+    That needs the blank nodes to form trees, each held by exactly one
+    triple and each tree held by an IRI, so it is ``None`` when a blank
+    node has no holder or several, when blank nodes form a cycle, or when
+    two would share a label (two alike under one holder and predicate).
+
+    The walk is iterative, so how deep a tree nests (a long RDF list)
+    never decides the result, and nothing depends on the order the
+    graph's nodes come in.
+    """
+    if (tree := _blank_tree(graph)) is None:
+        return None
+    holders, order = tree
+    contents: dict[BNode, str] = {}
+    for node in reversed(order):
+        contents[node] = _digest(
+            "\n".join(
+                sorted(
+                    f"{predicate.n3()} "
+                    + (
+                        contents[value]
+                        if isinstance(value, BNode)
+                        else value.n3()
+                    )
+                    for predicate, value in graph.predicate_objects(node)
+                )
+            )
+        )
+    labels: dict[Node, BNode] = {}
+    for node in order:
+        holder, predicate = holders[node]
+        held_by = labels[holder] if isinstance(holder, BNode) else holder
+        labels[node] = BNode(
+            "c" + _digest(f"{held_by.n3()} {predicate.n3()} {contents[node]}")
+        )
+    if len(set(labels.values())) != len(labels):
+        return None
+    return labels
 
 
 __all__ = ["AS", "PREFIXES", "VULTRON", "new_graph", "render_turtle"]

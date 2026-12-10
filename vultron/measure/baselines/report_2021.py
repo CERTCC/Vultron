@@ -38,7 +38,7 @@ from vultron.measure.baselines.desiderata import (
     Query,
     baseline,
 )
-from vultron.measure.baselines.joint import Event
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.walk import (
     FirstOf,
     Ordering,

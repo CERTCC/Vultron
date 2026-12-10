@@ -61,6 +61,10 @@ Four couplings join the tables, from
   invariant would refuse an active embargo, no new proposal is made (§ "Public
   Awareness": "New embargoes SHALL NOT be sought").
 
+Five optional case events join the tables (ADR-0228), as
+:mod:`~vultron.measure.baselines.defenses` sets out: an optional event never
+keeps a walk going, and a query is solved over only the defenses it watches.
+
 An embargo that ends without a threat signal ends on its own terms
 (:attr:`EmbargoEnd.OWN_TERMS`: its end time, or fixes ready or deployed) or
 otherwise (:attr:`EmbargoEnd.OTHER`), as ``what_a_case_records.md``
@@ -74,7 +78,6 @@ no ordering desideratum names those events; :mod:`.consent` adds them for the
 path preferences.
 """
 
-from enum import StrEnum
 from typing import NamedTuple
 
 from vultron.core.states.composite_state_invariants import (
@@ -88,6 +91,7 @@ from vultron.core.states.cs import (
     CS_d,
     CS_pxa,
     CS_vf,
+    PublicAwareness,
     is_valid_d_transition,
     is_valid_pxa_transition,
     is_valid_vf_transition,
@@ -102,82 +106,16 @@ from vultron.core.states.cs_invariants import (
 from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE, EM_TRANSITIONS
 from vultron.core.states.rm import RM, is_valid_rm_transition
 from vultron.errors import VultronInvalidStateTransitionError
+from vultron.measure.baselines.defenses import (
+    AVAILABILITIES,
+    EVERY_DEFENSE,
+    NO_DEFENSES,
+    Availability,
+    Defense,
+    Defenses,
+)
+from vultron.measure.baselines.events import EmbargoEnd, Event, EventKind
 from vultron.measure.baselines.walk import Step, find_step
-
-
-class EmbargoEnd(StrEnum):
-    """Why the embargo exited.
-
-    ``what_a_case_records.md`` § "Splitting embargo exit by cause".
-    """
-
-    OWN_TERMS = "OWN_TERMS"
-    THREAT_SIGNAL = "THREAT_SIGNAL"
-    OTHER = "OTHER"
-
-
-class EventKind(StrEnum):
-    """The kinds of event a joint-model step emits.
-
-    The symbols are those of ``docs/topics/measuring_cvd/_case_events.md``.
-    """
-
-    V = "V"
-    """Vendor awareness, which is also report receipt."""
-    F = "F"
-    """Fix readiness."""
-    D = "D"
-    """Fix deployment."""
-    P = "P"
-    """Public awareness."""
-    X = "X"
-    """Exploit public."""
-    A = "A"
-    """Attacks observed."""
-    INVALIDATED = "I"
-    """The report moves to RM Invalid."""
-    VALIDATED = "Va"
-    """The report moves to RM Valid (report validation)."""
-    DEFERRED = "Df"
-    """The report moves to RM Deferred."""
-    ACCEPTED = "Ac"
-    """The report moves to RM Accepted (report acceptance)."""
-    CLOSED = "C"
-    """The report moves to RM Closed (report closure)."""
-    EMBARGO_PROPOSED = "Ep"
-    """An embargo is proposed while none is active."""
-    EMBARGO_REJECTED = "Er"
-    """Every pending proposal is rejected while none is active."""
-    EMBARGO_CANCELLED = "Ec"
-    """A threat signal cancels every pending proposal while none is active."""
-    EMBARGO_START = "E"
-    """An embargo becomes active."""
-    REVISION_PROPOSED = "Rp"
-    """A revision of the active embargo is proposed."""
-    REVISION_SETTLED = "Rs"
-    """Every pending revision is accepted or rejected."""
-    EXIT = "Ex"
-    """The embargo exits, whatever the cause."""
-    EXIT_OWN_TERMS = "ExOwn"
-    """The embargo exits on its own terms."""
-    EXIT_THREAT = "ExThreat"
-    """A threat signal ends the embargo."""
-    EXIT_OTHER = "ExOther"
-    """The embargo exits early for another reason, or none recorded."""
-
-
-class Event(NamedTuple):
-    """One event: its kind, and the vendor it belongs to (``None`` for a case event)."""
-
-    kind: EventKind
-    vendor: int | None = None
-
-    def __str__(self) -> str:
-        return (
-            self.kind.value
-            if self.vendor is None
-            else f"{self.kind.value}_{self.vendor}"
-        )
 
 
 class VendorPath(NamedTuple):
@@ -224,13 +162,15 @@ class JointState(NamedTuple):
     """A state of a joint model.
 
     ``vendors[i]`` belongs to vendor ``i + 1``.  ``embargo_end`` is set
-    exactly when ``em`` is ``EXITED``.
+    exactly when ``em`` is ``EXITED``.  ``defenses`` holds the case's
+    optional defensive facts.
     """
 
     vendors: tuple[VendorPath, ...]
     pxa: CS_pxa
     em: EM
     embargo_end: EmbargoEnd | None = None
+    defenses: Defenses = NO_DEFENSES
 
 
 #: The event a vendor's report-management step into each state is; entering
@@ -282,15 +222,20 @@ class JointModel:
     """The joint model for ``vendor_count`` vendors sharing one case.
 
     A :class:`~vultron.measure.baselines.walk.ChanceModel` over
-    :class:`JointState` with :class:`Event` labels.
+    :class:`JointState` with :class:`Event` labels.  It holds the optional
+    steps of each of *defenses*; a model without a defense still takes a
+    state that holds its fact, and leaves the fact as it is.
     """
 
-    def __init__(self, vendor_count: int) -> None:
+    def __init__(
+        self, vendor_count: int, defenses: frozenset[Defense] = EVERY_DEFENSE
+    ) -> None:
         if vendor_count < 1:
             raise ValueError(
                 f"a joint model needs at least one vendor, not {vendor_count}"
             )
         self.vendor_count = vendor_count
+        self.defenses = defenses
         self._memo: dict[JointState, tuple[Step[JointState, Event], ...]] = {}
 
     @property
@@ -317,6 +262,8 @@ class JointModel:
         required = self.required(state)
         if required:
             candidates = [s for s in candidates if s.event in required]
+        elif candidates:
+            candidates += _defense_steps(state, self.defenses)
         found: dict[JointState, Step[JointState, Event]] = {}
         for step in candidates:
             known = found.get(step.state)
@@ -483,8 +430,61 @@ class JointModel:
         return found
 
 
+def _publicly_fixed(state: JointState) -> bool:
+    """Whether the public is aware and some vendor's fix is ready."""
+    public = state.pxa.value.public_awareness is PublicAwareness.PUBLIC_AWARE
+    return public and any(v.vf is CS_vf.VF for v in state.vendors)
+
+
+def _defense_steps(
+    state: JointState, held_by_model: frozenset[Defense]
+) -> list[Step[JointState, Event]]:
+    """The optional steps of *held_by_model* from *state* (:class:`Defenses`).
+
+    A mitigation or a detection becomes available, or published, which
+    makes it available in the same step when it was not; a fix becomes
+    published once :func:`_publicly_fixed`.
+    """
+    defenses = state.defenses
+    found = []
+    for defense, available, published in AVAILABILITIES:
+        field = defense.value
+        held: Availability = getattr(defenses, field)
+        if defense not in held_by_model or held is Availability.PUBLISHED:
+            continue
+        publish = defenses._replace(**{field: Availability.PUBLISHED})
+        also = frozenset({Event(available)})
+        if held is Availability.NONE:
+            made = defenses._replace(**{field: Availability.AVAILABLE})
+            found.append(Step(Event(available), state._replace(defenses=made)))
+        else:
+            also = frozenset()
+        found.append(
+            Step(Event(published), state._replace(defenses=publish), also)
+        )
+    if (
+        Defense.FIX_PUBLISHED in held_by_model
+        and not defenses.fix_published
+        and _publicly_fixed(state)
+    ):
+        fixed = defenses._replace(fix_published=True)
+        found.append(
+            Step(
+                Event(EventKind.FIX_PUBLISHED), state._replace(defenses=fixed)
+            )
+        )
+    return found
+
+
 ONE_VENDOR_MODEL = JointModel(1)
 """One vendor with the case's shared events and the embargo."""
 
 TWO_VENDOR_MODEL = JointModel(2)
 """Two vendors with the case's shared events and the embargo."""
+
+ONE_VENDOR_CORE_MODEL = JointModel(1, frozenset())
+"""The one-vendor model without the optional defensive steps.
+
+Every query that watches no defensive event has the same value here as in
+:data:`ONE_VENDOR_MODEL`, over a tenth of its states (:func:`defenses_for`).
+"""

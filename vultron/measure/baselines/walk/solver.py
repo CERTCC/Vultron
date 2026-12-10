@@ -196,6 +196,85 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
         return found
 
 
+class _OutcomeNode[S: Hashable, E: Hashable](NamedTuple):
+    """A model state, with only what decides a query's outcome at an end.
+
+    An ordering is decided once an event of its left side or its ``after``
+    has occurred, and no later event changes it, so an undecided ordering
+    has seen none of its events.  The node keeps the ``given`` events seen,
+    the orderings decided and those of them broken, and forgets every
+    other event: two walks that differ only there end alike.
+    """
+
+    state: S
+    given_seen: frozenset[E]
+    decided: frozenset[int]
+    broken: frozenset[int]
+
+
+class _OutcomeWalk[S: Hashable, E: Hashable]:
+    """The model's states, each paired with what decides *query*'s outcome.
+
+    The same ends as :class:`_AugmentedWalk`, met and scoped alike, over far
+    fewer nodes when the query holds many orderings, because a decided
+    ordering's events are not remembered.
+    """
+
+    def __init__(
+        self, model: ChanceModel[S, E], query: OrderingQuery[E]
+    ) -> None:
+        self._model = model
+        self._query = query
+        self._successors: dict[
+            _OutcomeNode[S, E], list[_OutcomeNode[S, E]]
+        ] = {}
+
+    def node(self, prefix: WalkPrefix[S, E]) -> _OutcomeNode[S, E]:
+        """The node a walk is at after *prefix*."""
+        node = _OutcomeNode(
+            prefix.state, frozenset(), frozenset(), frozenset()
+        )
+        for emitted in prefix.history:
+            node = self._advance(node, prefix.state, emitted)
+        return node
+
+    def _advance(
+        self, node: _OutcomeNode[S, E], state: S, emitted: frozenset[E]
+    ) -> _OutcomeNode[S, E]:
+        query = self._query
+        decided, broken = set(node.decided), set(node.broken)
+        for index, ordering in enumerate(query.orderings):
+            if index in node.decided:
+                continue
+            met = ordering.decided_by(emitted)
+            if met is None:
+                continue
+            decided.add(index)
+            if not met:
+                broken.add(index)
+        return _OutcomeNode(
+            state,
+            node.given_seen | (emitted & query.given),
+            frozenset(decided),
+            frozenset(broken),
+        )
+
+    def met(self, node: _OutcomeNode[S, E]) -> frozenset[int]:
+        """The orderings not broken at *node*: at an end, the orderings met."""
+        return self._query.every - node.broken
+
+    def successors(self, node: _OutcomeNode[S, E]) -> list[_OutcomeNode[S, E]]:
+        known = self._successors.get(node)
+        if known is not None:
+            return known
+        found = [
+            self._advance(node, step.state, step.events)
+            for step in self._model.steps(node.state)
+        ]
+        self._successors[node] = found
+        return found
+
+
 class _Absorption[S: Hashable, E: Hashable]:
     """Expected values of the walk from any node, each exact, solved on demand.
 

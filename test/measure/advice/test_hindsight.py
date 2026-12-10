@@ -80,7 +80,7 @@ from vultron.measure.standing import (
 
 _CHANGE = GoalChange(
     desideratum=r"$\evF \prec \evP$",
-    first=EventKind.F,
+    first=(EventKind.F,),
     second=EventKind.P,
     vendor=_VENDOR,
     before=DesideratumStatus.IN_PLAY,

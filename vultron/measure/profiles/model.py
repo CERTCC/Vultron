@@ -50,6 +50,7 @@ from vultron.measure.baselines import (
     Event,
     EventKind,
     desideratum_by_notation,
+    sides,
 )
 from vultron.measure.history import (
     CaseEventKind,
@@ -189,8 +190,12 @@ def _ordered_ends(desideratum: Desideratum) -> tuple[Event, Event]:
     Raises:
         ValueError: Its left side is a group, which no entry judges.
     """
-    (ordering,) = desideratum.query.orderings
-    return ordering.single
+    before, after = sides(desideratum)
+    if len(before) != 1:
+        raise ValueError(
+            f"{desideratum.notation} orders the first of a group, not one event"
+        )
+    return before[0], after
 
 
 def _ordered_kinds(desideratum: Desideratum) -> tuple[EventKind, ...]:

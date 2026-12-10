@@ -64,18 +64,17 @@ from vultron.measure.baselines.answers import (
 )
 from vultron.measure.baselines.consent import WalkEvent
 from vultron.measure.baselines.desiderata import (
-    EXTENDED,
-    ORIGINAL,
+    CATALOG,
     Desideratum,
     ModelName,
     Query,
-    joint_model,
     joint_values,
+    solved_over,
 )
+from vultron.measure.baselines.events import Event
 from vultron.measure.baselines.joint import (
     ONE_VENDOR_MODEL,
     TWO_VENDOR_MODEL,
-    Event,
     JointModel,
     JointState,
 )
@@ -98,11 +97,14 @@ def answer_values(
     model: ModelName, query: Query
 ) -> ChanceValues[AnswerState, WalkEvent]:
     """The solved table of *query* over the model *model* names, with the
-    Case Owner's open answer to a proposal (:mod:`.answers`), shared."""
+    Case Owner's open answer to a proposal (:mod:`.answers`), shared.
+
+    Solved over :func:`~.desiderata.solved_over`, as :func:`joint_values` is.
+    """
     # The walk's own events extend the joint model's, which the query names:
     # it reads events and never makes one, so it reads the wider walk as is.
     walk_query = cast(OrderingQuery[WalkEvent], query)
-    return ChanceValues(answer_model(joint_model(model)), walk_query)
+    return ChanceValues(answer_model(solved_over(model, query)), walk_query)
 
 
 type Values = dict[VendorDesideratum, Fraction | None]
@@ -136,7 +138,7 @@ def _require_vendors(vendor_count: int) -> None:
 def vendor_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     """Every desideratum for each vendor of a case with *vendor_count* vendors.
 
-    Each vendor has every original and extended desideratum, the two-vendor
+    Each vendor has every desideratum of the catalog, the two-vendor
     one once for each other vendor; in a one-vendor case it has none.
 
     Raises:
@@ -146,7 +148,7 @@ def vendor_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
     vendors = range(1, vendor_count + 1)
     found: list[VendorDesideratum] = []
     for vendor in vendors:
-        for desideratum in (*ORIGINAL, *EXTENDED):
+        for desideratum in CATALOG:
             if desideratum.model is not ModelName.TWO_VENDOR:
                 found.append(VendorDesideratum(desideratum, vendor))
                 continue

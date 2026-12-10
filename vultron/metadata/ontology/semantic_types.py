@@ -46,7 +46,7 @@ from rdflib.term import Node
 
 from vultron import semantic_registry
 from vultron.enums.object_types import VultronActorType
-from vultron.metadata.ontology.layer import GeneratedLayer
+from vultron.metadata.ontology.layer import GeneratedLayer, declare_term
 from vultron.metadata.ontology.turtle import AS, VULTRON, new_graph
 from vultron.metadata.wire_context import sync
 from vultron.semantic_registry._entry import DISPATCHER_FALLBACKS
@@ -269,16 +269,12 @@ _EXTRA_CONSTRAINTS: dict[
 def _declare_vocabulary(graph: Graph) -> None:
     """The classes and properties the layer's statements use."""
     for name, comment in _CLASSES.items():
-        graph.add((VULTRON[name], RDF.type, OWL.Class))
-        graph.add((VULTRON[name], RDFS.label, Literal(name)))
-        graph.add((VULTRON[name], RDFS.comment, Literal(comment)))
+        declare_term(graph, name, OWL.Class, comment)
     graph.add(
         (VULTRON.DispatcherFallback, RDFS.subClassOf, VULTRON.SemanticType)
     )
     for name, (kind, comment) in _PROPERTIES.items():
-        graph.add((VULTRON[name], RDF.type, kind))
-        graph.add((VULTRON[name], RDFS.label, Literal(name)))
-        graph.add((VULTRON[name], RDFS.comment, Literal(comment)))
+        declare_term(graph, name, kind, comment)
     graph.add((VULTRON.pattern, RDFS.domain, VULTRON.SemanticType))
     graph.add((VULTRON.pattern, RDFS.range, VULTRON.ActivityPattern))
 

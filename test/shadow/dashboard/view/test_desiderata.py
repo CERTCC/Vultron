@@ -48,12 +48,13 @@ def test_a_desideratum_reads_in_words_and_in_event_letters() -> None:
     assert standing is not None
     vendor = next(p for p in standing.participants if p.desiderata)
     first = vendor.desiderata[0]
+    (before,) = first.before
     assert view.desideratum_label(first) == (
-        f"{view.DESIDERATUM_EVENT_LABELS[first.before]} before"
+        f"{view.DESIDERATUM_EVENT_LABELS[before]} before"
         f" {view.DESIDERATUM_EVENT_LABELS[first.after]}"
     )
     assert view.desideratum_code(first) == (
-        f"{first.before.value} ≺ {first.after.value}"
+        f"{before.value} ≺ {first.after.value}"
     )
 
 

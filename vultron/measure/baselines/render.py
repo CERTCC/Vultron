@@ -29,15 +29,17 @@ from vultron.measure.baselines.consent import (
     path_counts,
 )
 from vultron.measure.baselines.desiderata import (
-    EXTENDED,
-    NEAR_EQUAL_RATIO,
-    ORIGINAL,
+    CATALOG,
     Desideratum,
     Theme,
     baseline,
+)
+from vultron.measure.baselines.events import Event, EventKind
+from vultron.measure.baselines.implication_search import (
+    NEAR_EQUAL_RATIO,
     implications,
 )
-from vultron.measure.baselines.joint import ONE_VENDOR_MODEL, Event, EventKind
+from vultron.measure.baselines.joint import ONE_VENDOR_MODEL
 from vultron.measure.baselines.report_2021 import (
     baseline_comparisons,
     report_2021_baselines,
@@ -87,8 +89,7 @@ def measured_over(desideratum: Desideratum) -> str:
 def by_theme() -> list[Desideratum]:
     """Every desideratum, by theme in :class:`Theme` order, then in catalog
     order: one list, whichever report first listed each one."""
-    catalog = (*ORIGINAL, *EXTENDED)
-    return [d for theme in Theme for d in catalog if d.theme is theme]
+    return [d for theme in Theme for d in CATALOG if d.theme is theme]
 
 
 def baseline_table() -> str:
