@@ -77,6 +77,7 @@ def test_an_assertion_names_listed_premises_each_once(
         AssertedGoal(desideratum="D≺P", premises=premises)
 
 
+@pytest.mark.spec("SHD-05-048")
 def test_an_asserted_desideratum_reads_as_taken_as_given_in_full_words() -> (
     None
 ):

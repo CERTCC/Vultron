@@ -428,12 +428,15 @@ def test_no_asserted_desideratum_is_checked_at_any_position() -> None:
     assert asserting
     results = [r for r in expectation_results() if r.rule.asserted]
     assert {id(r.rule) for r in results} == {id(r) for r in asserting}
+    all_asserted = 0
     for result in results:
         taken = {a.desideratum for a in result.rule.asserted}
         assert not taken & {g.desideratum for g in result.goals}, result.label
         if not result.rule.desiderata and result.option is not None:
             assert result.outcome is Outcome.NOT_CHECKED
             assert result.reason == ALL_ASSERTED
+            all_asserted += 1
+    assert all_asserted, "no rule that asserts all it names was reached"
 
 
 def _embargo_rule(action: str, em: EM) -> AuthoredRule:

@@ -111,8 +111,6 @@ A cited failure keeps the test suite green and stays visible on this page, with 
 Closing the issue means removing it from the code's list of open blind spots.
 A rule that still cites it is then refused when the authored table loads, so the test suite fails until someone corrects the rule.
 
-No rule cites a blind spot today.
-
 ### A desideratum taken as given
 
 Some claims rest on a premise that the chance model leaves out on purpose, so no check of them can pass ([ADR-0240](../../adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md)).

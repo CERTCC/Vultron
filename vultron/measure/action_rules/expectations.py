@@ -99,8 +99,8 @@ ALL_ASSERTED = (
 """Why an expectation that asserts every desideratum it names is not
 checked."""
 
-ALL_SETTLED = "every desideratum it names is already settled here"
-"""Why an expectation whose named desiderata are all settled is not
+ALL_SETTLED = "every desideratum it checks is already settled here"
+"""Why an expectation whose checked desiderata are all settled is not
 checked: no option can move them."""
 
 NO_JOINT_STEP = "the chance model holds no step for its option here"

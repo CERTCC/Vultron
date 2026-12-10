@@ -350,6 +350,7 @@ The case shadow tool shows, for each participant, one list of what it could do n
 The list holds the participant's open options, then the good practices that apply to it.
 A good practice is an action that changes no state that the chance model holds, such as monitoring for attacks.
 A good practice never removes an option from the list.
+An option can show a desideratum that an authored rule takes as given, with its premise in full words ([A desideratum taken as given](expectations_and_good_practices.md#a-desideratum-taken-as-given)).
 
 An authored action rule for an action that changes a state is not a second list.
 It is an expectation: a test that its option meets or improves the odds of the desiderata it names.

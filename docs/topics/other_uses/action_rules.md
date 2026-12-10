@@ -125,7 +125,6 @@ A rise inside a likelihood zone shows only as its `+` mark and does not count: t
 A failed expectation marks a wrong expectation or a blind spot of the chance model, and only a person can say which.
 A blind spot is a gap in the chance model that work could close.
 A failure fails the test suite, unless the rule cites an open issue for the blind spot.
-No rule cites a blind spot today.
 
 ### Asserted desiderata and their premises
 

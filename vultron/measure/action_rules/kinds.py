@@ -205,6 +205,28 @@ def reads_unobservable(
     )
 
 
+def applies_to(
+    rule: AuthoredRule,
+    position: Position,
+    roles: frozenset[CVDRole],
+    unobservable: frozenset[CSEvent] = frozenset(),
+) -> bool:
+    """Whether *rule* applies to a participant holding *roles* at
+    *position*: its pattern matches there, reads no *unobservable* event,
+    and its roles include one of *roles* (SHD-06-010).
+
+    A pattern undecided at *position*, as a PEC part is over a reading with
+    no consent state (SHD-05-003), or a CS letter whose event is in
+    *unobservable* (CRD-02-005), does not apply: it neither matches nor
+    fails to.
+    """
+    return (
+        not reads_unobservable(rule, unobservable)
+        and rule.pattern.match(position).status is MatchStatus.MATCHED
+        and any(rule.may_take(role) for role in roles)
+    )
+
+
 def matching_practices(
     position: Position,
     roles: Iterable[CVDRole],
@@ -229,9 +251,7 @@ def matching_practices(
         rule
         for rule in table
         if rule_kind(rule) is RuleKind.GOOD_PRACTICE
-        and not reads_unobservable(rule, unobservable)
-        and rule.pattern.match(position).status is MatchStatus.MATCHED
-        and any(rule.may_take(role) for role in held)
+        and applies_to(rule, position, held, unobservable)
     )
 
 
@@ -254,22 +274,20 @@ def asserted_goals(
     """
     held = frozenset(roles)
     table = expectations() if rules is None else rules
+    at = tuple(positions)
     found: dict[AssertedGoal, None] = {}
     for rule in table:
-        if not rule.asserted or reads_unobservable(rule, unobservable):
-            continue
-        if not any(rule.may_take(role) for role in held):
-            continue
-        if any(
-            rule.pattern.match(position).status is MatchStatus.MATCHED
+        if rule.asserted and any(
+            applies_to(rule, position, held, unobservable)
             and resolve_action(rule, position)[0] == option
-            for position in positions
+            for position in at
         ):
             found.update(dict.fromkeys(rule.asserted))
     return tuple(found)
 
 
 __all__ = [
+    "applies_to",
     "asserted_goals",
     "FORCED_STEP",
     "NO_STATE_CHANGE",

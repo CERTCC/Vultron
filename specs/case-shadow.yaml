@@ -1023,8 +1023,10 @@ groups:
       the model, and only a person can tell which, so a check that resolved it
       would hide one of the two.
     verification: >-
-      A test runs both checks over the authored table, with a failed expectation
-      among the results, and asserts the table is unchanged afterwards.
+      A test runs both checks over the authored table, and the expectation
+      check over a copy whose rules check the desiderata they assert, so that a
+      failed expectation is among the results, and asserts both tables are
+      unchanged afterwards.
     stories:
     - story_2026_106
   - id: SHD-05-018
@@ -1445,8 +1447,8 @@ groups:
       `test/measure/action_rules/test_expectations.py::test_no_expectation_fails_without_citing_an_open_blind_spot`
       asserts the suite's uncited failures are none,
       `test/measure/action_rules/test_expectations.py::test_a_failure_that_cites_an_open_issue_passes_and_is_listed`
-      asserts a cited failure is listed and passes while the same failure uncited
-      fails, and
+      asserts a cited failure is among the check's results and passes while the
+      same failure uncited fails, and
       `test/measure/action_rules/test_kinds.py::test_a_rule_cites_only_an_open_blind_spot_issue`
       asserts a closed issue is refused.
   - id: SHD-05-043
@@ -1465,10 +1467,9 @@ groups:
       spec_id: SHD-05-042
     verification: >-
       `test/measure/action_rules/test_pages.py::test_the_page_flags_each_failure_with_the_issue_it_cites`
-      asserts each cited failure is flagged among the failed expectations with
-      the issue it cites, and
-      `test/measure/action_rules/test_pages.py::test_the_page_lists_each_expectations_result_at_every_matched_position`
-      asserts the page says when no expectation fails.
+      asserts that a rule citing an open issue has a failed result, and that
+      each row of the page's failed expectations is flagged and names that
+      issue.
   - id: SHD-05-044
     priority: MUST
     kind: project
