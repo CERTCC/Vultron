@@ -272,6 +272,13 @@ def test_the_outcome_bounds_are_the_best_and_worst_end(model: _Graph) -> None:
             Fraction(8),
             OrderingQuery((Ordering(FirstOf(frozenset({"go", "a"})), "x"),)),
         ),
+        # Two orderings, judged at the end: met only when both are.
+        WeightedQuery(
+            Fraction(16),
+            OrderingQuery(
+                (Ordering("a", "b"), Ordering("x", "y")), frozenset()
+            ),
+        ),
     ]
     assert tuple(outcome_bounds(model, terms)) == _bounds_by_ends(model, terms)
 

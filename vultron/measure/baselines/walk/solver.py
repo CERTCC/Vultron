@@ -246,10 +246,11 @@ class _OutcomeWalk[S: Hashable, E: Hashable]:
         for index, ordering in enumerate(query.orderings):
             if index in node.decided:
                 continue
-            if ordering.firsts & emitted:
-                decided.add(index)
-            elif ordering.after in emitted:
-                decided.add(index)
+            met = ordering.decided_by(emitted)
+            if met is None:
+                continue
+            decided.add(index)
+            if not met:
                 broken.add(index)
         return _OutcomeNode(
             state,

@@ -21,6 +21,7 @@ from vultron.core.states.cs import CS_d, CS_pxa, CS_vf
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.baselines import (
+    CATALOG,
     CONTESTED,
     DEFENSIVE,
     FIX_FIRST,
@@ -37,6 +38,10 @@ from vultron.measure.baselines import (
     EventKind,
     JointState,
     ModelName,
+    Ordering,
+    OrderingQuery,
+    Origin,
+    Theme,
     VendorPath,
     WalkPrefix,
     baseline,
@@ -46,6 +51,7 @@ from vultron.measure.baselines import (
     reachable_states,
     replay,
     scope_desiderata,
+    sides,
 )
 from vultron.measure.baselines.desiderata import count_once, joint_model
 from vultron.measure.baselines.joint import defenses_for
@@ -162,6 +168,21 @@ def test_the_optional_events_change_no_other_baseline(notation: str) -> None:
 
 
 @pytest.mark.spec("CEH-11-002")
+@pytest.mark.parametrize(
+    "desideratum",
+    [d for d in CATALOG if d.model is ModelName.ONE_VENDOR],
+    ids=lambda d: d.notation,
+)
+def test_every_baseline_is_the_full_models_value(
+    desideratum: Desideratum,
+) -> None:
+    """Each baseline is solved over only the defenses its query watches;
+    the full one-vendor model, every defense in it, gives the same value."""
+    query = desideratum.query
+    assert frequency(ONE_VENDOR_MODEL, query) == baseline(desideratum)
+
+
+@pytest.mark.spec("CEH-11-002")
 def test_a_query_is_solved_over_only_the_defenses_it_watches() -> None:
     """``(F ∨ M) ≺ P`` watches no detection and no published fix, so the
     model without them gives it the same value, from the start and from a
@@ -220,7 +241,10 @@ def test_every_defensive_desideratum_but_fix_first_is_in_a_vendors_scope() -> (
     None
 ):
     scope = scope_desiderata()
-    assert [d for d in DEFENSIVE if d in scope] == list(DEFENSIVE[:6])
+    assert [d for d in DEFENSIVE if d in scope] == [
+        d for d in DEFENSIVE if d not in FIX_FIRST
+    ]
+    assert len(FIX_FIRST) == 4
     assert set(FIX_FIRST) <= CONTESTED
 
 
@@ -351,3 +375,27 @@ def test_a_fix_with_no_mitigation_ever_meets_fix_first() -> None:
     assert not {e.kind for e in seen} & OPTIONAL_EVENTS
     query = _named(r"$\evF \prec \evM$").query
     assert ChanceValues(ONE_VENDOR_MODEL, query).at(prefix) == 1
+
+
+def test_a_desideratum_of_two_orderings_has_no_sides() -> None:
+    """A standing, a margin and a goal name one left side and one right
+    side, so a query of two orderings is refused, not read in part."""
+    both = Desideratum(
+        notation="two orderings",
+        theme=Theme.DEFENSE,
+        origin=Origin.DEFENSIVE_FACTS,
+        model=ModelName.ONE_VENDOR,
+        query=OrderingQuery(
+            (
+                Ordering(Event(K.F, 1), Event(K.P)),
+                Ordering(Event(K.MITIGATION), Event(K.X)),
+            ),
+            frozenset(),
+        ),
+    )
+    with pytest.raises(ValueError, match="pairs, not one"):
+        sides(both)
+    (before,), after = sides(_named(r"$\evDtpub \prec \evA$"))
+    assert (before, after) == (Event(K.DETECTION_PUBLISHED), Event(K.A))
+    fallback, _ = sides(_named(r"$(\evF \lor \evM) \prec \evP$"))
+    assert fallback == (Event(K.F, 1), Event(K.MITIGATION))

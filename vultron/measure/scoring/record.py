@@ -102,7 +102,7 @@ _EXIT_EVENT: dict[EmbargoEnd, EventKind] = {
 _VENDOR_PATH = frozenset({CSEvent.V, CSEvent.F, CSEvent.D})
 """The case-state events that belong to a vendor; the others are the case's."""
 
-DEFENSE_EVENTS: Mapping[CaseEventKind, EventKind] = MappingProxyType(
+RECORDED_DEFENSE_EVENTS: Mapping[CaseEventKind, EventKind] = MappingProxyType(
     {
         RecordKind.MITIGATION_AVAILABLE: EventKind.MITIGATION,
         RecordKind.MITIGATION_PUBLISHED: EventKind.MITIGATION_PUBLISHED,
@@ -148,7 +148,7 @@ def _defense_positions(history: CaseEventHistory) -> dict[EventKind, int]:
     """The first log index of each defensive fact *history* records."""
     found: dict[EventKind, int] = {}
     for event in history.events:
-        kind = DEFENSE_EVENTS.get(event.kind)
+        kind = RECORDED_DEFENSE_EVENTS.get(event.kind)
         if kind is not None:
             _first(found, kind, event.log_index)
     return found

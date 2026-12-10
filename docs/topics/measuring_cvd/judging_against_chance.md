@@ -73,9 +73,10 @@ The one-vendor and two-vendor walks obey these rules:
   Thus each of these events ends an active embargo in the same step, as $\evExThreat$.
 - Each of these events also cancels a pending embargo proposal (EMB-16-001), and after any of them no new embargo is proposed.
 - An embargo that ends without a threat signal ends either on its own terms or otherwise, with the same probability.
-- A mitigation or a detection can become available, or published, at any step, before public awareness too, and a published one is also available from that step on ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+- A mitigation or a detection can become available, or published, before public awareness too, and a published one is also available from that step on ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
 - A fix is published only once a vendor's fix is ready and the public is aware.
 - These defensive events are optional: each is allowed only at a step where another event is allowed too, so a walk ends where the other rules end it, with or without them.
+- No defensive event is allowed in a state whose next event is forced, such as public awareness while the vendor is unaware.
 
 The defensive events change no other event's chance.
 No other rule reads them, so the other events occur in the same order with the same probability, and every baseline of a desideratum that does not name them is the same as in a model without them.

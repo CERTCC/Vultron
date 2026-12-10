@@ -241,14 +241,33 @@ class Defense(StrEnum):
     """Fix published."""
 
 
+class _Availability(NamedTuple):
+    """A defense that becomes available, then published: its available
+    event and its published event.  Its :class:`Defenses` field is named
+    for the defense."""
+
+    defense: Defense
+    available: EventKind
+    published: EventKind
+
+
+_AVAILABILITIES: tuple[_Availability, ...] = (
+    _Availability(
+        Defense.MITIGATION,
+        EventKind.MITIGATION,
+        EventKind.MITIGATION_PUBLISHED,
+    ),
+    _Availability(
+        Defense.DETECTION, EventKind.DETECTION, EventKind.DETECTION_PUBLISHED
+    ),
+)
+
 #: Each defense's optional events.
 DEFENSE_EVENTS: dict[Defense, frozenset[EventKind]] = {
-    Defense.MITIGATION: frozenset(
-        {EventKind.MITIGATION, EventKind.MITIGATION_PUBLISHED}
-    ),
-    Defense.DETECTION: frozenset(
-        {EventKind.DETECTION, EventKind.DETECTION_PUBLISHED}
-    ),
+    **{
+        a.defense: frozenset({a.available, a.published})
+        for a in _AVAILABILITIES
+    },
     Defense.FIX_PUBLISHED: frozenset({EventKind.FIX_PUBLISHED}),
 }
 
@@ -259,23 +278,6 @@ OPTIONAL_EVENTS: frozenset[EventKind] = frozenset().union(
 
 EVERY_DEFENSE: frozenset[Defense] = frozenset(Defense)
 """Every defense: the optional steps of the models every measure reads."""
-
-#: Each defense with an availability, the field of :class:`Defenses` it is
-#: kept in, its available event and its published event.
-_AVAILABILITIES: tuple[tuple[Defense, str, EventKind, EventKind], ...] = (
-    (
-        Defense.MITIGATION,
-        "mitigation",
-        EventKind.MITIGATION,
-        EventKind.MITIGATION_PUBLISHED,
-    ),
-    (
-        Defense.DETECTION,
-        "detection",
-        EventKind.DETECTION,
-        EventKind.DETECTION_PUBLISHED,
-    ),
-)
 
 
 def defenses_for(events: Iterable[Event]) -> frozenset[Defense]:
@@ -631,7 +633,8 @@ def _defense_steps(
     """
     defenses = state.defenses
     found = []
-    for defense, field, available, published in _AVAILABILITIES:
+    for defense, available, published in _AVAILABILITIES:
+        field = defense.value
         held: Availability = getattr(defenses, field)
         if defense not in held_by_model or held is Availability.PUBLISHED:
             continue

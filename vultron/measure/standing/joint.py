@@ -75,7 +75,7 @@ from vultron.measure.history import (
     EventKind as HistoryKind,
 )
 from vultron.measure.scoring import (
-    DEFENSE_EVENTS,
+    RECORDED_DEFENSE_EVENTS,
     NotAJointStateError,
     joint_state_problems,
     recorded_defenses,
@@ -219,7 +219,7 @@ def _case_step(
             EventKind.REVISION_SETTLED if active else EventKind.EMBARGO_START
         )
         return frozenset({Event(kind)})
-    defense = DEFENSE_EVENTS.get(event.kind)
+    defense = RECORDED_DEFENSE_EVENTS.get(event.kind)
     if defense is not None:
         return frozenset({Event(defense)})
     return frozenset()

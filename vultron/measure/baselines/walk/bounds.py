@@ -111,8 +111,8 @@ class _BoundsWalk[S: Hashable, E: Hashable]:
         for index, ordering in enumerate(self._orderings):
             if index in node.decided:
                 continue
-            met = bool(ordering.firsts & emitted)
-            if not met and ordering.after not in emitted:
+            met = ordering.decided_by(emitted)
+            if met is None:
                 continue
             decided.add(index)
             term = self._terms[self._term_of[index]]
@@ -222,14 +222,11 @@ def outcome_bounds[S: Hashable, E: Hashable](
     best: dict[_Node[S, E], Fraction] = {}
     worst: dict[_Node[S, E], Fraction] = {}
 
-    def unsolved(node: _Node[S, E]) -> list[_Node[S, E]]:
-        if node in best:
-            return []
+    def nexts(node: _Node[S, E]) -> list[_Node[S, E]]:
         return [n for _, n in walk.successors(node)]
 
-    for component in _strongly_connected(start, unsolved):
-        if component[0] not in best:
-            high, low = _component_bounds(walk, component, best, worst)
-            for node in component:
-                best[node], worst[node] = high, low
+    for component in _strongly_connected(start, nexts):
+        high, low = _component_bounds(walk, component, best, worst)
+        for node in component:
+            best[node], worst[node] = high, low
     return Bounds(banked + best[start], banked + worst[start])

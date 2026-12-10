@@ -48,6 +48,9 @@ A negative margin means that the desideratum failed, and its size says how badly
 The desideratum keeps only the sign of the margin.
 Thus every desideratum has a margin, and the margin adds detail to the desideratum without replacing it.
 
+When the first side is a group, such as $(\evF \lor \evM) \prec \evP$, the margin counts from the member that came first.
+When the source cannot observe a member of the group, the margin is unknown, because that member might have come before the others.
+
 A margin says how long, not whether that was long enough.
 
 ---

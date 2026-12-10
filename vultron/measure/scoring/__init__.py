@@ -45,7 +45,7 @@ from vultron.measure.scoring.model import (
     WalkScore,
 )
 from vultron.measure.scoring.record import (
-    DEFENSE_EVENTS,
+    RECORDED_DEFENSE_EVENTS,
     CaseRecord,
     NotAJointStateError,
     exit_end,
@@ -61,7 +61,7 @@ from vultron.measure.scoring.scope import (
 )
 
 __all__ = [
-    "DEFENSE_EVENTS",
+    "RECORDED_DEFENSE_EVENTS",
     "AcrossVendors",
     "CaseRecord",
     "CaseScoreSummary",

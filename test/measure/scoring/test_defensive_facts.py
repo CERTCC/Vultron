@@ -53,10 +53,12 @@ _F_BEFORE_P = r"$\evF \prec \evP$"
 _FALLBACK = r"$(\evF \lor \evM) \prec \evP$"
 
 
-def _ledger(*, mitigation_first: bool = False) -> Ledger:
+def _ledger(
+    *, mitigation_first: bool = False, fix_after_public: bool = False
+) -> Ledger:
     """One vendor validates, accepts and fixes, then the case goes public;
     with *mitigation_first*, a private mitigation is admitted before the
-    fix."""
+    fix, and with *fix_after_public* the fix comes only after P."""
     ledger = Ledger()
     ledger.standard_genesis()
     seat_vendor(ledger, VENDOR, "Vf")
@@ -64,8 +66,11 @@ def _ledger(*, mitigation_first: bool = False) -> Ledger:
     ledger.add_status(VENDOR, status("v-Ac", VENDOR, "ACCEPTED", vf="Vf"))
     if mitigation_first:
         add_reference(ledger, case_reference("urn:uuid:ref-m", "mitigation"))
+    if fix_after_public:
+        publish(ledger, "Pxa")
     ledger.add_status(VENDOR, status("v-F", VENDOR, "ACCEPTED", vf="VF"))
-    publish(ledger, "Pxa")
+    if not fix_after_public:
+        publish(ledger, "Pxa")
     return ledger
 
 
@@ -140,12 +145,20 @@ def test_fix_published_is_read_at_its_entry() -> None:
 @pytest.mark.spec("CEH-11-007")
 def test_a_standing_reads_a_group_and_its_defensive_facts() -> None:
     """The case's standing names a group's members, in event-kind order,
-    and reads the recorded mitigation into the walk it classifies from."""
-    record = case_standing(_ledger(mitigation_first=True).case_ledger())
+    and reads the recorded mitigation: the fix comes only after P, so the
+    mitigation alone meets the fallback, and ``F ≺ P`` is broken."""
+    ledger = _ledger(mitigation_first=True, fix_after_public=True)
+    record = case_standing(ledger.case_ledger())
     (vendor,) = [p for p in record.participants if p.desiderata]
     by_notation = {d.notation: d for d in vendor.desiderata}
     fallback = by_notation[_FALLBACK]
     assert fallback.before == (K.F, K.MITIGATION)
     assert fallback.after is K.P
     assert fallback.status is DesideratumStatus.MET
+    assert by_notation[_F_BEFORE_P].status is DesideratumStatus.BROKEN
     assert _F_BEFORE_M not in by_notation
+    # Without the mitigation, the same late fix breaks the fallback too.
+    late = case_standing(_ledger(fix_after_public=True).case_ledger())
+    (alone,) = [p for p in late.participants if p.desiderata]
+    statuses = {d.notation: d.status for d in alone.desiderata}
+    assert statuses[_FALLBACK] is DesideratumStatus.BROKEN

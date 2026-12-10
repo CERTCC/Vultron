@@ -388,3 +388,50 @@ def test_an_unobservable_event_is_never_a_missing_entry() -> None:
         )
         == ()
     )
+
+
+_FALLBACK_P = desideratum_by_notation(r"$(\evF \lor \evM) \prec \evP$")
+
+
+def _mitigation(log_index: int) -> CaseEvent:
+    return _event(
+        EventKind.MITIGATION_AVAILABLE,
+        log_index,
+        reference_id="urn:uuid:ref-m",
+    )
+
+
+@pytest.mark.spec("CEH-11-007")
+@pytest.mark.parametrize(
+    ("events", "hours"),
+    [
+        pytest.param([_mitigation(1), _fix(2), _public(4)], 3, id="M-first"),
+        pytest.param([_fix(1), _mitigation(2), _public(4)], 3, id="F-first"),
+        pytest.param([_mitigation(2), _public(4)], 2, id="M-only"),
+        pytest.param([_public(1), _mitigation(3)], -2, id="after-P"),
+    ],
+)
+def test_a_groups_margin_counts_from_the_member_recorded_first(
+    events: list[CaseEvent], hours: float
+) -> None:
+    margin = _margin(events, _FALLBACK_P)
+    assert (margin.form, margin.length) == (
+        MarginForm.MARGIN,
+        timedelta(hours=hours),
+    )
+
+
+@pytest.mark.spec("CRD-02-005")
+@pytest.mark.parametrize(
+    "events",
+    [[_public(1), _mitigation(3)], [_mitigation(1), _public(3)]],
+    ids=["recorded-member-after-P", "recorded-member-before-P"],
+)
+def test_a_group_with_an_unobservable_member_has_an_unknown_margin(
+    events: list[CaseEvent],
+) -> None:
+    """An unseen fix may have come before every recorded member, so the
+    margin is unknown, as the desideratum's standing is."""
+    margin = _margin(events, _FALLBACK_P, unobservable=frozenset({CSEvent.F}))
+    assert margin.form is MarginForm.UNKNOWN
+    assert margin.length is None

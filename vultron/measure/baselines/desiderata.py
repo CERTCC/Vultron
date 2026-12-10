@@ -779,9 +779,20 @@ def count_once(desiderata: Iterable[Desideratum]) -> tuple[Desideratum, ...]:
     return tuple(kept)
 
 
-FIX_FIRST: tuple[Desideratum, ...] = DEFENSIVE[6:]
+_FIX_FIRST_NOTATIONS = frozenset(
+    {
+        r"$\evF \prec \evM$",
+        r"$\evF \prec \evDt$",
+        r"$\evFpub \prec \evMpub$",
+        r"$\evFpub \prec \evDtpub$",
+    }
+)
+
+FIX_FIRST: tuple[Desideratum, ...] = tuple(
+    d for d in DEFENSIVE if d.notation in _FIX_FIRST_NOTATIONS
+)
 """``F ≺ M``, ``F ≺ Dt``, ``Fpub ≺ Mpub`` and ``Fpub ≺ Dtpub``: a fix before
-a lesser defense, the last four of :data:`DEFENSIVE`."""
+a lesser defense, in catalog order."""
 
 CONTESTED: frozenset[Desideratum] = frozenset({V_I_BEFORE_F_J, *FIX_FIRST})
 """The desiderata outside every vendor's scope, because they are contested.

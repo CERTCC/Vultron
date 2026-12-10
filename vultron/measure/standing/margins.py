@@ -53,7 +53,11 @@ from vultron.measure.history import (
     case_event_interval,
     scope_of,
 )
-from vultron.measure.scoring import DEFENSE_EVENTS, CaseRecord, exit_end
+from vultron.measure.scoring import (
+    RECORDED_DEFENSE_EVENTS,
+    CaseRecord,
+    exit_end,
+)
 from vultron.measure.sequences import case_state_sequences
 from vultron.measure.standing.model import ParticipantStanding
 from vultron.primitives import NonEmptyString
@@ -184,7 +188,7 @@ _RECORDED: dict[EventKind, _End] = {
         RecordKind.EMBARGO_EXIT, EmbargoEnd.THREAT_SIGNAL
     ),
     EventKind.EXIT_OTHER: _End(RecordKind.EMBARGO_EXIT, EmbargoEnd.OTHER),
-    **{kind: _End(record) for record, kind in DEFENSE_EVENTS.items()},
+    **{kind: _End(record) for record, kind in RECORDED_DEFENSE_EVENTS.items()},
 }
 
 
@@ -304,10 +308,15 @@ def _first_member(
 ) -> _End:
     """The member of a desideratum's left side its margin counts from.
 
-    The one the history records first; with none recorded, the first
-    member the source cannot observe, or else the first member.  One event
-    is its own first member.
+    The first member the source cannot observe, so the margin is unknown
+    as the desideratum's standing is: an unseen member may have come
+    before every recorded one (CRD-02-005).  Otherwise the one the history
+    records first, or else the first member.  One event is its own first
+    member.
     """
+    hidden = [end for end in members if end.kind in unobservable]
+    if hidden:
+        return hidden[0]
     recorded = [
         (index, end)
         for end in members
@@ -315,8 +324,7 @@ def _first_member(
     ]
     if recorded:
         return min(recorded, key=lambda found: found[0])[1]
-    hidden = [end for end in members if end.kind in unobservable]
-    return (hidden or list(members))[0]
+    return members[0]
 
 
 def _first_recorded(

@@ -147,8 +147,9 @@ parts: the end part (every theme but Embargo, the original twelve included) and 
 embargo part (the Embargo theme, `F_i ≺ Ex_own` included)
 (`vultron/measure/scoring/scope.py`). Reason: a scope is one vendor and case advice
 compares the end part first (ADR-0200), and a walk that reads one vendor never
-combines the vendors (CEH-05-006). Leave two desiderata out: `F_i ≺ P` is the
-twelve's `F ≺ P`, and `V_i ≺ F_j` is contested (#6502). Read a best and worst summed
+combines the vendors (CEH-05-006). Leave out `F_i ≺ P`, the twelve's `F ≺ P`, and
+the `CONTESTED` desiderata: `V_i ≺ F_j` (#6502) and the four fix-first ones, which
+reward a walk that ends sooner (CEH-11-006, #7281). Read a best and worst summed
 over the two parts (the total) as a bound, not a reachable score: the walks share
 events.
 
