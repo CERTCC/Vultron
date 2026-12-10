@@ -23,8 +23,8 @@ from early visibility in the context window.
 ## Commands
 
 ```bash
-# Setup
-uv sync --dev
+# Setup (the ontology group holds rdflib, for the ontology generators and tests)
+uv sync --dev --group ontology
 
 # Format and lint Python sources (run before every commit)
 uv run ruff check --fix && uv run ruff format

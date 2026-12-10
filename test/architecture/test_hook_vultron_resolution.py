@@ -27,15 +27,11 @@ from pathlib import Path
 
 import pytest
 
+from test.ci._dockerfile import DOCKERFILE, instructions, lineage, stages
+
 REPO_ROOT = Path(__file__).resolve().parents[2]
-DOCKERFILE = REPO_ROOT / "docker" / "Dockerfile"
 DEV_STAGE = "dev"
 
-# ``FROM [--flag=...]... <parent> [AS <name>]``; flags such as ``--platform``
-# are not the parent image.
-_FROM = re.compile(
-    r"^FROM\s+(?:--\S+\s+)*(\S+)(?:\s+AS\s+(\S+))?", re.IGNORECASE
-)
 _ENV = re.compile(r"^ENV\s+(.*)$", re.IGNORECASE)
 # ``PYTHONPATH=<value>`` anywhere on a multi-key line, or the legacy
 # ``ENV PYTHONPATH <value>`` single-key form.
@@ -43,60 +39,16 @@ _PYTHONPATH_KEY = re.compile(r"(?:^|\s)PYTHONPATH(?:=|\s+)(\S*)")
 _EMPTY_VALUES = ("", '""', "''")
 
 
-def _instructions(text: str) -> list[str]:
-    """Dockerfile instructions, one per entry, with ``\\`` continuations joined."""
-    instructions: list[str] = []
-    pending = ""
-    for raw in text.splitlines():
-        line = raw.strip()
-        if not pending and (not line or line.startswith("#")):
-            continue
-        if line.endswith("\\"):
-            pending += line[:-1] + " "
-            continue
-        instructions.append(pending + line)
-        pending = ""
-    if pending:
-        instructions.append(pending.strip())
-    return instructions
-
-
-def _stages(text: str) -> dict[str, tuple[str, list[str]]]:
-    """Each named stage's parent image and its own instruction lines."""
-    stages: dict[str, tuple[str, list[str]]] = {}
-    lines: list[str] = []
-    for line in _instructions(text):
-        match = _FROM.match(line)
-        if match:
-            parent, name = match.groups()
-            lines = []
-            stages[name or parent] = (parent, lines)
-        else:
-            lines.append(line)
-    return stages
-
-
-def _lineage(
-    stages: dict[str, tuple[str, list[str]]], stage: str
-) -> list[str]:
-    """*stage* and every stage it builds on, nearest first."""
-    chain: list[str] = []
-    while stage in stages:
-        chain.append(stage)
-        stage = stages[stage][0]
-    return chain
-
-
 def _dev_exports(text: str) -> list[str]:
     """Each non-empty PYTHONPATH export in the dev stage's lineage."""
-    stages = _stages(text)
-    lineage = _lineage(stages, DEV_STAGE)
-    assert lineage, f"no {DEV_STAGE!r} stage in {DOCKERFILE}"
+    parsed = stages(text)
+    chain = lineage(parsed, DEV_STAGE)
+    assert chain, f"no {DEV_STAGE!r} stage in {DOCKERFILE}"
 
     exports = [
         f"{stage}: {line}"
-        for stage in lineage
-        for line in stages[stage][1]
+        for stage in chain
+        for line in parsed[stage][1]
         if (env := _ENV.match(line))
         and (key := _PYTHONPATH_KEY.search(env.group(1)))
         and key.group(1) not in _EMPTY_VALUES
@@ -123,7 +75,7 @@ def test_guard_detects_every_env_form(env_line: str) -> None:
         "RUN true\n"
     )
     assert _dev_exports(text) == [
-        f"base: {line}" for line in _instructions(env_line)
+        f"base: {line}" for line in instructions(env_line)
     ]
 
 

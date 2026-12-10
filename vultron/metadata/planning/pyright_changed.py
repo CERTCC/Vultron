@@ -43,6 +43,7 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from pathlib import Path, PurePosixPath
 
+from vultron.metadata.ontology import ONTOLOGY_GROUP
 from vultron.metadata.specs.backstop import (
     BackstopError,
     changed_paths,
@@ -57,8 +58,10 @@ PYRIGHT_CONFIG = "pyrightconfig.json"
 #: The suffixes pyright reads as Python source.
 PYTHON_SUFFIXES = (".py", ".pyi")
 
-#: The command the selected files are appended to.
-PYRIGHT_ARGV = ("uv", "run", "pyright")
+#: The command the selected files are appended to.  It installs the
+#: ``ontology`` group, which a plain ``uv sync`` leaves out, so the ontology
+#: generators and their tests resolve ``rdflib`` (IMPLTS-06-003, ADR-0238).
+PYRIGHT_ARGV = ("uv", "run", "--group", ONTOLOGY_GROUP, "pyright")
 
 
 class PyrightScopeError(ValueError):
