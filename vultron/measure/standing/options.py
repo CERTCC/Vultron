@@ -250,6 +250,11 @@ class EMOption(BaseModel):
         return self
 
 
+type AllowedOption = RMOption | CSOption | EMOption
+"""Any option the state machines allow a participant: an RM, CS or EM
+option."""
+
+
 def rm_options(
     participant: str, rm: RM, vf: CS_vf | None, d: CS_d | None
 ) -> tuple[RMOption, ...]:

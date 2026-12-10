@@ -47,6 +47,8 @@ class ObservedEntry(Protocol):
     def claimed_at(self) -> datetime | None: ...
     @property
     def in_force_before(self) -> str | None: ...
+    @property
+    def actor(self) -> str | None: ...
 
 
 def read_bases(
@@ -86,9 +88,12 @@ class ObservationKeeper:
     #: The public-state flags each author's statuses have raised so far,
     #: keyed by the participant, or ``None`` for the case's own statuses.
     raised_by: dict[str | None, set[CSEvent]] = field(default_factory=dict)
-    #: Each observation kept, by reporter, signal and basis, so a basis
-    #: restated by the same reporter is kept once (CEH-04-022).
-    seen: set[tuple[str | None, CSEvent, str]] = field(default_factory=set)
+    #: Each observation kept, by reporter, own account or not, signal and
+    #: basis, so a basis restated by the same reporter in the same kind of
+    #: status is kept once (CEH-04-022).
+    seen: set[tuple[str | None, bool, CSEvent, str]] = field(
+        default_factory=set
+    )
 
     def newly_raised(
         self, author: str | None, raised: list[CSEvent]
@@ -105,9 +110,14 @@ class ObservationKeeper:
         reporter: str | None,
         bases: list[PublicStateBasis],
         newly_raised: list[CSEvent],
+        *,
+        on_case_status: bool = False,
     ) -> None:
         """Keep each basis a status states, and each flag it newly raises
-        with none stated, as an observation (CEH-04-022)."""
+        with none stated, as an observation (CEH-04-022).  A participant
+        status is its reporter's own account when the entry's actor is the
+        reporter; a case status, *on_case_status*, never is."""
+        own_account = not on_case_status and entry.actor == reporter
         for signal in THREAT_SIGNALS:
             stated = bases_stated_for(bases, signal)
             if not stated and signal not in newly_raised:
@@ -115,6 +125,7 @@ class ObservationKeeper:
             for basis in stated or [None]:
                 key = (
                     reporter,
+                    own_account,
                     signal,
                     "" if basis is None else basis.model_dump_json(),
                 )
@@ -125,6 +136,7 @@ class ObservationKeeper:
                     PublicStateObservation(
                         signal=signal,
                         reporter=reporter,
+                        own_account=own_account,
                         basis=basis,
                         semantic_type=entry.semantic_type,
                         log_index=entry.log_index,
@@ -133,3 +145,15 @@ class ObservationKeeper:
                         embargo_id=entry.in_force_before,
                     )
                 )
+
+    def observe_case_status(
+        self,
+        entry: ObservedEntry,
+        reporter: str | None,
+        bases: list[PublicStateBasis],
+        newly_raised: list[CSEvent],
+    ) -> None:
+        """Keep a case status's observations, as :meth:`observe` does: its
+        *reporter* is its author, the CASE_MANAGER, relaying what it
+        adopted (RSH-09-018)."""
+        self.observe(entry, reporter, bases, newly_raised, on_case_status=True)

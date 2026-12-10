@@ -13,30 +13,32 @@
 
 """The pathology cases P1 to P8, restated for the goal-by-goal comparison.
 
-The spike of #6450 wrote P1 to P8 for the option bands
-(:mod:`test.measure.advice.pathologies`).  Each is restated here for the
-comparison of :mod:`vultron.measure.advice.judgment`, with the result that
-comparison must give, and runs over the same cases
-(:data:`~test.measure.advice.pathologies.ALL_CASES`).  The bands' outcome
-shifts become each desideratum's move: an option *gains* on a desideratum
-it meets or raises, and *loses* on one it breaks or lowers.  A desideratum
-is an *end* desideratum unless its theme is Embargo, as in the bands.
+The spike of #6450 wrote P1 to P8 for an earlier comparison, which the
+record of that spike keeps (``docs/research/option_bands.md``).  Each is
+restated here for the comparison of :mod:`vultron.measure.advice.judgment`,
+with the result that comparison must give, and runs over the same cases
+(:data:`~test.measure.advice.cases.ALL_CASES`).  An option *gains* on a
+desideratum it meets or improves the odds of, and *loses* on one it breaks
+or raises the risk to.  A move inside a zone is neither.  A desideratum
+is an *end* desideratum unless its theme is Embargo.
 
 A check returns its failures, one line each, and an empty list when the
 comparison gives the result.  ``test_goal_pathologies.py`` records the cases
-each check fails, with the requirement each failure challenges.
+each check fails, with the requirement each failure challenges, and
+``docs/research/goal_by_goal_pathologies.md`` shows the results.
 """
 
 from collections.abc import Callable
 from functools import cache
 from typing import NamedTuple
 
-from test.measure.advice.cases import NO_HARM_FREE, Case
-from test.measure.advice.pathologies import Option
+from test.measure.advice.cases import NO_NO_HARM, Case, Option
 from vultron.measure.advice.goals import (
     GAINING_MOVES,
     LOSING_MOVES,
     GoalJudgment,
+    Zone,
+    zone,
 )
 from vultron.measure.advice.judgment import (
     CaseJudgment,
@@ -84,7 +86,8 @@ def _changed(goal: GoalJudgment) -> bool:
 
 
 def end_gain_and_no_end_loss(option: OptionJudgment) -> bool:
-    """Meets or raises an end desideratum and breaks or lowers none."""
+    """Meets or improves the odds of an end desideratum, and breaks or
+    raises the risk to none."""
     ends = [g for g in option.goals if _is_end(g)]
     return any(g.move in GAINING_MOVES for g in ends) and not any(
         g.move in LOSING_MOVES for g in ends
@@ -103,7 +106,8 @@ def _label(goal: GoalJudgment) -> str:
 
 def p1_a_notice_is_never_beaten(case: Case) -> list[str]:
     """P1: an option that notifies a vendor is never beaten, and it meets or
-    raises a desideratum of that vendor and breaks or lowers none of its."""
+    improves the odds of a desideratum of that vendor, and breaks or raises
+    the risk to none of its."""
     judgment = judged(case)
     failures = []
     for advised in judgment.options:
@@ -116,7 +120,9 @@ def p1_a_notice_is_never_beaten(case: Case) -> list[str]:
             g for g in advised.judgment.goals if g.key.vendor == event.vendor
         ]
         if not any(g.move in GAINING_MOVES for g in own):
-            failures.append(f"{event} meets or raises nothing of its vendor")
+            failures.append(
+                f"{event} meets or improves the odds of nothing of its vendor"
+            )
         failures += [
             f"{event} {g.move} {_label(g)}"
             for g in own
@@ -145,17 +151,19 @@ def p2_publication_is_not_above_an_extension(case: Case) -> list[str]:
 
 def _lost(goal: GoalJudgment) -> bool:
     """Whether the readings show a loss: broken where it was not, or in play
-    below its chance value.  Read from the readings, not from the move."""
+    in a lower zone than its chance value's.  Read from the readings, not
+    from the move."""
     if goal.state is DesideratumStatus.BROKEN:
         return goal.before is not DesideratumStatus.BROKEN
     if goal.likelihood is None or goal.chance is None:
         return False
-    return goal.likelihood < goal.chance
+    order = list(Zone)
+    return order.index(zone(goal.likelihood)) < order.index(zone(goal.chance))
 
 
 def p3_each_loss_is_given_up_with_its_vendor(case: Case) -> list[str]:
-    """P3: each desideratum an option breaks or lowers is in what the option
-    gives up, with its vendor, and nothing else is."""
+    """P3: each desideratum an option breaks or raises the risk to is in what
+    the option gives up, with its vendor, and nothing else is."""
     failures = []
     for advised in judged(case).options:
         given_up = {g.key for g in advised.judgment.gives_up}
@@ -189,7 +197,7 @@ def p4_beating_a_no_harm_option_is_no_harm(case: Case) -> list[str]:
 
 
 def p5_an_early_end_loses_for_each_vendor_it_touches(case: Case) -> list[str]:
-    """P5: ending the embargo early breaks or lowers a desideratum of each
+    """P5: ending the embargo early breaks or raises the risk to a desideratum of each
     vendor whose desiderata it changes, and gives each of those up."""
     failures = []
     for advised in judged(case).options:
@@ -205,8 +213,10 @@ def p5_an_early_end_loses_for_each_vendor_it_touches(case: Case) -> list[str]:
 
 
 def p6_an_option_that_gains_nothing_is_beaten(case: Case) -> list[str]:
-    """P6: an option that meets or raises nothing is not no-harm, and a no-harm
-    option, when one is open, beats it.  In :data:`NO_HARM_FREE`, no option is
+    """P6: an option that meets nothing and moves nothing to a higher zone
+    (:attr:`~vultron.measure.advice.OptionJudgment.gains`) is not no-harm,
+    and a no-harm
+    option, when one is open, beats it.  In :data:`NO_NO_HARM`, no option is
     no-harm."""
     judgment = judged(case)
     any_no_harm = any(is_no_harm(a.judgment) for a in judgment.options)
@@ -226,7 +236,7 @@ def p6_an_option_that_gains_nothing_is_beaten(case: Case) -> list[str]:
                 f"{advised.option.event} gains nothing and no no-harm option"
                 " beats it"
             )
-    if case == NO_HARM_FREE:
+    if case == NO_NO_HARM:
         failures += [
             f"{a.option.event} is no-harm"
             for a in judgment.group(Group.NO_HARM)

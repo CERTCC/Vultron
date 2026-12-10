@@ -1,8 +1,8 @@
 ---
-status: proposed
+status: accepted-provisional
 date: 2026-12-08
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 revision: 1
 deciders: Allen D. Householder
 consulted: >-

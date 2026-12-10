@@ -42,6 +42,7 @@ from test.support.ledger_rebuild import (
     run_use_case,
 )
 from test.support.objects import authored_at, make
+from test.support.owner_decision import index_seeded_proposals
 from test.support.received import (
     in_step_sender_sequence,
     received_event,
@@ -260,6 +261,9 @@ class LedgerNetwork:
         assert case_read.em_state == em_state
         manager_dl.save(case_read)
         write_consent_rows(manager_dl, case_read)
+        # The seeded proposal's Invite, which the owner's decision names
+        # (MSM-07-040).
+        index_seeded_proposals(manager_dl, case_id)
         # Every participant has signed the active embargo, so each is active
         # while it is in force and a case-content send reaches it (CM-10-004).
         # With no embargo in force every send reaches every participant.

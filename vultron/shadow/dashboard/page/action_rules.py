@@ -12,9 +12,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The action rules on the page, beside the option bands (SHD-06-001; ADR-0216):
-the rules the bands check, any flagged result, and the rules with no
-number.
+"""The terms-goal rules on the page, each judged on its terms mark
+(SHD-06-009; ADR-0230): the judged rules, any flagged result, and the rules
+with no mark.
 """
 
 from __future__ import annotations
@@ -35,16 +35,15 @@ def _show_action_rules(
     rules: Sequence[AuthoredRule] | None = None,
     terms: TermsReading | None = None,
 ) -> None:
-    """The authored rules matching each vendor's position in *standing*,
-    each compared with the option's band for that vendor (SHD-06-001 to
-    SHD-06-003, SHD-06-006), and each terms-goal rule with the terms mark
-    *terms* gives it (SHD-06-009).
+    """The terms-goal rules matching each vendor's position in *standing*,
+    each with the terms mark *terms* gives it (SHD-06-009), and each such
+    rule with no mark or undecided (SHD-06-008).
 
     *rules* defaults to the authored table.  The page lays out what
     :func:`~vultron.shadow.dashboard.view.action_rule_rows` returns and
     computes nothing of its own.
     """
-    st.subheader("Action rules")
+    st.subheader("Terms-goal rules")
     st.caption(view.ACTION_RULES_NOTE)
     rows = view.action_rule_rows(
         view.rule_comparisons(standing, rules, terms), names, rules
@@ -53,5 +52,5 @@ def _show_action_rules(
     if warning is not None:
         st.warning(warning)
     _table(rows.checked, view.NO_CHECKED_RULE)
-    with st.expander(f"Rules with no number ({len(rows.unnumbered)})"):
+    with st.expander(f"Rules with no mark ({len(rows.unnumbered)})"):
         _table(rows.unnumbered, view.NO_UNNUMBERED_RULE)

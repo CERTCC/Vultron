@@ -68,8 +68,8 @@ class CaseStatus(CoreObject):
     sender observed it (SDO-03-011).  Each basis is an observation, so the
     list is kept as stated: several for one flag, or one for a flag the
     status does not raise, are recorded, not refused (RSH-09-017).  A raised
-    flag with none reads as made public by an unknown party
-    (:meth:`bases_for`, RSH-09-015).
+    flag with none reads as made public by an unknown party, in a way not
+    known (:meth:`bases_for`, RSH-09-015, RSH-09-019).
     """
 
     type_: Literal["CaseStatus"] = Field(
@@ -159,8 +159,8 @@ class CaseStatus(CoreObject):
         """Every basis this status states for *signal*, as stated.
 
         A raised flag with none stated reads as made public by an unknown
-        party (RSH-09-015); a flag the status does not raise has only the
-        bases it states, possibly none.
+        party, in a way not known (RSH-09-015, RSH-09-019); a flag the
+        status does not raise has only the bases it states, possibly none.
         """
         if signal in threat_signals_of(self.pxa.state):
             return bases_for(self.public_state_basis, signal)

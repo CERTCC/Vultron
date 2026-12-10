@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from vultron.core.models.case_reference import CVE_REFERENCE_TAG_RELS
 from vultron.measure.history import CaseEventHistory, case_event_history
 from vultron.measure.ledger import (
     CaseLedger,
@@ -148,16 +149,19 @@ def basis(
     made_public_by: str | None = None,
     *,
     participant: str | None = None,
+    how: str | None = None,
     evidence: tuple[str, ...] = (),
 ) -> dict[str, Any]:
     """A ``publicStateBasis`` item as a ledger carries it: *signal*, its
-    "who", the participant it names, and an evidence reference for each
-    link in *evidence*."""
+    "who", the participant it names, its "how", and an evidence reference
+    for each link in *evidence*."""
     out: dict[str, Any] = {"signal": signal}
     if made_public_by is not None:
         out["madePublicBy"] = made_public_by
     if participant is not None:
         out["participant"] = participant
+    if how is not None:
+        out["madePublicHow"] = how
     if evidence:
         out["evidence"] = [
             {
@@ -451,9 +455,9 @@ def two_vendors_ledger() -> Ledger:
     """No embargo; a vendor with its fix ready and the report accepted, and
     a second vendor that has accepted its report and has no fix.
 
-    Its open options fall in every advice band: the fix is harm-free, the
-    publication a trade-off a harm-free option dominates, and the first
-    vendor's deferral unhelpful (``test/measure/advice/test_case.py``).
+    Its open options include the first vendor's fix and the publication,
+    which case advice judges goal by goal
+    (``test/measure/advice/test_views.py``).
     """
     ledger = Ledger()
     ledger.genesis(
@@ -473,6 +477,33 @@ def two_vendors_ledger() -> Ledger:
         ledger.add_status(
             VENDOR_2, status(f"vendor-2-{rm.lower()}", VENDOR_2, rm, vf="Vf")
         )
+    return ledger
+
+
+def coordinating_vendor_ledger() -> Ledger:
+    """No embargo; a vendor that owns the case, with its fix ready and the
+    report accepted, and a second vendor at RM Received with no fix."""
+    ledger = Ledger()
+    ledger.genesis(
+        [
+            participant(
+                VENDOR,
+                [
+                    status(
+                        "vendor-r",
+                        VENDOR,
+                        "RECEIVED",
+                        vf="VF",
+                        roles=("VENDOR",),
+                    )
+                ],
+                roles=("VENDOR", "CASE_OWNER"),
+            )
+        ],
+        with_embargo=False,
+    )
+    ledger.add_status(VENDOR, status("vendor-a", VENDOR, "ACCEPTED", vf="VF"))
+    seat_vendor(ledger, VENDOR_2, "Vf")
     return ledger
 
 
@@ -502,4 +533,75 @@ def exit_embargo(
         "Update",
         CM,
         ended_embargo(embargo_id, cause if cause is not None else _OTHER),
+    )
+
+
+def case_reference(
+    reference_id: str,
+    *tags: str,
+    visibility: str = "private",
+    href: str | None = None,
+) -> dict[str, Any]:
+    """A ``CaseReference`` whose Link carries each CVE tag in *tags* as its
+    ``rel`` (ADR-0187) and states *visibility* (CM-05-022)."""
+    return {
+        "id": reference_id,
+        "type": "CaseReference",
+        "url": {
+            "type": "Link",
+            "href": href or f"https://example.org/{reference_id}",
+            "rel": [CVE_REFERENCE_TAG_RELS[tag] for tag in tags],
+        },
+        "visibility": visibility,
+        "published": stamp(0),
+        "updated": stamp(0),
+    }
+
+
+def add_reference(ledger: Ledger, reference: dict[str, Any]) -> int:
+    """The CASE_MANAGER's ``Add(CaseReference, target=<case>)``, admitting
+    *reference* (CM-34-005)."""
+    return ledger.add(
+        "add_case_reference_to_case", "Add", CM, reference, target=CASE
+    )
+
+
+def offer_reference(
+    ledger: Ledger, offerer: str, reference: dict[str, Any]
+) -> dict[str, Any]:
+    """*offerer*'s ``Offer(Add(CaseReference))`` entry (CM-34-003); returns
+    the offer, which the CASE_MANAGER's answer carries."""
+    offer: dict[str, Any] = {
+        "id": f"urn:uuid:offer-{reference['id']}",
+        "type": "Offer",
+        "actor": offerer,
+        "object": {
+            "id": f"urn:uuid:add-{reference['id']}",
+            "type": "Add",
+            "actor": offerer,
+            "object": reference,
+            "target": CASE,
+        },
+    }
+    ledger.add(
+        "offer_case_reference_to_case",
+        "Offer",
+        offerer,
+        offer["object"],
+    )
+    return offer
+
+
+def answer_reference_offer(
+    ledger: Ledger, offer: dict[str, Any], *, admit: bool
+) -> int:
+    """The CASE_MANAGER's ``Accept`` or ``Reject`` of a reference offer
+    (CM-34-004), carrying the offer."""
+    verb = "accept" if admit else "reject"
+    return ledger.add(
+        f"{verb}_case_reference_offer",
+        verb.capitalize(),
+        CM,
+        offer,
+        inReplyTo=offer["id"],
     )

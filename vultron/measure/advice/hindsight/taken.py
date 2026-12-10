@@ -11,10 +11,11 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
-"""Which option of the advice an entry took (#6672).
+"""Which option open before an entry the entry took (#6672).
 
 :func:`taken_option` compares the states the case reached just before and
-just after an entry with each option of the advice, machine by machine.  The
+just after an entry with each option the standing record before it allows,
+machine by machine.  The
 first machine the entry changed decides, in this order: the public state, a
 fix path, the embargo, report management (:func:`first_changed`).  An
 embargo option is the one whose trigger the embargo register step names, read
@@ -23,7 +24,7 @@ through the register's own mapping (:func:`register_trigger`, ADR-0130).
 
 from __future__ import annotations
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Callable, Iterable, Mapping
 from enum import IntEnum
 
 from vultron.core.models.embargo_register import em_triggers_of
@@ -39,19 +40,17 @@ from vultron.core.states.embargo_register import (
     register_trigger_between,
 )
 from vultron.errors import VultronInvalidStateTransitionError
-from vultron.measure.advice.case import (
-    AdvisedOption,
-    AllowedOption,
-    CaseAdvice,
-    UnbandedOption,
-)
 from vultron.measure.history import ReachedParticipant, ReachedState
-from vultron.measure.standing import CSOption, EMOption, RMOption
+from vultron.measure.standing import (
+    AllowedOption,
+    CSOption,
+    EMOption,
+    RMOption,
+    ScoredOption,
+)
 
 #: The case-state events that move the case's public state.
 PUBLIC_EVENTS: frozenset[CSEvent] = frozenset(CS_EVENT_TO_PXA_TRIGGER)
-
-type TakenOption = AdvisedOption | UnbandedOption
 
 
 def _owner(state: ReachedState, participant: str) -> ReachedParticipant:
@@ -202,44 +201,46 @@ def _made(
     return _rm_made(option, before, after)
 
 
-def _candidates(advice: CaseAdvice) -> Iterator[TakenOption]:
-    yield from advice.options
-    yield from advice.unbanded
-
-
 def taken_option(
-    advice: CaseAdvice,
+    options: Iterable[ScoredOption],
     before: ReachedState,
     after: ReachedState,
-    actor: str | None = None,
-) -> TakenOption | None:
-    """The option of *advice* that the entry from *before* to *after* made.
+    actor: str | None,
+    ungraded: Callable[[ScoredOption], str | None],
+    *,
+    own_only: bool = False,
+) -> ScoredOption | None:
+    """The option of *options* that the entry from *before* to *after* made.
 
     The first machine the entry changed, in deciding order, decides
     (:func:`first_changed`): only an option of that machine is the step, so a
-    change no listed option makes is never passed over for a later machine's.
-    Among the options that make it, an open option comes before one with no
-    band, then the acting *actor*'s own: a public-state or embargo change is
-    the same joint step whichever participant's option it is, so its band is
-    the same, but a participant that moves no vendor's state has no band
-    for it.
+    change no option makes is never passed over for a later machine's.
+    Among the options that make it, one that *ungraded* gives no reason for
+    comes first, then the acting *actor*'s own: a public-state or embargo
+    change is the same joint step whichever participant's option it is, but
+    a participant that moves no vendor's state has no step for it.
+
+    With *own_only*, only *actor*'s own options are candidates, so the step
+    is never named by another participant's option.
 
     Returns:
-        The option, or ``None`` when no option of *advice* makes the change the
-        entry made in that machine.
+        The option, or ``None`` when no option of *options* makes the change
+        the entry made in that machine.
     """
     machine = first_changed(before, after)
     made = [
         m
-        for m in _candidates(advice)
-        if machine_of(m.option) is machine and _made(m.option, before, after)
+        for m in options
+        if machine_of(m.option) is machine
+        and _made(m.option, before, after)
+        and (not own_only or m.option.participant == actor)
     ]
     if not made:
         return None
     return min(
         made,
         key=lambda m: (
-            isinstance(m, UnbandedOption),
+            ungraded(m) is not None,
             m.option.participant != actor,
         ),
     )
@@ -248,7 +249,6 @@ def taken_option(
 __all__ = [
     "PUBLIC_EVENTS",
     "Machine",
-    "TakenOption",
     "first_changed",
     "machine_of",
     "owns_state",

@@ -12,30 +12,26 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 
-"""The authored action rules beside the option bands (SHD-06-001; ADR-0216).
+"""The terms-goal rules on the page, each judged on its terms mark
+(SHD-06-009; ADR-0230).
 
-:func:`rule_comparisons` compares the authored rules with each vendor's
-position in a standing (SHD-06-001), each rule against the option's band for
-the matched vendor, read from the case's own outcome shifts (SHD-06-002).
-A standing at a picked point gives that point's positions, so the rules
-follow the pick.  :func:`action_rule_rows` lays the results out as two
-tables:
+:func:`rule_comparisons` checks each terms-goal rule at each vendor's
+position in a standing (:func:`~vultron.measure.action_rules.check_case`):
+on the terms mark of the decision it names made from the point, read from
+the whole case's dates (:func:`terms_at`).  A standing at a picked point
+gives that point's positions, so the rules follow the pick.  The mark does
+not depend on the vendor, but like every EM option the rule bears on each
+vendor, so it gets one row per vendor.  :func:`action_rule_rows` lays the
+results out as two tables:
 
-* the rules the bands check, and the unclaimed options: each agreement, rule
-  disagreement and misplaced rule, with its deciding part and the change in
-  each desideratum the rule names; a rule disagreement and a misplaced rule
-  are flagged (SHD-06-003);
-* the rules with no number: each unscored rule, with why it has no band,
-  and each undecided rule, shown as undecided (SHD-06-006).
+* the judged rules: each agreement, rule disagreement and misplaced rule; a
+  rule disagreement and a misplaced rule are flagged (SHD-06-003);
+* the rules with no mark: each unscored rule, with why it has no mark, and
+  each undecided rule, shown as undecided (SHD-06-008).
 
-A rule that names the terms goal is judged on the terms mark of the decision
-it names made from the point, read from the whole case's dates
-(:func:`terms_at`), and sits in the first table with its mark beside the
-bands (SHD-06-009).  The mark does not depend on the vendor, but like every
-EM option the rule bears on each vendor, so it gets one row per vendor.
-
-Nothing here drops an option from the bands or changes a rule (SHD-05-013,
-SHD-05-025).
+Every other authored rule is a good practice, listed with each participant's
+next actions, or an expectation, checked on the expectations page
+(ADR-0235).  Nothing here drops an option or changes a rule (SHD-05-013).
 """
 
 from __future__ import annotations
@@ -46,6 +42,7 @@ from pydantic import BaseModel, ConfigDict
 
 from vultron.measure.action_rules import (
     FLAGGED,
+    TERMS_UNDECIDED,
     AuthoredRule,
     PointComparison,
     ResultKind,
@@ -53,13 +50,10 @@ from vultron.measure.action_rules import (
     RuleResult,
     TermsReading,
     authored_rules,
-    case_points,
-    compare_points,
+    check_case,
     rule_label,
-    undecided_reason,
 )
 from vultron.measure.standing import StandingRecord
-from vultron.shadow.dashboard.view.bands import size_text
 from vultron.shadow.dashboard.view.labels import Row, actor_label
 
 #: Each result as the page marks it: a rule disagreement and a misplaced
@@ -69,39 +63,34 @@ RESULT_FLAGS: Mapping[ResultKind, str] = {
     ResultKind.RULE_DISAGREEMENT: "⚠️ rule disagreement",
     ResultKind.MISPLACED_RULE: "⚠️ misplaced rule",
     ResultKind.UNSCORED_RULE: "➖ unscored rule",
-    ResultKind.UNCLAIMED_OPTION: "💡 unclaimed option",
 }
 
-#: How the page marks a rule undecided at a position (SHD-06-006).
+#: How the page marks a rule undecided at a position (SHD-06-008).
 UNDECIDED_FLAG = "❔ undecided"
 
-#: The caption above the action rules.
+#: The caption above the terms-goal rules.
 ACTION_RULES_NOTE = (
-    "Each authored action rule that matches a vendor's position at this"
-    " point, compared with the band its option has for that vendor.  A rule"
-    " disagreement or a misplaced rule is flagged: neither the rule nor the"
-    " band is ground truth, so the analyst judges which is wrong.  An"
-    " unclaimed option is harm-free for the vendor, and no matching rule"
-    " names an action that makes it.  A rule never removes an option from"
-    " the bands."
+    "Each authored action rule that names the terms goal and matches a"
+    " vendor's position at this point, judged on the terms mark of the"
+    " decision it names made from this point. A rule disagreement means the"
+    " terms check marks that decision bad; a misplaced rule names an option"
+    " its roles cannot make here. Neither the rule nor the mark is ground"
+    " truth, so the analyst judges which is wrong."
 )
 
-#: What the page says when no rule lacks a number.
-NO_UNNUMBERED_RULE = "None: every matching rule is checked against a band."
+#: What the page says when no rule lacks a mark.
+NO_UNNUMBERED_RULE = "None: every matching terms-goal rule has a mark."
 
-#: What the page says when no rule is checked against a band.
-NO_CHECKED_RULE = (
-    "No matching rule names an option with a band here, and no harm-free"
-    " option is unclaimed."
-)
+#: What the page says when no terms-goal rule is judged.
+NO_CHECKED_RULE = "No matching terms-goal rule is judged on a mark here."
 
 
 class RuleRows(BaseModel):
-    """The action rules as the page lays them out.
+    """The terms-goal rules as the page lays them out.
 
     Fields:
-        checked: One row for each agreement, rule disagreement, misplaced
-            rule and unclaimed option, in vendor order, then comparison order.
+        checked: One row for each agreement, rule disagreement and misplaced
+            rule, in vendor order, then rule order.
         unnumbered: One row for each unscored rule, then each undecided
             rule, in vendor order.
         flagged: How many rows of *checked* are flagged.
@@ -119,11 +108,11 @@ def rule_comparisons(
     rules: Sequence[AuthoredRule] | None = None,
     terms: TermsReading | None = None,
 ) -> tuple[PointComparison, ...]:
-    """The comparison of *rules*, by default the authored table, at each
-    vendor's position in *standing*, against its own outcome shifts, and
-    each terms-goal rule against *terms* (SHD-06-009)."""
+    """Each terms-goal rule of *rules*, by default the authored table,
+    judged at each vendor's position in *standing* on *terms*
+    (SHD-06-009)."""
     table = authored_rules() if rules is None else rules
-    return compare_points(case_points(standing), table, terms)
+    return check_case(standing, table, terms)
 
 
 def terms_at(case: StandingRecord, after: int) -> TermsReading | None:
@@ -135,20 +124,17 @@ def terms_at(case: StandingRecord, after: int) -> TermsReading | None:
     return TermsReading(counts=case.path_preferences.case, after=after)
 
 
-def _rule_name(rule: AuthoredRule | None, number: RuleNumbers) -> str:
-    """A rule by its place in the numbered table, as the docs number it; a
-    dash for an unclaimed option, which no rule names.
+def _rule_name(rule: AuthoredRule, number: RuleNumbers) -> str:
+    """A rule by its place in the numbered table, as the docs number it.
 
     Raises:
         ValueError: *rule* is not one of the table's rules.
     """
-    return "—" if rule is None else rule_label(number(rule))
+    return rule_label(number(rule))
 
 
 def _note(result: RuleResult) -> str:
     notes = []
-    if result.blind_spot is not None:
-        notes.append(f"cites blind spot #{result.blind_spot}")
     mark = result.terms_mark
     if mark is not None and result.reason is None:
         notes.append(f"terms mark {mark.mark} ({mark.rule})")
@@ -165,27 +151,17 @@ def _checked_row(
     number: RuleNumbers,
 ) -> Row:
     rule = result.rule
-    deciding = (
-        f"{result.deciding_part} {size_text(result.deciding_size)}"
-        if result.deciding_part is not None
-        and result.deciding_size is not None
-        else ""
-    )
     return {
         "Vendor": actor_label(result.vendor, names),
         "Result": RESULT_FLAGS[result.kind],
         "Rule": _rule_name(rule, number),
-        "Roles": rule.roles_label if rule is not None else "",
-        "Action": rule.action_label if rule is not None else "",
+        "Roles": rule.roles_label,
+        "Action": rule.action_label,
         "Option": result.option or "",
         "Who": (
             actor_label(result.participant, names)
             if result.participant is not None
             else ""
-        ),
-        "Deciding part": deciding,
-        "Named desiderata": "; ".join(
-            f"{c.desideratum} {size_text(c.change)}" for c in result.changes
         ),
         "Note": _note(result),
     }
@@ -205,7 +181,7 @@ def _unnumbered_row(
         "Rule": _rule_name(rule, number),
         "Roles": rule.roles_label,
         "Action": rule.action_label,
-        "Why no number": why,
+        "Why no mark": why,
     }
 
 
@@ -214,8 +190,8 @@ def action_rule_rows(
     names: Mapping[str, str],
     rules: Sequence[AuthoredRule] | None = None,
 ) -> RuleRows:
-    """The rows of *comparisons*: the results the bands check, then the
-    rules with no number (SHD-06-003, SHD-06-006).
+    """The rows of *comparisons*: the judged results, then the rules with
+    no mark (SHD-06-008, SHD-06-009).
 
     *rules* numbers each rule by its place, as the docs do; by default the
     authored table.  They are the rules *comparisons* compared.
@@ -228,7 +204,6 @@ def action_rule_rows(
         vendor = comparison.position.vendor
         for result in comparison.results:
             if result.kind is ResultKind.UNSCORED_RULE:
-                assert result.rule is not None
                 assert result.reason is not None
                 unnumbered.append(
                     _unnumbered_row(
@@ -248,7 +223,7 @@ def action_rule_rows(
                 vendor,
                 UNDECIDED_FLAG,
                 rule,
-                undecided_reason(rule),
+                TERMS_UNDECIDED,
                 names,
                 numbers,
             )
@@ -269,7 +244,7 @@ def flagged_note(rows: RuleRows) -> str | None:
     noun = "result" if rows.flagged == 1 else "results"
     return (
         f"{rows.flagged} flagged {noun}: a rule disagreement or a misplaced"
-        " rule marks a wrong rule or a blind spot of the chance model."
+        " rule marks a wrong rule or a decision its terms mark calls bad."
     )
 
 

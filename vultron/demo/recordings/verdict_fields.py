@@ -112,6 +112,7 @@ VERDICT_FIELDS: frozenset[str] = frozenset(
         # Why a status raises P, X or A, and its evidence (SDO-03-011).
         "evidence",
         "madePublicBy",
+        "madePublicHow",
         "participant",
         "publicStateBasis",
         "signal",

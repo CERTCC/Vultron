@@ -37,7 +37,8 @@
         {
           "signal": "P",
           "madePublicBy": "OUTSIDE",
-          "summary": "A news site wrote about the vulnerability.",
+          "madePublicHow": "UNINTENTIONAL",
+          "summary": "A news site reported details that a researcher outside the case pushed to a public repository by mistake.",
           "evidence": [
             {
               "id": "https://vultron.example/cases/1/evidence/1",
@@ -69,7 +70,7 @@
       "verificationMethod": "https://vultron.example/organizations/finder#main-key",
       "proofPurpose": "assertionMethod",
       "created": "2026-06-01T19:12:00.000000+00:00",
-      "proofValue": "z5j9LRRF3SiVVAsMxQ3NUwMVRrRwa7uiysHVDxHsrn8DtPhLeKqxMN7dPR5kKswPeqbwXThuhgxxwJ6pL28e6zRET"
+      "proofValue": "z3Y4UbsQHnd7x63Fc2ZxHC3iTwKTuYjkXmHohxAcjvRCTRufTxgQKn14p3DxE4EvVPRdU3zfXyPLefvxLFjodrT1v"
     }
   },
   "proof": {
@@ -83,6 +84,6 @@
     "verificationMethod": "https://vultron.example/organizations/finder#main-key",
     "proofPurpose": "assertionMethod",
     "created": "2026-06-01T19:12:00.000000+00:00",
-    "proofValue": "z48FSURYjEuuvVCtb4ZQRjs7b6kwdYqDzKMA8AAP47KKBMGcwqRtDdGKcz7B7BGE9tYsjYnWXFUGrtFgyMLVddQ3z"
+    "proofValue": "z378m1k2Vch6EzCfypFeZLQTDFC5tcJaxsZ92toH797AjKDT8P9y36krJxWYFzEUcLd1mbY6oj3wnoZoMmtoGA9Jv"
   }
 }
