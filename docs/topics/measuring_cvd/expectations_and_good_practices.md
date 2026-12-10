@@ -12,7 +12,7 @@ description: >
 {% include-markdown "../../includes/not_normative.md" %}
 
 An authored action rule is a person's claim about what a role can do at a position of a Coordinated Vulnerability Disclosure (CVD) case, and why.
-Each authored rule is one of two kinds: a good practice or an expectation.
+Each authored action rule is one of two kinds: a good practice or an expectation.
 This page explains the two kinds, how case advice checks each expectation, and what a failed expectation means.
 The page is for people who study the CVD process, and no part of it is normative.
 [ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md) records the decision that this page explains.
@@ -20,7 +20,7 @@ The page is for people who study the CVD process, and no part of it is normative
 Read these pages first:
 
 - [Case Advice](case_advice.md) explains how case advice judges each open option desideratum by desideratum.
-- [Recommended Action Rules for CVD](../other_uses/action_rules.md) lists the authored rules, each with its role, its reason, its pattern and its kind.
+- [Recommended Action Rules for CVD](../other_uses/action_rules.md) lists the authored action rules, each with its role, its reason, its pattern and its kind.
 
 ---
 
@@ -33,7 +33,7 @@ It holds no state for a vendor's consent to an embargo.
 - A **good practice** is a rule whose action changes no state that the chance model holds, at every position that its pattern matches.
 - An **expectation** is a rule whose action changes a state that the chance model holds, at every position that its pattern matches.
 
-The kind is read from the rule alone: from every state that its pattern can match, not from a walk of the model.
+The kind is read from the rule alone: from every CS and EM state that its pattern can match, not from a walk of the model.
 The code refuses a rule that would be both kinds, so the authored table splits such a rule by its case-state part.
 For example, a publication rule that matches positions before and after public awareness is two rules in the table, one of each kind.
 
@@ -74,10 +74,10 @@ The check uses the goal-by-goal judgment of case advice:
 - It checks only the named desiderata that are in play at the position.
   A named desideratum that is not in play there is settled: met, broken, no longer applies, unknown or not scored.
   An option cannot change a settled desideratum, so the check shows it as settled and does not check it.
-- The check passes when the option meets each such desideratum, or puts it in a higher likelihood zone.
+- The check passes when the option meets each such desideratum, or puts it in a higher likelihood zone than the zone of its chance value.
   A rise inside one zone shows only as its `+` mark, and it does not count.
 
-The check does not use option bands or one summed score.
+The check uses no summed score.
 
 ### Patterns
 
@@ -85,14 +85,16 @@ A **position** is one vendor's RM state, its compound case state (CS), and the c
 It also holds the vendor's participant embargo consent (PEC) state for the embargo in force and for an open proposal.
 A **pattern** names a set of states for each part, or matches any state.
 Its CS part, such as `VFdp..`, matches the six letters `vfdpxa` one by one, and a dot matches either letter.
-A part that the case reading does not hold is undecided: the pattern neither matches nor fails to match there.
-The positions of the chance model hold no consent state, so a rule with a PEC part is undecided at every position on this page.
+A part that the case reading does not hold is undecided.
+When every other part matches, the pattern neither matches nor fails to match there.
+The positions of the chance model hold no consent state, so an expectation with a PEC part would be undecided at every position.
+No expectation in the authored table has a PEC part.
 
 ---
 
 ## What a failed expectation means
 
-An expectation fails at a position when its option does not meet a named desideratum that is in play, and does not put it in a higher zone.
+An expectation fails at a position when its option does not meet a named desideratum that is in play, and does not put it in a higher zone than the zone of its chance value.
 A failure marks one of two things:
 
 - a wrong expectation, which the person who wrote the rule corrects;
@@ -101,7 +103,8 @@ A failure marks one of two things:
 Only a person can say which.
 The comparison resolves nothing, and it changes neither the rules nor the chance model.
 
-A failed expectation fails the test suite, unless its rule cites an open issue for the blind spot there.
+A failed expectation fails the test suite, unless its rule cites an open blind-spot issue.
+The code exempts every failure of a rule that cites such an issue, at any position.
 So a change that breaks a sound expectation shows in its own pull request.
 A cited failure keeps the test suite green and stays visible on this page, with its issue.
 Closing the issue means removing it from the code's list of open blind spots.
@@ -129,7 +132,7 @@ At each position that its pattern matches, an expectation has one of these resul
 A **forced** step is one that the state model takes next whatever anyone does, such as the public becoming aware beside a public exploit.
 No participant chooses it, so an expectation whose action is a forced step is not checked there.
 Two histories can reach one position and give two results, because a history can already have met or broken a desideratum.
-Such a row says "by history" and gives both results.
+Such a row says "by history" and gives each result.
 A rule number is the rule's place in the [rules table](../other_uses/action_rules.md#cvd-action-suggestion-rules).
 
 {% include-markdown "./_action_rule_expectations.md" %}

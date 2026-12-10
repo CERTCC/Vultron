@@ -194,7 +194,7 @@ Nobody has published the vul or an exploit.
 
 - It meets $\evP \prec \evX$ and $\evP \prec \evA$ for every vendor, so the public gets its warning before any exploit or attack.
 - It breaks vendor 5's $\evF_i \prec \evP$ and $\evD_i \prec \evP$, so vendor 5's users get no fix before the public knows.
-- It ends the embargo early, so it breaks $\evExOwn \prec \evP$, $\evExOwn \prec \evX$ and $\evExOwn \prec \evA$.
+- It ends the embargo early, so it breaks $\evExOwn \prec \evP$ for every vendor.
 - Vendor 5's $\evF_i \prec \evExOwn$ no longer applies, because no embargo can now end on its own terms.
 
 **Hold out for all five** is not one step.
@@ -206,7 +206,7 @@ An option that keeps the embargo, such as an extension, breaks nothing now.
 - Both stay possible only if vendor 5 makes its fix ready and nothing leaks first.
 
 Neither publication nor an extension beats the other.
-Publication is better on the warning desiderata, which it meets, and the extension is better on vendor 5's fix desiderata, which it keeps in play.
+Publication is better on the warning desiderata, which it meets, and the extension is better on vendor 5's fix desiderata and on $\evExOwn \prec \evP$, which it keeps in play.
 So the advice shows publication as a trade-off, with what it gives up.
 After an extension, the list of what has to go right names vendor 5's fix as an event that only vendor 5 controls.
 The coordinator's view also shows an ask entry such as "Ask Vendor 5 to take that action: Fix Ready (Vendor 5).  At stake: Fix Ready before Public Awareness (Vendor 5); …".
@@ -214,7 +214,10 @@ The tool names each participant by its display name.
 A sum over the vendors would hide the loss of publication inside a large gain, and it could not show what holding out leaves at risk.
 
 The chance model has no clock, so an extension changes no likelihood and gains on nothing ([#6893](https://github.com/CERTCC/Vultron/issues/6893){:target="_blank"}).
-So the advice shows the extension after publication: as a neutral option, or as a beaten option when another listed option beats it, such as a notice to a vendor that is not yet aware.
+So the advice shows the extension after publication.
+In the coordinator's view, no listed option beats the extension, so it is a neutral option.
+In the whole-case view, the option in which vendor 5 makes its fix ready beats the extension, because that option gains on vendor 5's desiderata and the extension gains on nothing.
+In a case with a vendor that is not yet aware, a notice to that vendor beats the extension too.
 [Goal-by-Goal Advice Against the Pathology Cases](../../research/goal_by_goal_pathologies.md#what-the-comparison-fails) records this as a known failure of the comparison.
 
 ---
