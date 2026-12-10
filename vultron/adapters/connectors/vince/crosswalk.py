@@ -85,8 +85,9 @@ VINCE_UNOBSERVABLE: tuple[UnobservableFact, ...] = (
     UnobservableFact(
         fact="A vendor was notified, a vendor viewed the case",
         why=(
-            "VINCE records these in its case activity log, which only the"
-            " coordinator web pages show."
+            "VINCE keeps each vendor's first contact date, each notification"
+            " it sends, and when the vendor first viewed the case, but only"
+            " the coordinator web pages show them."
         ),
     ),
     UnobservableFact(
@@ -99,7 +100,10 @@ VINCE_UNOBSERVABLE: tuple[UnobservableFact, ...] = (
     ),
     UnobservableFact(
         fact="When due_date was set or changed",
-        why="VINCE stores only the case's last modified time.",
+        why=(
+            "VINCE dates each edit of the case details, but it does not"
+            " record which fields the edit changed."
+        ),
     ),
 )
 

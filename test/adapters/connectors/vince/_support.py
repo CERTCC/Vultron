@@ -143,9 +143,14 @@ def crosswalk_rows() -> dict[str, list[str]]:
     return rows
 
 
+#: The index of the Caveat cell in a crosswalk row.
+CAVEAT_CELL = 5
+
+
 def crosswalk_caveats() -> dict[str, str]:
-    """Each row's caveat, as the page quotes it, backticks dropped."""
-    text = CROSSWALK.read_text(encoding="utf-8").replace("`", "")
-    return dict(
-        re.findall(r"(VINCE-[A-Z]{2}-\d{2})[^\n]*?: \"([^\"]+)\"", text)
-    )
+    """Each row's Caveat cell, backticks dropped, for rows that have one."""
+    return {
+        row: cells[CAVEAT_CELL].replace("`", "")
+        for row, cells in crosswalk_rows().items()
+        if cells[CAVEAT_CELL]
+    }
