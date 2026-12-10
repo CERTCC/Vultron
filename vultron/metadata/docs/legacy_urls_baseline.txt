@@ -358,6 +358,7 @@ howto/run_the_case_shadow.md
 howto/wire_capability.md
 includes/curr_ver.md
 includes/do_not_start_here.md
+includes/embargo_lowers_public_awareness.md
 includes/lookup_link.md
 includes/normative.md
 includes/not_normative.md
