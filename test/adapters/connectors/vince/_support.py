@@ -143,9 +143,40 @@ def crosswalk_rows() -> dict[str, list[str]]:
     return rows
 
 
-def crosswalk_caveats() -> dict[str, str]:
-    """Each row's caveat, as the page quotes it, backticks dropped."""
+#: The index of the Type cell in a crosswalk row.
+TYPE_CELL = 3
+
+#: The index of the Caveat cell in a crosswalk row.
+CAVEAT_CELL = 5
+
+#: The index of the In API cell in a crosswalk row.
+IN_API_CELL = 6
+
+#: The In API marks the page's legend defines.
+SERVED, KEPT_NOT_SERVED, NOT_KEPT = "✅", "🔒", "❌"
+
+
+def crosswalk_unobservable() -> list[tuple[str, str, str]]:
+    """The Unobservable table's rows: fact, reason and In API mark.
+
+    Backticks are dropped, as in :func:`crosswalk_caveats`.
+    """
     text = CROSSWALK.read_text(encoding="utf-8").replace("`", "")
-    return dict(
-        re.findall(r"(VINCE-[A-Z]{2}-\d{2})[^\n]*?: \"([^\"]+)\"", text)
-    )
+    section = text[text.index("## Unobservable") :].split("\n---")[0]
+    rows: list[tuple[str, str, str]] = []
+    for line in section.splitlines():
+        if not line.startswith("|") or line.startswith("|---"):
+            continue
+        fact, why, mark = (c.strip() for c in line.strip("|").split("|"))
+        if fact != "Fact":
+            rows.append((fact, why, mark))
+    return rows
+
+
+def crosswalk_caveats() -> dict[str, str]:
+    """Each row's Caveat cell, backticks dropped, for rows that have one."""
+    return {
+        row: cells[CAVEAT_CELL].replace("`", "")
+        for row, cells in crosswalk_rows().items()
+        if cells[CAVEAT_CELL]
+    }
