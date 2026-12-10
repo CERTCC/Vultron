@@ -29,12 +29,11 @@ from vultron.wire.as2.vocab.base.objects.activities.transitive import (
 class DeferredBuild:
     """Mixin: the class compiles its pydantic schema on first use.
 
-    Each wire activity class types its fields with the full nested
-    vocabulary, so its compiled schema, validator and serializer hold a
-    private copy of much of the object graph.  Built at import, every
-    process paid for all of them before parsing one message (#6958).  With
-    ``defer_build`` set, pydantic builds a class the first time it is
-    validated, constructed or serialized.
+    There are many wire activity classes, and a process uses few of them.
+    With ``defer_build`` set, pydantic builds a class the first time it is
+    validated, constructed or serialized, so a process pays only for the
+    classes it uses (#6958).  A built class calls each nested model's own
+    compiled code rather than holding a copy of it (ADR-0233).
 
     Every concrete class in ``vultron/wire/as2/vocab/activities/`` lists this
     mixin among its bases, or inherits it, and its subclasses inherit the
