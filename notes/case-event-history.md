@@ -149,7 +149,7 @@ embargo part (the Embargo theme, `F_i ≺ Ex_own` included)
 compares the end part first (ADR-0200), and a walk that reads one vendor never
 combines the vendors (CEH-05-006). Leave out `F_i ≺ P`, the twelve's `F ≺ P`, and
 the `CONTESTED` desiderata: `V_i ≺ F_j` (#6502) and the four fix-first ones, which
-reward a walk that ends sooner (CEH-11-006, #7281). Read a best and worst summed
+reward a walk that ends sooner (CEH-11-013, #7281). Read a best and worst summed
 over the two parts (the total) as a bound, not a reachable score: the walks share
 events.
 

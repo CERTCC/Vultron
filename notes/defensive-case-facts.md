@@ -104,11 +104,11 @@ and the defensive action rules (#6910) are not built yet.
 - **An optional defensive event is offered only beside one of the case's own
   steps, never in a state that needs one event.** Reason: a defensive fact may
   never occur, so it never keeps a walk going, and every baseline over the case's
-  own events stays as it was (CEH-11-002).
+  own events stays as it was (CEH-11-002, CEH-11-011).
 - **The four fix-first desiderata are contested, outside every scope.** Reason:
   they are met when the lesser defense never comes, and the walk holds it less
   often the sooner it ends, so closing a report never accepted gains on all four
-  and case advice shows it harm-free (CEH-11-006, #7281).
+  and case advice shows it harm-free (CEH-11-013, #7281).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

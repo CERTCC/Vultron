@@ -92,7 +92,7 @@ def test_a_recorded_fix_first_earns_the_original_and_its_fallback() -> None:
     assert _term(ledger, _F_BEFORE_P).met == 1
 
 
-@pytest.mark.spec("CEH-11-006")
+@pytest.mark.spec("CEH-11-013")
 def test_a_recorded_case_scores_no_fix_first_desideratum() -> None:
     """``F ≺ M`` is contested, so no case score holds it (#7281)."""
     (vendor,) = score_case(_ledger().history()).vendors
@@ -143,6 +143,7 @@ def test_fix_published_is_read_at_its_entry() -> None:
 
 
 @pytest.mark.spec("CEH-11-007")
+@pytest.mark.spec("CEH-11-016")
 def test_a_standing_reads_a_group_and_its_defensive_facts() -> None:
     """The case's standing names a group's members, in event-kind order,
     and reads the recorded mitigation: the fix comes only after P, so the
