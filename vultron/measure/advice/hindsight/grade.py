@@ -145,12 +145,34 @@ def _unbanded(log_index: int, unbanded: UnbandedOption) -> NarrativeMark:
     )
 
 
+def _taken_mark(
+    log_index: int,
+    taken: TakenOption | None,
+    advice: CaseAdvice,
+    point_before: Callable[[], JudgedPoint | None] | None,
+    chance: bool,
+) -> NarrativeMark:
+    """The mark of the step that took *taken*: graded by its band, or by
+    why it has none; with no option, chance for an X or A change, or not
+    graded."""
+    if isinstance(taken, AdvisedOption):
+        return _graded(log_index, taken, advice, point_before)
+    if isinstance(taken, UnbandedOption):
+        return _unbanded(log_index, taken)
+    return NarrativeMark(
+        log_index=log_index,
+        mark=HindsightMark.CHANCE if chance else HindsightMark.NOT_GRADED,
+        note=UNLISTED_CHANCE if chance else NO_ADVISED_OPTION,
+    )
+
+
 def _broken_embargo(
     log_index: int, taken: TakenOption | None
 ) -> NarrativeMark:
     """The mark of a bound publisher's own deliberate publication: bad, as
-    the option of the advice that made it, or not graded when the advice
-    lists no option that does (ADR-0236, part 3)."""
+    the publisher's own option of the advice that made it, or not graded
+    when the advice lists it no such option (ADR-0236, part 3): no other
+    participant's option names the step, so none is blamed for it."""
     if taken is None:
         return NarrativeMark(
             log_index=log_index,
@@ -170,9 +192,10 @@ def _publication_rule(
     after: ReachedState,
     ended_on_own_terms: bool,
     publication: OwnPublication | None,
-) -> tuple[str | None, str | None]:
-    """Why a public-state entry is chance, or ``None``, and the publisher
-    when it is a bound publisher's own deliberate publication, or ``None``.
+) -> tuple[str | None, OwnPublication | None]:
+    """Why a public-state entry is chance, or ``None``, and the publication
+    it is, when it is a participant's own deliberate publication that the
+    advice grades, or ``None``.
 
     A public exploit forcing P comes first (SHD-09-013), and an entry that
     also makes an exploit public or attacks observed is left to that chance
@@ -191,8 +214,7 @@ def _publication_rule(
         return unchosen_publicity(before, after, ended_on_own_terms), None
     if publication.standing is PublisherStanding.NOT_BOUND:
         return UNBOUND_PUBLISHER, None
-    bound = publication.standing in BOUND
-    return None, publication.publisher if bound else None
+    return None, publication
 
 
 def _weighed_unchanged(log_index: int, changes_consent: bool) -> NarrativeMark:
@@ -283,7 +305,7 @@ def hindsight_mark(
     if machine is None:
         return _weighed_unchanged(log_index, changes_consent)
     public = machine is Machine.PUBLIC
-    unchosen, bound_publisher = (
+    unchosen, graded_publication = (
         _publication_rule(before, after, ended_on_own_terms, publication)
         if public
         else (None, None)
@@ -303,19 +325,16 @@ def hindsight_mark(
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
-    if bound_publisher is not None:
-        return _broken_embargo(
-            log_index, taken_option(advice, before, after, bound_publisher)
-        )
-    taken = taken_option(advice, before, after, actor)
-    if isinstance(taken, AdvisedOption):
-        return _graded(log_index, taken, advice, point_before)
-    if isinstance(taken, UnbandedOption):
-        return _unbanded(log_index, taken)
-    return with_no_option(
-        HindsightMark.CHANCE if chance else HindsightMark.NOT_GRADED,
-        UNLISTED_CHANCE if chance else NO_ADVISED_OPTION,
-    )
+    if graded_publication is None:
+        taken = taken_option(advice, before, after, actor)
+    else:
+        # The publisher's own step, graded as its choice (ADR-0236).
+        publisher = graded_publication.publisher
+        if graded_publication.standing in BOUND:
+            own = taken_option(advice, before, after, publisher, own_only=True)
+            return _broken_embargo(log_index, own)
+        taken = taken_option(advice, before, after, publisher)
+    return _taken_mark(log_index, taken, advice, point_before, chance)
 
 
 __all__ = [

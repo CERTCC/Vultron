@@ -120,7 +120,7 @@ def test_the_how_a_basis_states_is_carried_as_stated() -> None:
     """The vendor says it published on purpose; the adoption relays that
     with the vendor named, beside an outsider's leak and a P with no "how".
     Events and observations carry each "how" as stated, none read as not
-    known, and no measure judges it (ADR-0236)."""
+    known, and none judged (ADR-0236)."""
     ledger = _case_with_vendor()
     own = _report(ledger, "Pxa", [basis("P", "SENDER", how="DELIBERATE")])
     adoption = publish(

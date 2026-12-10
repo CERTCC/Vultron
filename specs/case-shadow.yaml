@@ -2863,7 +2863,13 @@ groups:
       asserts it names the advice's publication option,
       `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_no_option_to_grade_is_not_graded`
       asserts a line with no such option or no advice grades nothing and says
-      why, and
+      why,
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_is_never_named_by_another_participants_option`
+      and
+      `test/measure/advice/test_hindsight_publication.py::test_a_bound_publication_with_only_another_participants_option_is_not_graded`
+      assert no other participant's option names the step,
+      `test/measure/advice/test_hindsight_publication.py::test_consent_is_read_at_the_publishers_statement`
+      asserts consent is read at the publisher's statement, and
       `test/measure/advice/test_hindsight_publication.py::test_a_case_readings_publication_line_reads_its_publishers_account`
       asserts a read case's narrative line is marked so.
     stories:
@@ -2915,7 +2921,9 @@ groups:
       and
       `test/measure/advice/test_hindsight_publication.py::test_a_deliberate_publication_after_an_own_terms_end_is_graded`
       assert the publication option is graded with no embargo ever and after
-      an end at its end time.
+      an end at its end time, and
+      `test/measure/advice/test_hindsight_publication.py::test_an_unbound_publication_is_graded_as_the_publishers_step`
+      asserts the publisher's own option is preferred.
     stories:
     - story_2026_105
 - id: SHD-10

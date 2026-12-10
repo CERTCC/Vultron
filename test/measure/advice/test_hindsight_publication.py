@@ -16,8 +16,8 @@ embargo in force bound it (ADR-0236, SHD-09-027 to SHD-09-030).
 Only the publisher's own sent status counts: a ``SENDER`` basis stating
 ``DELIBERATE``.  Another participant's account and the adopted case status
 never mark the step, so no participant's account of another becomes blame
-(maintainer, 2026-12-08, CEH-08-009).  Each case is a real ledger, graded by the real advice
-open before the CASE_MANAGER adopts the public state.
+(CEH-08-009).  Each case is a real ledger, graded by the real advice open
+before the CASE_MANAGER adopts the public state.
 """
 
 from pathlib import Path
@@ -40,6 +40,7 @@ from test.measure.history.builders import (
     EMBARGO,
     EMBARGO_2,
     OWNER,
+    REPORTER,
     VENDOR,
     Ledger,
     basis,
@@ -116,15 +117,17 @@ def _states(
     *,
     actor: str = VENDOR,
 ) -> int:
-    """*actor*'s own sent status raising *pxa*, stating *bases*."""
+    """*actor*'s own sent status raising *pxa*, stating *bases*; a Vendor's
+    at fix path ``Vf``, the Reporter's as a Reporter's."""
+    vendor = actor == VENDOR
     return ledger.add_status(
         actor,
         status(
             f"{actor}-{pxa}-{len(ledger.entries)}",
             actor,
             "ACCEPTED",
-            vf="Vf",
-            roles=("VENDOR",),
+            vf="Vf" if vendor else None,
+            roles=("VENDOR",) if vendor else ("REPORTER",),
             case_status=case_status(
                 f"{actor}-cs-{pxa}-{len(ledger.entries)}", pxa, bases=bases
             ),
@@ -483,3 +486,69 @@ def test_a_bound_publication_is_bad_as_the_advices_publication_option() -> (
         None,
         BOUND_PUBLISHER,
     )
+
+
+@pytest.mark.spec("SHD-09-028")
+def test_a_bound_publication_is_never_named_by_another_participants_option() -> (
+    None
+):
+    """The Reporter, a signatory, states its own deliberate publication.
+    Only its own option may name the step, never the Vendor's, which would
+    blame one participant for another's act; the advice lists the Reporter
+    no publication option, so the line grades nothing and says why."""
+    ledger = _vendor_case()
+    _states(ledger, "Pxa", [_deliberate()], actor=REPORTER)
+    mark = _adoption_mark(ledger)
+    assert (mark.mark, mark.option, mark.note) == (
+        HindsightMark.NOT_GRADED,
+        None,
+        NO_ADVISED_OPTION,
+    )
+
+
+@pytest.mark.spec("SHD-09-028")
+def test_a_bound_publication_with_only_another_participants_option_is_not_graded() -> (
+    None
+):
+    """The advice lists only the Vendor's publication option, and the
+    Owner, a signatory, published: the line grades nothing."""
+    advice = _advice(_advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True))
+    owner_bound = _BOUND.model_copy(update={"publisher": OWNER})
+    mark = hindsight_mark(
+        7, _BEFORE, _PUBLIC, lambda: advice, CM, publication=owner_bound
+    )
+    assert (mark.mark, mark.note) == (
+        HindsightMark.NOT_GRADED,
+        NO_ADVISED_OPTION,
+    )
+
+
+@pytest.mark.spec("SHD-09-030")
+def test_an_unbound_publication_is_graded_as_the_publishers_step() -> None:
+    """With no embargo in force, the step is the publisher's: among
+    options of one band, its own is preferred over the adopter's."""
+    owners = _PUBLISH.model_copy(update={"participant": OWNER})
+    advice = _advice(
+        _advised(_PUBLISH, [(1, 0), (1, 0)], layer=1, top=True),
+        _advised(owners, [(1, 0), (1, 0)], layer=1, top=True),
+    )
+    free = OwnPublication(
+        publisher=OWNER, log_index=6, standing=PublisherStanding.NO_EMBARGO
+    )
+    mark = hindsight_mark(
+        7, _BEFORE, _PUBLIC, lambda: advice, _VENDOR, publication=free
+    )
+    assert (mark.mark, mark.option) == (HindsightMark.BEST, owners)
+
+
+@pytest.mark.spec("SHD-09-028")
+def test_consent_is_read_at_the_publishers_statement() -> None:
+    """The signatory publishes during the embargo, which then reaches its
+    end time before the Case Manager adopts P: the publication broke the
+    embargo when it was made, so the step stays bad."""
+    ledger = _vendor_case()
+    ledger.answer(VENDOR, EMBARGO, accept=True)
+    _states(ledger, "Pxa", [_deliberate()])
+    exit_embargo(ledger, cause=_END_TIME_REACHED)
+    mark = _adoption_mark(ledger)
+    assert (mark.mark, mark.note) == (HindsightMark.BAD, BOUND_PUBLISHER)

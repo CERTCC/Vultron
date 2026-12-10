@@ -48,6 +48,7 @@ from vultron.measure.history import (
     EventKind as HistoryKind,
     PublicStateObservation,
 )
+from vultron.measure.history.kinds import CONSENT_KINDS
 from vultron.primitives import NonEmptyString
 
 
@@ -122,15 +123,6 @@ _ANSWERED: frozenset[HistoryKind] = frozenset(
     {HistoryKind.CONSENT_AGREED, HistoryKind.CONSENT_DECLINED}
 )
 
-_CONSENT: frozenset[HistoryKind] = frozenset(
-    {
-        HistoryKind.CONSENT_INVITED,
-        HistoryKind.CONSENT_AGREED,
-        HistoryKind.CONSENT_DECLINED,
-        HistoryKind.CONSENT_TIMED_OUT,
-    }
-)
-
 
 def standing_of(
     history: CaseEventHistory,
@@ -155,7 +147,7 @@ def standing_of(
     for event in history.events:
         if event.log_index > log_index or event.embargo_id is None:
             continue
-        if event.kind in _CONSENT and event.participant == participant:
+        if event.kind in CONSENT_KINDS and event.participant == participant:
             answers[event.embargo_id] = event.kind
         elif (
             event.kind is HistoryKind.EMBARGO_START

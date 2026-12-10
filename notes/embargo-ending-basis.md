@@ -123,7 +123,7 @@ references (CM-34-012 to CM-34-014). What follows is the rest.
   the hindsight marks keep the order rule for it. Stating `DELIBERATE` would
   mark each demo's publication bad while demos publish during their embargo,
   and grade it by the case advice once they publish after a normal end; the
-  choice is open for the maintainer (#7170).
+  choice is open for the maintainer, to settle with #6900.
 
 ## Means Decided Without a Ruling
 
