@@ -66,12 +66,14 @@ def _counterparts(graph: Graph, term: URIRef) -> set[str]:
     }
 
 
+@pytest.mark.spec("VM-11-007")
 def test_each_formal_message_is_a_shorthand(graph: Graph) -> None:
     assert set(graph.subjects(RDF.type, VULTRON.FormalMessage)) == {
         formal_message_iri(s) for s in ProtocolShorthand
     }
 
 
+@pytest.mark.spec("VM-11-007")
 def test_formal_rm_and_em_states_are_named_by_their_one_letter_code() -> None:
     assert formal_code(RM.RECEIVED) == "R"
     assert formal_code(EM.REVISE) == "R"
@@ -80,11 +82,13 @@ def test_formal_rm_and_em_states_are_named_by_their_one_letter_code() -> None:
     assert {c for m, c in codes if m is FormalModel.EM} == set("NPARX")
 
 
+@pytest.mark.spec("VM-11-007")
 def test_a_state_with_no_one_letter_code_is_refused() -> None:
     with pytest.raises(ValueError, match="single-letter"):
         formal_code(EmbargoConsentState.INVITED)
 
 
+@pytest.mark.spec("VM-11-007")
 def test_the_formal_cs_model_is_the_reference_models_states_and_moves() -> (
     None
 ):
@@ -100,11 +104,13 @@ def test_the_formal_cs_model_is_the_reference_models_states_and_moves() -> (
         assert move.dest.code[position] == move.event
 
 
+@pytest.mark.spec("VM-11-007")
 def test_a_cs_move_that_changes_two_letters_is_refused() -> None:
     with pytest.raises(ValueError, match="changes 2 letters"):
         formal_protocol._cs_event("vfdpxa", "VfdPxa")
 
 
+@pytest.mark.spec("VM-11-007")
 def test_a_reference_module_with_no_transitions_is_refused() -> None:
     empty = ModuleType("empty_reference_model")
     with pytest.raises(ValueError, match="states no RM transition"):
@@ -119,6 +125,7 @@ def _moves(model: FormalModel) -> set[tuple[str, str]]:
     }
 
 
+@pytest.mark.spec("VM-11-007")
 def test_the_formal_rm_moves_are_the_reference_models() -> None:
     assert _moves(FormalModel.RM) == {
         ("S", "R"),
@@ -136,6 +143,7 @@ def test_the_formal_rm_moves_are_the_reference_models() -> None:
     }
 
 
+@pytest.mark.spec("VM-11-007")
 def test_the_formal_em_moves_are_the_reference_models() -> None:
     assert _moves(FormalModel.EM) == {
         ("N", "P"),
@@ -151,10 +159,12 @@ def test_the_formal_em_moves_are_the_reference_models() -> None:
     }
 
 
+@pytest.mark.spec("VM-11-007")
 def test_the_formal_cs_model_has_its_58_moves() -> None:
     assert len(_moves(FormalModel.CS)) == 58
 
 
+@pytest.mark.spec("VM-11-007")
 def test_a_state_with_two_one_letter_codes_is_refused() -> None:
     class _Doubled(StrEnum):
         ON = "ON"
@@ -165,6 +175,7 @@ def test_a_state_with_two_one_letter_codes_is_refused() -> None:
         formal_code(_Doubled.ON)
 
 
+@pytest.mark.spec("VM-11-008")
 def test_every_rm_em_vf_d_and_pxa_state_has_a_formal_counterpart(
     graph: Graph,
 ) -> None:
@@ -178,12 +189,14 @@ def test_every_rm_em_vf_d_and_pxa_state_has_a_formal_counterpart(
                 assert linked, (machine, state)
 
 
+@pytest.mark.spec("VM-11-008")
 def test_an_rm_state_is_its_own_formal_state(graph: Graph) -> None:
     assert _counterparts(
         graph, state_iri(ProtocolMachine.RM, RM.ACCEPTED)
     ) == {"formal-RM-state-A"}
 
 
+@pytest.mark.spec("VM-11-008")
 def test_a_vf_state_is_part_of_each_cs_state_that_contains_it() -> None:
     table = machine_table(ProtocolMachine.VF)
     states = state_counterparts(table, CS_vf.Vf)
@@ -193,6 +206,7 @@ def test_a_vf_state_is_part_of_each_cs_state_that_contains_it() -> None:
     assert {s.code[:3] for s in d_states} == {"VFD"}
 
 
+@pytest.mark.spec("VM-11-008")
 def test_a_transition_links_to_the_formal_moves_it_is_part_of(
     graph: Graph,
 ) -> None:
@@ -213,6 +227,7 @@ def test_a_transition_links_to_the_formal_moves_it_is_part_of(
     assert not [m for m in moves if m.source.code[3:5] == "pX"]
 
 
+@pytest.mark.spec("VM-11-008")
 def test_a_transition_the_formal_model_lacks_has_no_counterpart(
     graph: Graph,
 ) -> None:
@@ -224,6 +239,7 @@ def test_a_transition_the_formal_model_lacks_has_no_counterpart(
     assert not _counterparts(graph, transition_iri(ProtocolMachine.EM, row))
 
 
+@pytest.mark.spec("VM-11-008")
 def test_semantic_types_link_to_their_occasions_shorthands(
     graph: Graph,
 ) -> None:
@@ -233,6 +249,7 @@ def test_semantic_types_link_to_their_occasions_shorthands(
     assert not _counterparts(graph, create)
 
 
+@pytest.mark.spec("VM-11-008")
 def test_each_occasion_links_to_its_shorthand_and_no_other(
     graph: Graph,
 ) -> None:
@@ -247,6 +264,7 @@ def test_each_occasion_links_to_its_shorthand_and_no_other(
             assert linked == expected, occasion.anchor
 
 
+@pytest.mark.spec("VM-11-008")
 def test_every_counterpart_is_a_formal_term_this_layer_declares(
     graph: Graph,
 ) -> None:

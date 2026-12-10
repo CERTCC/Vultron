@@ -222,3 +222,5 @@ These issues build the parts this decision describes:
 - #6429 adds the drift check.
 - #7252 generates the formal-coverage report.
 - Epic #7256 plans the outside-system models and mapping sets.
+
+Generated spec requirements: `tech-stack.yaml` IMPLTS-06-003; `vocabulary-model.yaml` VM-11.

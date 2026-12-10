@@ -69,6 +69,7 @@ def _plant(root: Path, relative: str, text: str) -> Path:
 # --- AC-1: every ontology file parses ---------------------------------------
 
 
+@pytest.mark.spec("VM-11-015")
 def test_every_committed_ontology_file_parses() -> None:
     graphs = parse_ontology()
     assert graphs, "no RDF file under ontology/"
@@ -77,6 +78,7 @@ def test_every_committed_ontology_file_parses() -> None:
     assert {"vultron.ttl", "activitystreams2.owl"} <= shown
 
 
+@pytest.mark.spec("VM-11-015")
 def test_a_file_that_does_not_parse_is_named_with_its_line(
     tmp_path: Path,
 ) -> None:
@@ -104,6 +106,7 @@ def test_a_file_that_does_not_parse_is_named_with_its_line(
     assert "ontology/bad.ttl:3" in str(raised.value)
 
 
+@pytest.mark.spec("VM-11-015")
 def test_an_upper_case_suffix_is_read_and_another_rdf_format_is_refused(
     tmp_path: Path,
 ) -> None:
@@ -125,6 +128,7 @@ def test_an_upper_case_suffix_is_read_and_another_rdf_format_is_refused(
     assert "reads only Turtle" in raised.value.failures[0].detail
 
 
+@pytest.mark.spec("VM-11-015")
 def test_a_file_that_is_not_utf8_is_named(tmp_path: Path) -> None:
     path = tmp_path / "ontology" / "latin.ttl"
     path.parent.mkdir()
@@ -137,6 +141,7 @@ def test_a_file_that_is_not_utf8_is_named(tmp_path: Path) -> None:
 # --- AC-2: hand-written files name only declared terms ----------------------
 
 
+@pytest.mark.spec("VM-11-016")
 def test_no_hand_written_file_names_an_undeclared_vultron_term(
     declared: frozenset[str],
 ) -> None:
@@ -151,6 +156,7 @@ def test_no_hand_written_file_names_an_undeclared_vultron_term(
     assert not findings, "\n".join(map(str, findings))
 
 
+@pytest.mark.spec("VM-11-016")
 def test_the_generated_paths_are_every_layer_the_entry_and_the_catalog() -> (
     None
 ):
@@ -160,6 +166,7 @@ def test_the_generated_paths_are_every_layer_the_entry_and_the_catalog() -> (
     )
 
 
+@pytest.mark.spec("VM-11-016")
 def test_a_hand_written_file_naming_an_undeclared_term_fails(
     tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
@@ -178,6 +185,7 @@ def test_a_hand_written_file_naming_an_undeclared_term_fails(
     assert _MISSING in str(findings[1])
 
 
+@pytest.mark.spec("VM-11-016")
 def test_a_hand_written_file_naming_only_declared_terms_passes(
     tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
@@ -191,6 +199,7 @@ def test_a_hand_written_file_naming_only_declared_terms_passes(
     assert hand_written_drift(graphs, declared, tmp_path) == []
 
 
+@pytest.mark.spec("VM-11-016")
 def test_a_generated_file_is_not_checked_as_hand_written(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -219,6 +228,7 @@ def _mapping_set(rows: list[str], curie_map: str | None = None) -> str:
     return metadata + header + "".join(f"{row}\n" for row in rows)
 
 
+@pytest.mark.spec("VM-11-018")
 def test_no_committed_mapping_set_names_an_undeclared_vultron_term(
     declared: frozenset[str],
 ) -> None:
@@ -228,6 +238,7 @@ def test_no_committed_mapping_set_names_an_undeclared_vultron_term(
     assert not findings, "\n".join(map(str, findings))
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_mapping_set_row_naming_an_undeclared_term_fails(
     tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
@@ -262,6 +273,7 @@ def test_a_mapping_set_row_naming_an_undeclared_term_fails(
     assert "curie_map does not declare" in findings[2].detail
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_vultron_subject_id_is_checked_too(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -278,6 +290,7 @@ def test_a_vultron_subject_id_is_checked_too(
     assert [f.term for f in findings] == [f"vultron:{_MISSING}"]
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_mapping_set_that_cannot_be_read_is_named(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -312,6 +325,7 @@ def test_a_mapping_set_that_cannot_be_read_is_named(
     assert "no subject_id" in raised.value.failures[4].detail
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_stray_quote_in_a_mapping_set_hides_no_row(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -332,6 +346,7 @@ def test_a_stray_quote_in_a_mapping_set_hides_no_row(
     assert [f.term for f in findings] == ['"vince:x', f"vultron:{_MISSING}"]
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_mapping_set_row_with_an_empty_subject_id_fails(
     tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
@@ -350,12 +365,14 @@ def test_a_mapping_set_row_with_an_empty_subject_id_fails(
     ]
 
 
+@pytest.mark.spec("VM-11-015")
 def test_a_syntax_fault_is_located_from_its_offset() -> None:
     """``BadSyntax.lines`` reads past the end of a file whose last statement
     lacks its ``.``; the offset into the parsed text does not."""
     assert _bad_syntax_line(BadSyntax("", 7, "a\nb\nc", 4, "why")) == 3
 
 
+@pytest.mark.spec("VM-11-015")
 def test_a_syntax_fault_without_an_offset_falls_back_to_its_line_count(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -364,6 +381,7 @@ def test_a_syntax_fault_without_an_offset_falls_back_to_its_line_count(
     assert _bad_syntax_line(fault) == 5
 
 
+@pytest.mark.spec("VM-11-015")
 def test_a_fault_after_non_ascii_text_is_named_at_its_line(
     tmp_path: Path,
 ) -> None:
@@ -381,6 +399,7 @@ def test_a_fault_after_non_ascii_text_is_named_at_its_line(
     assert [f.line for f in raised.value.failures] == [6]
 
 
+@pytest.mark.spec("VM-11-015")
 def test_a_turtle_file_with_a_byte_order_mark_parses(tmp_path: Path) -> None:
     _plant(
         tmp_path,
@@ -390,6 +409,7 @@ def test_a_turtle_file_with_a_byte_order_mark_parses(tmp_path: Path) -> None:
     assert len(next(iter(parse_ontology(tmp_path).values()))) == 1
 
 
+@pytest.mark.spec("VM-11-016")
 def test_a_hand_written_file_naming_a_near_miss_or_datatype_fails(
     tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
@@ -412,6 +432,7 @@ def test_a_hand_written_file_naming_a_near_miss_or_datatype_fails(
     }
 
 
+@pytest.mark.spec("VM-11-016")
 def test_only_a_declared_ontology_iri_is_exempt(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -444,6 +465,7 @@ def test_only_a_declared_ontology_iri_is_exempt(
     assert "declared ontology IRI" in findings[0].detail
 
 
+@pytest.mark.spec("VM-11-017")
 def test_a_hand_written_file_redeclaring_a_generated_term_fails(
     tmp_path: Path, declared: frozenset[str], a_declared_term: str
 ) -> None:
@@ -459,6 +481,7 @@ def test_a_hand_written_file_redeclaring_a_generated_term_fails(
     assert "ADR-0238" in findings[0].detail
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_mapping_set_naming_an_http_near_miss_fails(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -475,6 +498,7 @@ def test_a_mapping_set_naming_an_http_near_miss_fails(
     assert [f.term for f in mapping_set_drift(declared, tmp_path)] == [near]
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_mapping_set_with_a_byte_order_mark_reads_its_metadata(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -494,6 +518,7 @@ def test_a_mapping_set_with_a_byte_order_mark_reads_its_metadata(
     ]
 
 
+@pytest.mark.spec("VM-11-018")
 def test_a_directory_named_like_a_mapping_set_is_not_read(
     tmp_path: Path, declared: frozenset[str]
 ) -> None:
@@ -502,6 +527,7 @@ def test_a_directory_named_like_a_mapping_set_is_not_read(
     assert mapping_set_drift(declared, tmp_path) == []
 
 
+@pytest.mark.spec("VM-11-018")
 @pytest.mark.parametrize(
     ("metadata", "detail"),
     [

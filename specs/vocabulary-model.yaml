@@ -1519,3 +1519,346 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: VM-10-011
+- id: VM-11
+  title: Generated Ontology Layers
+  specs:
+  - id: VM-11-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The wire-term ontology layer MUST declare exactly the Vultron type and property
+      terms that the JSON-LD context document declares. It reads them from the
+      declarations that document is generated from.
+    rationale: >-
+      An implementer who maps another system onto Vultron needs the terms the wire
+      really carries. Reading the same declarations as the context document means the
+      ontology and the context cannot declare different terms (ADR-0238).
+    verification: >-
+      The marked tests compare the layer's declared classes and properties with the
+      terms the context's declarations give, check each supertype and property kind,
+      and register a probe class to show that its terms join the layer with no
+      generator edit.
+    adr:
+    - ADR-0238
+  - id: VM-11-002
+    priority: MUST
+    kind: project
+    statement: >-
+      The semantic-type ontology layer MUST declare one semantic type for each entry
+      of the semantic registry. Each semantic type carries the ActivityStreams activity
+      pattern that the receiver matches it by.
+    rationale: >-
+      A mapping onto a Vultron message has to say which activity carries it. The
+      registry and its patterns are what the receiver uses to recognize a message, so
+      the layer reads them and cannot describe a message the receiver does not
+      recognize (ADR-0238).
+    verification: >-
+      The marked tests check that the layer declares one semantic type per registry
+      entry and per `MessageSemantics` value, that each carries its pattern's activity
+      type and field constraints, that the dispatcher fallbacks carry none, and that a
+      pattern the layer cannot state is refused.
+    adr:
+    - ADR-0238
+  - id: VM-11-003
+    priority: MUST
+    kind: project
+    statement: >-
+      The occasion ontology layer MUST declare each occasion that a semantic registry
+      entry declares, linked to the semantic type whose activity conveys it.
+    rationale: >-
+      An occasion is the situation in which a sender uses a semantic type, and its
+      shorthand is the link to the formal protocol. Reading the occasions from the
+      registry keeps the layer equal to what the code declares (ADR-0238).
+    verification: >-
+      The marked tests check that the layer's occasions are exactly the registry's, each
+      linked to its one semantic type and labelled with its section heading.
+    adr:
+    - ADR-0238
+  - id: VM-11-004
+    priority: MUST
+    kind: project
+    statement: >-
+      The state-machine ontology layer MUST declare the states, triggers and
+      transitions of each protocol state machine, read from the core transition tables.
+    rationale: >-
+      The core transition tables are what the code enforces, so a layer read from them
+      describes the protocol as it runs. A generated statechart is a second rendering
+      of the same tables and is not a source (ADR-0238, ADR-0162).
+    verification: >-
+      The marked tests read each machine back from the layer and compare its states,
+      triggers and rows with its core table, add a row to a table to show that it joins
+      the layer with no generator edit, and check that a label which cannot form a
+      distinct term is refused.
+    adr:
+    - ADR-0238
+  - id: VM-11-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The object ontology layer MUST state each wire field of a Vultron domain object,
+      with its property and the range of its values. It reads the objects from the core
+      models.
+    rationale: >-
+      A mapping onto a Vultron object has to know its fields and what each holds. The
+      core models define those fields, so a layer read from them cannot fall behind a
+      new field. A type with no range rule is refused, so a field is never left out
+      without notice (ADR-0238).
+    verification: >-
+      The marked tests check which core models the layer covers, the restriction and
+      range of each stated field, that a field added to a model joins the layer, and
+      that a field type with no rule or no term is refused.
+    adr:
+    - ADR-0238
+  - id: VM-11-006
+    priority: MUST
+    kind: project
+    statement: >-
+      The case-state event ontology layer MUST declare each case-state event the core
+      defines, with its name and its letter in the case-state model.
+    rationale: >-
+      The case-state events are what move a case through the case-state model, and a
+      mapping onto a case event needs a term for each one. Reading them from the core
+      enum keeps the layer equal to the events the code knows (ADR-0238).
+    verification: >-
+      The marked tests check one individual per event with its name and letter, the
+      closed class in canonical order, that an event added to the enum joins the layer,
+      and that an event with no name or a duplicate name is refused.
+    adr:
+    - ADR-0238
+  - id: VM-11-007
+    priority: MUST
+    kind: project
+    statement: >-
+      The formal-protocol ontology layer MUST declare the formal protocol's messages and
+      its RM, EM and CS states and transitions. It reads them from the code that holds
+      the formal protocol.
+    rationale: >-
+      The formal protocol is the reference the implementation is compared with. A list
+      typed into the generator would drift from the formal message set and the
+      reference models, so the layer reads both from the code (ADR-0238).
+    verification: >-
+      The marked tests check that the formal messages are the protocol shorthands, that
+      the formal RM, EM and CS states and moves are the reference models', and that a
+      state or move the naming scheme cannot hold is refused.
+    adr:
+    - ADR-0238
+  - id: VM-11-008
+    priority: MUST
+    kind: project
+    statement: >-
+      The formal-protocol ontology layer MUST link each implemented occasion, semantic
+      type, state and transition to each formal term it corresponds to.
+    rationale: >-
+      These links show where the implementation follows the formal protocol and where
+      it goes beyond it. The report of what is beyond the formal protocol is read from
+      them, so a missing link would report a formal item as new (ADR-0238).
+    verification: >-
+      The marked tests check that every RM, EM, VF, D and PXA state has a formal
+      counterpart, that transitions and semantic types link to the formal terms they
+      correspond to, and that a transition the formal model lacks has none.
+    adr:
+    - ADR-0238
+    relationships:
+    - rel_type: uses_definition
+      spec_id: VM-11-007
+  - id: VM-11-009
+    priority: MUST
+    kind: project
+    statement: >-
+      Exactly one generated ontology layer MUST declare each Vultron term.
+    rationale: >-
+      A term declared by two layers can be given two different descriptions, and a
+      reader cannot tell which one is meant. The generator refuses such a pair, so each
+      term has one source in the code (ADR-0238).
+    verification: >-
+      The marked tests build two probe layers that declare one term and check that the
+      build refuses them and reports every shared term. They also check which subjects
+      count as declared, and that the object layer declares no class the wire-term
+      layer declares.
+    adr:
+    - ADR-0238
+  - id: VM-11-010
+    priority: MUST
+    kind: project
+    statement: >-
+      One write command MUST regenerate every generated ontology file: each layer, the
+      entry file and the Protégé catalog.
+    rationale: >-
+      A generated file that only a person can update falls behind the code. One command
+      that writes every file lets any change to the code bring the ontology back in
+      step, as `docs/ns/context.jsonld` is kept (ADR-0238).
+    verification: >-
+      The marked tests run the write step into an empty directory and check that it
+      writes every generated path and then nothing more, and that the command reports
+      what it wrote.
+    adr:
+    - ADR-0238
+  - id: VM-11-011
+    priority: MUST
+    kind: project
+    statement: >-
+      A check MUST fail when a committed generated ontology file differs from a fresh
+      generation or is missing.
+    rationale: >-
+      Without a check, a change to the code that the ontology reads leaves the
+      committed files describing the old code, which is how the earlier ontology fell
+      behind. The check runs in the unit suite, so it also catches a deleted file
+      (ADR-0238).
+    verification: >-
+      The marked tests check the committed files against a fresh generation, show that
+      an edited or deleted file fails the check, and check that the check command
+      exits non-zero and names the write command.
+    adr:
+    - ADR-0238
+    relationships:
+    - rel_type: depends_on
+      spec_id: VM-11-010
+  - id: VM-11-012
+    priority: MUST
+    kind: project
+    statement: >-
+      The ontology generator MUST write the same text for the same triples, whatever
+      order it adds them in and whatever labels its blank nodes get.
+    rationale: >-
+      The in-sync check compares the bytes of each file with a fresh generation. Text
+      that changed with insertion order or blank-node labels would fail the check with
+      no change to the code, so the check would be ignored.
+    verification: >-
+      The marked tests render graphs with the same triples in different orders and with
+      different blank-node labels, including cycles, alike trees and long lists, and
+      check that the text is the same each time.
+    adr:
+    - ADR-0238
+    relationships:
+    - rel_type: implements
+      spec_id: VM-11-011
+  - id: VM-11-013
+    priority: MUST
+    kind: project
+    statement: >-
+      The ontology entry file MUST import every generated layer.
+    rationale: >-
+      An implementer opens one file to load the whole ontology. A layer the entry file
+      does not import is invisible to that reader (ADR-0238).
+    verification: >-
+      The marked tests parse the generated entry file and check that its imports are
+      exactly the generated layers.
+    adr:
+    - ADR-0238
+  - id: VM-11-014
+    priority: MUST
+    kind: project
+    statement: >-
+      The Protégé catalog MUST resolve each import of the ontology entry file to the
+      local file that declares that layer.
+    rationale: >-
+      The layer IRIs do not resolve on the network yet, so Protégé loads the whole
+      ontology only when the catalog points each import at its file (ADR-0238).
+    verification: >-
+      The marked tests parse the generated catalog and check that its entries are the
+      entry file's imports, that each names the file declaring that ontology, and that
+      the catalog does not change with layer order.
+    adr:
+    - ADR-0238
+    relationships:
+    - rel_type: refines
+      spec_id: VM-11-013
+  - id: VM-11-015
+    priority: MUST
+    kind: project
+    statement: >-
+      A check MUST fail, naming each file, when an RDF file in the ontology directory
+      does not parse.
+    rationale: >-
+      The drift checks read the parsed files, so a file that does not parse would hide
+      its terms from them. Naming each file, with its line where the parser gives one,
+      lets an author fix every fault at once (MS-17-001).
+    verification: >-
+      The marked tests parse the committed ontology, plant files with syntax faults,
+      bad encoding and unsupported formats, and check that each is reported with its
+      path and line.
+    adr:
+    - ADR-0238
+  - id: VM-11-016
+    priority: MUST
+    kind: project
+    statement: >-
+      A check MUST fail when a hand-written ontology file names a Vultron term that no
+      generated layer declares.
+    rationale: >-
+      A hand-written file relates terms the code defines. A term no layer declares is a
+      typo or a term the code removed, and a mapping onto it would point at nothing
+      (ADR-0238).
+    verification: >-
+      The marked tests check the committed hand-written files, and plant files that
+      name an undeclared term, a near miss of the namespace or an undeclared ontology
+      IRI, and check that each is reported while a generated file is not.
+    adr:
+    - ADR-0238
+  - id: VM-11-017
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A hand-written ontology file MUST NOT declare a term that a generated layer
+      declares.
+    rationale: >-
+      The generated layer holds what the code defines. A hand-written declaration of
+      the same term could describe it differently, and nothing would keep the two in
+      step. A hand-written file only relates terms (ADR-0238).
+    verification: >-
+      The marked test plants a hand-written file that types a generated term and checks
+      that the drift check reports it.
+    adr:
+    - ADR-0238
+  - id: VM-11-018
+    priority: MUST
+    kind: project
+    statement: >-
+      A check MUST fail when a row of an SSSOM mapping set names a Vultron term that no
+      generated layer declares.
+    rationale: >-
+      A mapping set relates an outside system's terms to Vultron's. A row that names a
+      Vultron term no layer declares maps onto nothing. A mapping set the check cannot
+      read could hide such a row, so it fails too (ADR-0238).
+    verification: >-
+      The marked tests check the committed mapping sets, and plant sets whose rows name
+      undeclared terms, near misses, unknown prefixes or empty IDs, or whose metadata
+      cannot be read, and check that each is reported with its location.
+    adr:
+    - ADR-0238
+  - id: VM-11-019
+    priority: MUST
+    kind: project
+    statement: >-
+      The ontology report command MUST list each occasion, semantic type, state and
+      transition that the generated layers declare with no formal counterpart.
+    rationale: >-
+      The report shows where the implementation goes beyond the formal protocol, so
+      the project can choose where to add formality later. The dispatcher fallbacks are
+      not protocol messages, so the report leaves them out (ADR-0238).
+    verification: >-
+      The marked tests check that the report groups items by kind, lists an occasion
+      with no shorthand and leaves out one with a shorthand, leaves out the dispatcher
+      fallbacks, states its known limitation, and writes to standard output or a file.
+    adr:
+    - ADR-0238
+    relationships:
+    - rel_type: uses_definition
+      spec_id: VM-11-008
+  - id: VM-11-020
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      The ontology report command MUST NOT fail because the report lists an item.
+    rationale: >-
+      An item in the report is a place where formality could be added, not a defect.
+      A report that failed a build would block work that goes beyond the formal
+      protocol on purpose (ADR-0238).
+    verification: >-
+      The marked tests run the report command over the committed ontology, which lists
+      items, and check that it completes and writes the report.
+    adr:
+    - ADR-0238
+    relationships:
+    - rel_type: refines
+      spec_id: VM-11-019

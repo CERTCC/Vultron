@@ -40,6 +40,8 @@ from vultron.metadata.ontology.state_machines import (
 )
 from vultron.metadata.ontology.turtle import VULTRON
 
+pytestmark = pytest.mark.spec("VM-11-004")
+
 _Triple = tuple[str, str, str]
 
 

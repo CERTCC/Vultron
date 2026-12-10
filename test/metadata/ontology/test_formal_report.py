@@ -43,6 +43,8 @@ from vultron.semantic_registry import SEMANTIC_REGISTRY
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import Occasion
 
+pytestmark = pytest.mark.spec("VM-11-019")
+
 
 @pytest.fixture(scope="module")
 def ontology() -> Graph:
@@ -181,6 +183,7 @@ def test_the_rendered_report_states_its_known_limitation(
     assert "is therefore not listed here" in text
 
 
+@pytest.mark.spec("VM-11-020")
 def test_the_report_command_writes_to_standard_output(
     capsys: pytest.CaptureFixture[str],
 ) -> None:
@@ -188,6 +191,7 @@ def test_the_report_command_writes_to_standard_output(
     assert capsys.readouterr().out.startswith("# Implemented Beyond")
 
 
+@pytest.mark.spec("VM-11-020")
 def test_the_report_command_writes_to_a_file(
     tmp_path: Path, capsys: pytest.CaptureFixture[str]
 ) -> None:

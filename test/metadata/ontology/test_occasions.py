@@ -28,6 +28,8 @@ from vultron.metadata.ontology.turtle import VULTRON
 from vultron.semantic_registry import SEMANTIC_REGISTRY
 from vultron.semantic_registry._occasion import ProtocolShorthand
 
+pytestmark = pytest.mark.spec("VM-11-003")
+
 
 @pytest.fixture(scope="module")
 def graph() -> Graph:
