@@ -132,6 +132,9 @@ def test_each_semantic_type_carries_its_pattern(
     assert graph.value(semantic_type, RDFS.label) == Literal(
         entry.semantics.name
     )
+    description = entry.pattern.description
+    expected = Literal(" ".join(description.split())) if description else None
+    assert graph.value(semantic_type, RDFS.comment) == expected
 
 
 def test_the_reserved_values_are_marked_and_carry_no_pattern(
@@ -266,3 +269,17 @@ def test_an_entry_without_a_pattern_must_be_a_fallback(
     _registry_with(monkeypatch, _probe_entry(None))
     with pytest.raises(ValueError, match="PROBE has no pattern"):
         build_semantic_type_graph()
+
+
+def test_a_pattern_description_becomes_one_line_comment(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The comment is the pattern's description with its whitespace runs,
+    line breaks included, collapsed to single spaces."""
+    pattern = ActivityPattern(
+        activity_=TAtype.FLAG, description="  A flag\n   on a   note. "
+    )
+    _registry_with(monkeypatch, _probe_entry(pattern))
+    probe = VULTRON[_ProbeSemantics.PROBE.value]
+    comment = build_semantic_type_graph().value(probe, RDFS.comment)
+    assert comment == Literal("A flag on a note.")

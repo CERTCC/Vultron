@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import pytest
 from rdflib import BNode, Graph, Literal, URIRef
+from rdflib.compare import isomorphic
 from rdflib.namespace import FOAF, OWL, RDF, RDFS
 
 from vultron.metadata.ontology.layer import (
@@ -139,7 +140,7 @@ def test_a_rendered_file_parses_back_to_its_triples() -> None:
     parsed = Graph().parse(
         data=render_turtle(source, header=["x"]), format="turtle"
     )
-    assert len(parsed) == len(source)
+    assert isomorphic(parsed, source)
 
 
 def test_a_term_outside_the_prefixes_is_written_as_a_full_iri() -> None:

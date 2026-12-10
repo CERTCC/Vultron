@@ -32,12 +32,16 @@ _FROM = re.compile(
 
 
 def instructions(text: str) -> list[str]:
-    """Dockerfile instructions, one per entry, with ``\\`` continuations joined."""
+    """Dockerfile instructions, one per entry, with ``\\`` continuations joined.
+
+    As Docker does, a comment or blank line is dropped even inside a
+    continuation: it neither joins the instruction nor ends it.
+    """
     found: list[str] = []
     pending = ""
     for raw in text.splitlines():
         line = raw.strip()
-        if not pending and (not line or line.startswith("#")):
+        if not line or line.startswith("#"):
             continue
         if line.endswith("\\"):
             pending += line[:-1] + " "
@@ -50,24 +54,34 @@ def instructions(text: str) -> list[str]:
 
 
 def stages(text: str) -> dict[str, tuple[str, list[str]]]:
-    """Each named stage's parent image and its own instruction lines."""
+    """Each named stage's parent image and its own instruction lines.
+
+    Stage names are case-insensitive in Docker, so names and parents are
+    lowercased.  A stage with no ``AS`` name is kept under its index, as
+    Docker numbers it, so it never replaces the stage it builds on.
+    """
     parsed: dict[str, tuple[str, list[str]]] = {}
     lines: list[str] = []
     for line in instructions(text):
         match = _FROM.match(line)
         if match:
-            parent, name = match.groups()
+            parent, name = (g.lower() if g else g for g in match.groups())
             lines = []
-            parsed[name or parent] = (parent, lines)
+            parsed[name or str(len(parsed))] = (parent, lines)
         else:
             lines.append(line)
     return parsed
 
 
 def lineage(parsed: dict[str, tuple[str, list[str]]], stage: str) -> list[str]:
-    """*stage* and every stage it builds on, nearest first."""
+    """*stage* and every stage it builds on, nearest first.
+
+    A stage named for its own parent image (``FROM python AS python``) is
+    listed once, not followed round forever.
+    """
     chain: list[str] = []
-    while stage in parsed:
+    stage = stage.lower()
+    while stage in parsed and stage not in chain:
         chain.append(stage)
         stage = parsed[stage][0]
     return chain

@@ -36,14 +36,44 @@ from vultron.metadata.planning.pyright_changed import PYRIGHT_ARGV
 from vultron.metadata.planning.targeted_tests.selection import PYTEST_BASE
 
 _SETUP_ACTION = "./.github/actions/setup-python-uv"
-_GROUP_ARGS = ["--group", ONTOLOGY_GROUP]
+#: The flags that take a group name, as a separate word or after ``=``.
+_GROUP_FLAGS = ("--group", "--only-group")
 _RUNS_PYTHON_CHECKS = re.compile(r"\buv run (?:[^\n]*\s)?(?:pytest|pyright)\b")
 
 
 def _names_the_group(argv: list[str] | tuple[str, ...]) -> bool:
-    return any(
-        list(argv[i : i + 2]) == _GROUP_ARGS for i in range(len(argv) - 1)
-    )
+    """Whether *argv* installs the group: by name, in either flag form, or
+    with ``--all-groups``."""
+    for i, arg in enumerate(argv):
+        if arg == "--all-groups":
+            return True
+        flag, sep, value = arg.partition("=")
+        if flag in _GROUP_FLAGS:
+            named = (
+                value if sep else (argv[i + 1] if i + 1 < len(argv) else "")
+            )
+            if named == ONTOLOGY_GROUP:
+                return True
+    return False
+
+
+@pytest.mark.parametrize(
+    ("argv", "names"),
+    [
+        (["--frozen", "--group", ONTOLOGY_GROUP], True),
+        ([f"--group={ONTOLOGY_GROUP}"], True),
+        (["--only-group", ONTOLOGY_GROUP], True),
+        (["--all-groups"], True),
+        (["--frozen"], False),
+        (["--group", "dev"], False),
+        (["--group"], False),
+    ],
+)
+def test_the_group_check_reads_every_form(
+    argv: list[str], names: bool
+) -> None:
+    """A form the check misses would let a deployed stage install rdflib."""
+    assert _names_the_group(argv) is names
 
 
 def _setup_default_args() -> list[str]:
@@ -107,12 +137,33 @@ def test_every_job_that_runs_tests_or_pyright_installs_the_group(
 _DEPLOYED_BASE = "dependencies"
 
 
+#: The shell operators that end one command in a ``RUN`` line.
+_COMMAND_SEPARATOR = re.compile(r"&&|\|\||;")
+
+
 def _syncs(lines: list[str]) -> list[list[str]]:
-    """The arguments of each ``uv sync`` in a stage's instruction lines."""
+    """The arguments of every ``uv sync`` in a stage's instruction lines,
+    each command of a ``RUN`` line read on its own."""
     return [
-        shlex.split(line.split("uv sync", 1)[1].split("&&", 1)[0])
+        shlex.split(command.split("uv sync", 1)[1])
         for line in lines
-        if line.startswith("RUN") and "uv sync" in line
+        if line.startswith("RUN")
+        for command in _COMMAND_SEPARATOR.split(line)
+        if "uv sync" in command
+    ]
+
+
+def test_the_sync_scan_reads_every_command_of_a_run_line() -> None:
+    lines = [
+        "RUN uv sync --frozen && uv sync --all-groups",
+        "RUN true; uv sync --group=ontology || uv sync --no-dev",
+        "COPY uv sync /x",
+    ]
+    assert _syncs(lines) == [
+        ["--frozen"],
+        ["--all-groups"],
+        ["--group=ontology"],
+        ["--no-dev"],
     ]
 
 

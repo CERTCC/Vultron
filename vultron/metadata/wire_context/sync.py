@@ -71,6 +71,10 @@ from vultron.core.models.base import (
 from vultron.metadata.base import repo_root
 from vultron.metadata.generated_block import splice_between
 from vultron.metadata.generated_files import stale_paths, write_generated
+from vultron.metadata.wire_context.term_definition import (  # noqa: F401
+    _term_definition,
+    value_kind,
+)
 from vultron.subclasses import all_subclasses
 from vultron.wire.as2.vocab.base.base import (
     ACTIVITY_STREAMS_NS,
@@ -315,52 +319,6 @@ def vultron_property_declarations() -> dict[str, VultronPropertyDeclaration]:
 
 #: The term that maps the ``vultron:`` prefix to the namespace (VM-10-002).
 _NAMESPACE_PREFIX = "vultron"
-
-#: The keyword a scalar kind's term carries, and its value (VM-10-010).
-_SCALAR_TYPES: dict[PropertyValueKind, str] = {
-    PropertyValueKind.IRI: "@id",
-    PropertyValueKind.JSON: "@json",
-}
-
-#: The container a container kind's term carries (VM-10-010).
-_CONTAINERS: dict[PropertyValueKind, str] = {
-    PropertyValueKind.LIST: "@list",
-    PropertyValueKind.SET: "@set",
-    PropertyValueKind.INDEX: "@index",
-}
-
-
-def value_kind(declaration: VultronPropertyDeclaration) -> PropertyValueKind:
-    """The kind of each value a Vultron property holds.
-
-    A container's values are its items; any other kind is its own value
-    kind.  A set of IRIs holds IRIs, and a JSON literal holds JSON.  The
-    context document types a term by it (VM-10-010), and the ontology's
-    wire-term layer chooses a property's OWL kind by it (ADR-0238).
-    """
-    if declaration.kind in _CONTAINERS:
-        return declaration.items
-    return declaration.kind
-
-
-def _term_definition(
-    name: str, declaration: VultronPropertyDeclaration
-) -> str | dict[str, str]:
-    """The JSON-LD term for property *name*, typed as AS2 types its own.
-
-    A plain value needs no typing, so its term is the bare ``vultron:<name>``
-    IRI; any other kind is an expanded term definition: ``"@type"`` for an
-    IRI or verbatim-JSON value (or a container of IRIs), ``"@container"`` for
-    a list, set or index map.
-    """
-    iri = f"vultron:{name}"
-    kind = declaration.kind
-    term: dict[str, str] = {"@id": iri}
-    if (values := value_kind(declaration)) in _SCALAR_TYPES:
-        term["@type"] = _SCALAR_TYPES[values]
-    if kind in _CONTAINERS:
-        term["@container"] = _CONTAINERS[kind]
-    return iri if len(term) == 1 else term
 
 
 def _nested_models(annotation: object) -> Iterator[type[BaseModel]]:
