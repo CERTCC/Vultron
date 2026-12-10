@@ -2489,9 +2489,9 @@ groups:
       Invite, a cancellation, or the embargo the case's creation seated.
     rationale: >-
       A participant's answer decides only whether it is bound, and case advice judges
-      it as an option of that participant (SHD-03-026). A cancellation abandons or closes a proposal
-      and judges no terms (CEH-04-025). The embargo the case's creation seats is no
-      decision on a proposal.
+      it as an option of that participant (SHD-03-026). A cancellation abandons or
+      closes a proposal and judges no terms (CEH-04-025). The embargo the case's
+      creation seats is no decision on a proposal.
     verification: >-
       `test/measure/preferences/test_terms_record.py::test_a_consent_answer_a_cancellation_and_the_seated_default_get_no_mark`
       asserts a `pec.decline`, a cancellation and the seated default get no mark.

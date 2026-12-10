@@ -72,7 +72,7 @@ def test_with_no_row_the_walk_is_the_joint_model() -> None:
     assert _MODEL.initial == AnswerState(ONE_VENDOR_MODEL.initial)
 
 
-@pytest.mark.spec("SHD-03-027")
+@pytest.mark.spec("SHD-03-028")
 def test_a_declined_owner_row_blocks_the_start_and_an_open_one_does_not() -> (
     None
 ):

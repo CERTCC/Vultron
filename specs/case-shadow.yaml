@@ -382,10 +382,9 @@ groups:
     adr:
     - ADR-0235
     statement: >-
-      The chance model MUST hold the Case Owner's consent row for a proposed
-      embargo only while that row is open, timed out or declined, and MUST
-      allow no embargo start while the row is declined. It MUST hold no other
-      consent row.
+      The chance model MUST hold only one consent row: the Case Owner's row for
+      a proposed embargo, and only while that row is open, timed out or
+      declined.
     relationships:
     - rel_type: refines
       spec_id: SHD-03-026
@@ -398,10 +397,8 @@ groups:
       every desideratum as it was. Holding no row for a new proposal keeps
       every baseline unchanged.
     verification: >-
-      `test/measure/baselines/test_answers.py::test_a_declined_owner_row_blocks_the_start_and_an_open_one_does_not`
-      and
       `test/measure/baselines/test_answers.py::test_an_agreement_or_a_step_off_the_proposal_drops_the_row`
-      assert the held row's steps,
+      asserts when the row is dropped,
       `test/measure/baselines/test_answers.py::test_with_no_row_the_walk_is_the_joint_model`
       asserts the baselines are unchanged,
       `test/measure/advice/test_consent_options.py::test_an_owner_answer_that_lets_the_embargo_start_raises_an_embargo_goal`
@@ -409,6 +406,28 @@ groups:
       lowers, and
       `test/measure/advice/test_consent_options.py::test_an_answer_that_is_not_the_owners_leaves_every_desideratum`
       asserts any other answer moves no desideratum.
+    stories:
+    - story_2026_103
+  - id: SHD-03-028
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The chance model MUST allow no embargo start while the Case Owner's row
+      for the proposal is declined.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-027
+    rationale: >-
+      The CASE_MANAGER refuses the Case Owner's activation while the Case
+      Owner's own row is declined (MSM-07-037), so a start there is no step
+      the case can take.
+    verification: >-
+      `test/measure/baselines/test_answers.py::test_a_declined_owner_row_blocks_the_start_and_an_open_one_does_not`
+      asserts the walk's steps, and
+      `test/measure/advice/test_consent_options.py::test_no_embargo_start_is_open_while_the_owner_declines`
+      asserts the case advice lists no start then.
     stories:
     - story_2026_103
   - id: SHD-03-008
@@ -2228,26 +2247,45 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An entry that changes only a participant's embargo consent MUST be graded
-      against the options open before it when it is that participant's own
-      answer to an open embargo Invite, and MUST be marked not graded otherwise.
+      An entry that changes only a participant's embargo consent, as that
+      participant's own answer to an embargo Invite open before it, MUST be
+      graded against the options open before it.
     rationale: >-
       A participant's answer to its own open Invite is an option of the case
-      advice (SHD-03-026), so the advice can grade it. An invitation, or an
-      answer an actor sends for another participant, is no such option, so
-      there is nothing to grade it by.
+      advice (SHD-03-026), so the advice can grade it; any other consent-only
+      entry is not graded (SHD-09-031).
     verification: >-
       `test/measure/advice/test_consent_options.py::test_an_owners_own_answer_to_an_open_invite_is_graded`
       asserts the grade of an own answer,
-      `test/measure/advice/test_consent_options.py::test_a_consent_entry_no_open_answer_makes_is_not_graded`
-      asserts an invitation and another actor's answer are not graded,
-      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
-      asserts the mark and its note where no answer is recorded,
       `test/measure/advice/test_hindsight.py::test_a_consent_change_beside_a_graded_change_is_graded_by_the_other`
       asserts a consent change beside another change is graded by the other,
       and
       `test/shadow/test_analysis.py::test_every_line_of_a_recorded_case_has_a_mark_with_its_reason`
       asserts a recorded case's answers are graded.
+    stories:
+    - story_2026_105
+  - id: SHD-09-031
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that changes only a participant's embargo consent, and is not
+      that participant's own answer to an embargo Invite open before it, MUST
+      be marked not graded.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-016
+    rationale: >-
+      An invitation, two answers in one entry, an answer sent by another actor,
+      or an answer to a row that was not open is no single option of the case
+      advice, so there is nothing to grade it by.
+    verification: >-
+      `test/measure/advice/test_consent_options.py::test_a_consent_entry_no_open_answer_makes_is_not_graded`,
+      `test/measure/advice/test_consent_options.py::test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded`
+      and
+      `test/measure/advice/test_consent_options.py::test_an_answer_with_no_advice_before_it_says_why_it_is_not_graded`
+      assert each such entry is not graded, with its reason, and
+      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
+      asserts an entry recording no answer reads no point.
     stories:
     - story_2026_105
   - id: SHD-09-017

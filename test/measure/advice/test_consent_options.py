@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """A participant's answers to its own embargo Invite, judged goal by goal
-(#6677, SHD-03-026, SHD-03-027, SHD-09-016)."""
+(#6677, SHD-03-026, SHD-03-027, SHD-03-028, SHD-09-016, SHD-09-031)."""
 
 from __future__ import annotations
 
@@ -262,7 +262,7 @@ def test_an_answer_that_is_not_the_owners_leaves_every_desideratum(
         assert not judgment.gives_up
 
 
-@pytest.mark.spec("SHD-03-027")
+@pytest.mark.spec("SHD-03-028")
 def test_no_embargo_start_is_open_while_the_owner_declines() -> None:
     ledger = _proposed_ledger()
     ledger.answer(OWNER, EMBARGO_2, accept=False)
@@ -321,7 +321,7 @@ def test_an_owners_own_answer_to_an_open_invite_is_graded() -> None:
     assert _E_BEFORE_P not in {g.desideratum for g in mark.goals.lost}
 
 
-@pytest.mark.spec("SHD-09-016")
+@pytest.mark.spec("SHD-09-031")
 def test_a_consent_entry_no_open_answer_makes_is_not_graded() -> None:
     """An answer sent by another actor than its participant, and an
     invitation, record no participant's own answer to an open Invite."""
@@ -370,7 +370,7 @@ def _consent_mark(
     )
 
 
-@pytest.mark.spec("SHD-09-016")
+@pytest.mark.spec("SHD-09-031")
 def test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded() -> (
     None
 ):
@@ -394,7 +394,7 @@ def test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded() -> (
         )
 
 
-@pytest.mark.spec("SHD-09-016")
+@pytest.mark.spec("SHD-09-031")
 def test_an_answer_with_no_advice_before_it_says_why_it_is_not_graded() -> (
     None
 ):
