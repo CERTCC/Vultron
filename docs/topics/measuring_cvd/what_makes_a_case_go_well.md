@@ -69,7 +69,7 @@ Its $\evP \prec \evC_i$ breaks only when public awareness comes after the close,
 
 A desideratum's scope can also be an order of events.
 The completion goal's $\evP, \evEx \prec \evC_i$ applies only to the cases in which the vendor learned of the vul before the public did, because a vendor that does not know of the vul cannot close.
-In a case where the public learned first, the desideratum no longer applies: it is neither met nor broken.
+In a case where the public learned of the vul before the vendor did, the desideratum no longer applies: it is neither met nor broken.
 
 The measures use this one reading for every desideratum, the twelve of the 2021 report included.
 The chance walk used to read $a \prec b$ as "$a$ strictly before $b$", which a tie or a history with neither event fails.

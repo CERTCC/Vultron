@@ -73,7 +73,7 @@ Issue [#6501](https://github.com/CERTCC/Vultron/issues/6501) proposes an optiona
 A vendor should close its report only after the work that the close would cut short ([ADR-0229](../../adr/0229-a-close-is-judged-against-the-closers-completion-events.md)).
 These are the vendor's completion events: its fix ready, its own deployment when it is also a deployer, public awareness, and the end of the embargo.
 A close breaks the goal when a completion event comes after the close.
-The time of the close does not matter: a case can stay open long after public awareness, as a zero-day case does, and a close then is not too late.
+The time of the close does not matter: a case can stay open long after public awareness, as one in which the public learned of the vul before the vendor did ([Zero Day Vulnerability Type 2](../other_uses/zero_day.md)) does, and a close then is not too late.
 
 The goal is two desiderata, because the completion events are of two kinds.
 
@@ -85,9 +85,9 @@ The goal is two desiderata, because the completion events are of two kinds.
 
 The second desideratum has that scope because neither of its events needs the vendor, but the close does.
 A vendor that does not know of the vul cannot close.
-So in every case where the public learns first, the close comes after public awareness by necessity, and the vendor did nothing to earn it.
+So in every case where the public learns of the vul before the vendor does, the close comes after public awareness by necessity, and the vendor did nothing to earn it.
 Without the scope, chance would credit that free win to every unaware vendor: telling the vendor of the vul would lower the goal, although telling the vendor comes before everything else the vendor can do.
-With the scope, a case where the public learned first reads "no longer applies" for this desideratum, neither met nor broken, and the notice changes neither desideratum's chance value.
+With the scope, a case where the public learned of the vul before the vendor did reads "no longer applies" for this desideratum, neither met nor broken, and the notice changes neither desideratum's chance value.
 A vendor awareness that ties with public awareness counts as after it, because the history places an unrecorded vendor awareness at the public awareness that forces it.
 A vendor's fix implies its awareness, so an awareness that the history does not record is read at the fix's entry, or earlier at the public awareness that forces it.
 

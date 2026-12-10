@@ -2993,8 +2993,9 @@ groups:
     rationale: >-
       A scope of events cannot say "the vendor learned before the public". The
       vendor's close needs its awareness, so without that scope a public that
-      learns first meets "public awareness before the close" by necessity, and
-      telling an unaware vendor would lower the goal against chance (ADR-0229).
+      learns before the vendor meets "public awareness before the close" by
+      necessity, and telling an unaware vendor would lower the goal against
+      chance (ADR-0229).
       A strict ordering, whose tie breaks it, states that order where the history
       places an implied awareness at the event that forces it (CEH-05-009).
     verification: >-
@@ -3334,9 +3335,9 @@ groups:
       participant's. The vendor's own events, its fix and, for a vendor that also
       deploys, its deployment, need its awareness. Public awareness and the
       embargo exit do not, but the close does, so in a history in which the public
-      learns first they come before the close by necessity; the scope (CEH-10-006)
-      keeps that necessity from scoring as skill, so a notice to an unaware vendor
-      costs neither desideratum anything. A pure vendor's own events leave out its
+      learns before the vendor they come before the close by necessity; the scope
+      (CEH-10-006) keeps that necessity from scoring as skill, so a notice to an
+      unaware vendor costs neither desideratum anything. A pure vendor's own events leave out its
       deployment: no walk ends before the model's D, and the history reads no
       deployment for it (CEH-04-004).
     verification: >-

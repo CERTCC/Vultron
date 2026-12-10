@@ -66,10 +66,10 @@ by ``P``.
 
 Neither event needs the vendor's awareness, but the close does: a vendor
 that does not know of the vul cannot close, so in every history in which
-the public learns first, the close comes after public awareness by
-necessity.  :data:`VENDOR_LEARNED_FIRST` scopes the goal to the histories
-in which the vendor learned first, so that necessity earns no credit and
-telling an unaware vendor costs the goal nothing.
+the public learns before the vendor, the close comes after public awareness
+by necessity.  :data:`VENDOR_LEARNED_FIRST` scopes the goal to the
+histories in which the vendor learned before the public, so that necessity
+earns no credit and telling an unaware vendor costs the goal nothing.
 """
 
 VENDOR_LEARNED_FIRST: Ordering[Event] = Ordering(_V, _P, strict=True)
@@ -138,8 +138,8 @@ PUBLIC_COMPLETION = _extended(
     " public",
 )
 """The vendor closes only after public awareness and the embargo's exit,
-in the cases where it learned of the vul first (ADR-0229).
+in the cases where it learned of the vul before the public (ADR-0229).
 
-A history in which the public learned first is outside the scope: neither
-credit nor blame.
+A history in which the public learned before the vendor is outside the
+scope: neither credit nor blame.
 """

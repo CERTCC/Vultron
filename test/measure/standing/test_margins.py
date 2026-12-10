@@ -465,7 +465,9 @@ def test_the_binding_ordering_is_the_one_with_the_smallest_margin(
     ("events", "applies"),
     [
         pytest.param([_vendor_aware(1), _public(2)], True, id="vendor-first"),
-        pytest.param([_public(1), _vendor_aware(2)], False, id="public-first"),
+        pytest.param(
+            [_public(1), _vendor_aware(2)], False, id="public-before-vendor"
+        ),
         pytest.param([_public(1)], False, id="vendor-never-recorded"),
     ],
 )

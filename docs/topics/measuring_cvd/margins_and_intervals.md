@@ -57,7 +57,7 @@ The completion goal counts only the completion events that the history contains.
 Thus an ordering whose first event has not come yet gives no bound.
 The column shows that the event was not seen only when no ordering has a measured margin.
 Its public part applies only where the Vendor learned of the vul before the public.
-Where the public learned first, that part no longer applies, so the column shows no margin for it.
+Where the public learned of the vul before the Vendor did, that part no longer applies, so the column shows no margin for it.
 
 A margin says how long, not whether that was long enough.
 

@@ -955,7 +955,7 @@ def test_events_of_separate_entries_are_ordered_by_log_index(
 
 
 # ---------------------------------------------------------------------------
-# The vendor's completion goal: who learned first, and whether it deploys
+# The vendor's completion goal: who learned before whom, and whether it deploys
 # ---------------------------------------------------------------------------
 
 

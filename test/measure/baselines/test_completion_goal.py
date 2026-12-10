@@ -398,10 +398,10 @@ def test_a_report_never_closed_meets_it() -> None:
     assert _settled(prefix) is not False
 
 
-def test_a_public_that_learns_first_takes_the_case_goal_out_of_scope() -> None:
-    """The public learns first, so the vendor's close comes after public
-    awareness by necessity: the case's completion goal no longer applies,
-    and earns the vendor neither credit nor blame."""
+def test_a_public_aware_before_the_vendor_leaves_the_case_goal() -> None:
+    """The public learns before the vendor, so the vendor's close comes
+    after public awareness by necessity: the case's completion goal no
+    longer applies, and earns the vendor neither credit nor blame."""
     prefix = _prefix(_P)
     reading = _table().reading(prefix)
     assert (reading.value, reading.entered, reading.settled) == (None, 0, None)

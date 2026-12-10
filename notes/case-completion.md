@@ -48,9 +48,9 @@ every other close is judged in `vultron/measure/preferences/completion.py`.
   not come before E" (ADR-0227). The goal's scope is the completion events the
   history contains, so one that never occurs is outside it; the reading is
   unchanged, as ADR-0227 asks of a desideratum whose missing events matter.
-  Reason: a case can live long after P (a zero-day case is aware before the
-  vendor), so the time of the close says nothing; a close before its work is done
-  is the failure to find.
+  Reason: a case can live long after P (the public may learn before the vendor
+  does, Zero Day Vulnerability Type 2, P ≺ V), so the time of the close says
+  nothing; a close before its work is done is the failure to find.
 - **No time limit.** A report that is never closed breaks nothing. Reason: no
   deadline fits every case; a service-level expectation can judge it later
   (#6717).
@@ -117,11 +117,15 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 - **The vendor's goal is two desiderata.** Its own events (fix, deployment) need
   its awareness; P and the embargo exit do not, but its close does. So the case's
   part is scoped to "the vendor learned strictly before the public" (CEH-10-006).
-  Reason: without the scope, a public that learns first meets P ≺ C by necessity,
-  and a notice to an unaware vendor lowered the goal (P1). Maintainer: "telling a
-  vendor about a vulnerability should not make that vendor's closing goal look
-  worse". A tie counts as public-first: the history places an implied awareness at
-  the P that forces it (CEH-05-009).
+  Reason: without the scope, a public that learns before the vendor meets P ≺ C
+  by necessity, and a notice to an unaware vendor lowered the goal (P1).
+  Maintainer: "telling a vendor about a vulnerability should not make that
+  vendor's closing goal look worse". A tie counts as the public learning before
+  the vendor: the history places an implied awareness at the P that forces it
+  (CEH-05-009). This part is in effect the combination "vendor aware before
+  public" (V ≺ P) and "public awareness and embargo exit before the vendor's
+  close"; stating such combinations as goals of their own is Idea #7314 (Epic
+  #7293).
 - **The walk's embargo exit stands for every embargo active while the vendor took
   part.** An embargo that starts after the close starts before P, which the walk
   always reaches, so that close is already broken by P. The path preference reads
@@ -130,9 +134,10 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   standing, margin and advice readers take it with no change. A margin out of the
   scope of orderings is not seen, as the standing reads "no longer applies".
 - **A case score still credits a scope never entered as met** (ADR-0182), so a
-  public-first case scores the case's part as met, and an unaware vendor's case
-  score on it falls when the vendor is told. Advice reads conditional values and
-  is not affected; the scoring rule is an open question on PR #7279.
+  case in which the public learned before the vendor scores the case's part as
+  met, and an unaware vendor's case score on it falls when the vendor is told.
+  Advice reads conditional values and is not affected; the scoring rule is
+  Concern #7312.
 - **The walk allows A after D because the model's D is local.** If D meant global
   deployment, `D ≺ A` would be enforced by logic and would measure no skill. The
   desiderata page says so.

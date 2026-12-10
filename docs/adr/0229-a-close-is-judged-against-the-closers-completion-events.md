@@ -21,7 +21,7 @@ The authored action rules suggest a close once the vul is fixed, deployed and pu
 The comparison therefore shows them as unscored rules.
 
 No measure says when a close is good or bad.
-A case can stay open long after the vul is public: in a zero-day case the public is aware before the vendor, and all of the coordination comes after.
+A case can stay open long after the vul is public: where the public learned of the vul before the vendor did, which is [Zero Day Vulnerability Type 2](../topics/other_uses/zero_day.md) ($\mathbf{P} \prec \mathbf{V}$), all of the coordination comes after.
 So the time of the close, or how long the case stays open, does not tell a good close from a bad one.
 What matters is whether anything that the closer could still want done comes after the close.
 
@@ -57,7 +57,7 @@ The decision has five parts.
    For the vendor, the goal is an end desideratum in ADR-0200's sense, not an embargo desideratum, because what it orders is the close.
    It is two desiderata.
    The vendor's own completion events need the vendor to know of the vul, and one desideratum orders them before the close.
-   Public awareness and the embargo exit do not, but the close does: a vendor that does not know of the vul cannot close, so where the public learns first, the close comes after public awareness by necessity.
+   Public awareness and the embargo exit do not, but the close does: a vendor that does not know of the vul cannot close, so where the public learned of the vul before the vendor did, the close comes after public awareness by necessity.
    The second desideratum orders those two events before the close, and its scope is the cases in which the vendor learned of the vul before the public did.
    A case outside that scope reads "no longer applies", so telling an unaware vendor of the vul does not lower the goal against chance.
 2. **The completion events depend on the closer's role.**
@@ -89,7 +89,7 @@ The decision has five parts.
 
 - Good, because case advice can show that a close is too early: a close before a completion event that is still possible breaks the completion goal.
 - Good, because a close after the work is done is neutral, which matches "it is acceptable to close now".
-- Good, because a zero-day case, in which the public is aware first, is not penalized for a long life after P.
+- Good, because a case in which the public learned of the vul before the vendor did (Zero Day Vulnerability Type 2) is not penalized for a long life after P.
 - Good, because a notice to an unaware vendor, which comes before everything else that vendor can do, changes neither part of its goal.
 - Neutral, because a case that is never closed is not found by this goal; a service-level expectation can find it (#6717).
 - Bad, because a deployment that the case does not record cannot break the goal, so a close before an unseen deployment looks complete.
