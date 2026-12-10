@@ -15,7 +15,7 @@
 A :class:`Profile` is a named list of :class:`ProfileEntry` values.  Each
 entry states its scope (an :class:`OrderingCheck` over a desideratum, a
 :class:`LimitCheck` on the interval between two kinds of case event, or a
-:class:`ByCloseCheck` that one event is on the record by the case's close
+:class:`PresenceByCloseCheck` that one event is on the record by the case's close
 once another is; the role it applies to, and its conditions), each :class:`Source` it rests on
 with that text's :class:`LegalForce`, its limit, the clock it reads, and the
 :class:`Assumption` values a case cannot check.  An entry that needs an event
@@ -279,7 +279,7 @@ class LimitCheck(BaseModel):
         return self.at_most is None or length <= self.at_most
 
 
-class ByCloseCheck(BaseModel):
+class PresenceByCloseCheck(BaseModel):
     """An entry that judges whether, once *once* is recorded for the
     participant, *then* is on the record by the case's close, in either
     order (CEH-11-011).  Unlike an ordering, a close with *once* recorded
@@ -294,7 +294,7 @@ class ByCloseCheck(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    type: Literal["by_close"] = "by_close"
+    type: Literal["presence_by_close"] = "presence_by_close"
     once: EventKind | RecordKind
     then: EventKind | RecordKind
 
@@ -309,11 +309,11 @@ class ByCloseCheck(BaseModel):
         return value
 
     @model_validator(mode="after")
-    def _two_kinds(self) -> ByCloseCheck:
+    def _two_kinds(self) -> PresenceByCloseCheck:
         """Refuse one kind of recorded event at both ends."""
         if _one_recorded_kind(self.once, self.then):
             raise ValueError(
-                "a by-close check reads two different kinds of recorded event"
+                "a presence-by-close check reads two different kinds of recorded event"
             )
         return self
 
@@ -334,7 +334,8 @@ def _one_recorded_kind(start: End, end: End) -> bool:
 
 
 type Check = Annotated[
-    OrderingCheck | LimitCheck | ByCloseCheck, Field(discriminator="type")
+    OrderingCheck | LimitCheck | PresenceByCloseCheck,
+    Field(discriminator="type"),
 ]
 """What an entry judges."""
 
@@ -463,7 +464,7 @@ class Profile(BaseModel):
 
 __all__ = [
     "Assumption",
-    "ByCloseCheck",
+    "PresenceByCloseCheck",
     "Check",
     "End",
     "LegalForce",

@@ -34,9 +34,9 @@ from vultron.measure.history import (
     scope_of,
 )
 from vultron.measure.profiles.model import (
-    ByCloseCheck,
     LimitCheck,
     OrderingCheck,
+    PresenceByCloseCheck,
     Profile,
     ProfileEntry,
     UnrecordedEvent,
@@ -44,9 +44,9 @@ from vultron.measure.profiles.model import (
 )
 from vultron.measure.profiles.verdicts import (
     Verdict,
-    by_close_verdict,
     limit_verdict,
     ordering_verdict,
+    presence_by_close_verdict,
 )
 from vultron.measure.standing import (
     DesideratumMargin,
@@ -72,7 +72,7 @@ class EntryVerdict(BaseModel):
         unlimited: Whether its sources set no number for its limit.
         margin: The signed margin the verdict was read from; ``None`` when
             no margin was read: no verdict, one decided by role or
-            condition alone, or a by-close check's, read from the log.
+            condition alone, or a presence-by-close check's, read from the log.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -147,10 +147,10 @@ def _role_holders(history: CaseEventHistory, role: CVDRole) -> int:
     )
 
 
-def _by_close(
+def _presence_by_close(
     history: CaseEventHistory,
     entry: ProfileEntry,
-    check: ByCloseCheck,
+    check: PresenceByCloseCheck,
     participant: str,
     unobservable: AbstractSet[CaseEventKind],
 ) -> Verdict:
@@ -164,7 +164,7 @@ def _by_close(
         return Verdict.UNKNOWN
     events = history.events
     shared = scope_of(history_kind(check.then)) is EventScope.CASE
-    return by_close_verdict(
+    return presence_by_close_verdict(
         once_at=first_recorded(events, check.once, participant),
         once_cut_off=cut_off(events, check.once, participant),
         then_at=first_recorded(events, check.then, participant),
@@ -248,10 +248,10 @@ def _judge(
             check,
             start_cut_off=cut_off(history.events, start, participant),
         )
-    elif isinstance(check, ByCloseCheck):
+    elif isinstance(check, PresenceByCloseCheck):
         return EntryVerdict(
             key=entry.key,
-            verdict=_by_close(
+            verdict=_presence_by_close(
                 history, entry, check, participant, unobservable
             ),
         )

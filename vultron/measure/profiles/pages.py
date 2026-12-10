@@ -44,10 +44,10 @@ from vultron.measure.history import (
 from vultron.measure.profiles.cra import CRA
 from vultron.measure.profiles.model import (
     Assumption,
-    ByCloseCheck,
     End,
     LimitCheck,
     OrderingCheck,
+    PresenceByCloseCheck,
     Profile,
     ProfileEntry,
     UnrecordedEvent,
@@ -187,8 +187,8 @@ def judged(entry: ProfileEntry) -> str:
             f"{_bounds(check).capitalize()} from {event_words(check.start)} "
             f"to {event_words(check.end)}, {_CLOCKS[check.clock]}."
         )
-    elif isinstance(check, ByCloseCheck):
-        text = _by_close_words(check)
+    elif isinstance(check, PresenceByCloseCheck):
+        text = _presence_by_close_words(check)
     else:
         text = "No ordering or limit over case events states it."
     if entry.all_conditions:
@@ -200,7 +200,7 @@ def judged(entry: ProfileEntry) -> str:
     return text
 
 
-def _by_close_words(check: ByCloseCheck) -> str:
+def _presence_by_close_words(check: PresenceByCloseCheck) -> str:
     """What *check* judges, in words."""
     once, then = event_words(check.once), event_words(check.then)
     text = (

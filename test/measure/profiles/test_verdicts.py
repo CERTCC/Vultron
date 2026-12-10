@@ -578,14 +578,14 @@ def test_an_ordering_reads_the_recorded_events_as_the_margin_does() -> None:
     assert found.verdict is Verdict.MET
 
 
-# --- A by-close check: the fix is published by the case's close. ----------
+# --- A presence-by-close check: the fix is published by the case's close. ----------
 
-#: A test-only profile with one by-close entry, as the EU CRA Profile's
+#: A test-only profile with one presence-by-close entry, as the EU CRA Profile's
 #: Annex I, Part II, point (4) entry reads.
-BY_CLOSE = Profile.model_validate(
+PRESENCE_BY_CLOSE = Profile.model_validate(
     {
-        "key": "by-close",
-        "title": "A by-close check",
+        "key": "presence-by-close",
+        "title": "A presence-by-close check",
         "source": "A test-only policy",
         "entries": [
             {
@@ -599,7 +599,7 @@ BY_CLOSE = Profile.model_validate(
                     }
                 ],
                 "check": {
-                    "type": "by_close",
+                    "type": "presence_by_close",
                     "once": "F",
                     "then": "fix_published",
                 },
@@ -617,13 +617,13 @@ def _published(log_index: int) -> CaseEvent:
     )
 
 
-def _by_close(
+def _presence_by_close(
     *events: CaseEvent,
     roles: dict[str, tuple[str, ...]] | None = None,
     unobservable: frozenset = frozenset(),
 ) -> EntryVerdict:
     return evaluate_profile(
-        BY_CLOSE,
+        PRESENCE_BY_CLOSE,
         history(*events, roles=roles),
         VENDOR,
         as_of=at(50),
@@ -638,7 +638,7 @@ def _by_close(
         pytest.param(
             (fix(1), _published(2), case_closed(3)),
             Verdict.MET,
-            id="published-by-close",
+            id="published-presence-by-close",
         ),
         pytest.param(
             (fix(1), _published(2)), Verdict.MET, id="published-case-open"
@@ -673,14 +673,14 @@ def _by_close(
         ),
     ],
 )
-def test_a_by_close_check_gives_each_verdict(
+def test_a_presence_by_close_check_gives_each_verdict(
     events: tuple[CaseEvent, ...], expected: Verdict
 ) -> None:
     """Met once the publication is on the record by the close, in either
     order with the fix; missed when the case closes with the fix and no
     publication, the opposite of an ordering at close (CEH-10-001); open
     while the case runs; does not apply once a close stops the fix."""
-    found = _by_close(*events)
+    found = _presence_by_close(*events)
     assert (found.verdict, found.margin) == (expected, None)
 
 
@@ -690,16 +690,20 @@ def test_a_case_level_event_is_unknown_with_several_vendors() -> None:
     is credited to neither (#6909); with one, it is."""
     two = {VENDOR: ("VENDOR",), OTHER_VENDOR: ("VENDOR",)}
     events = (fix(1), fix(2, OTHER_VENDOR), _published(3), case_closed(4))
-    assert _by_close(*events, roles=two).verdict is Verdict.UNKNOWN
-    assert _by_close(*events).verdict is Verdict.MET
-    unfixed = _by_close(fix(1, OTHER_VENDOR), case_closed(2), roles=two)
+    assert _presence_by_close(*events, roles=two).verdict is Verdict.UNKNOWN
+    assert _presence_by_close(*events).verdict is Verdict.MET
+    unfixed = _presence_by_close(
+        fix(1, OTHER_VENDOR), case_closed(2), roles=two
+    )
     assert unfixed.verdict is Verdict.DOES_NOT_APPLY
 
 
 @pytest.mark.spec("CEH-11-011")
 @pytest.mark.parametrize("unseen", [CSEvent.F, RecordKind.FIX_PUBLISHED])
-def test_a_by_close_check_reading_an_unobservable_event_is_unknown(
+def test_a_presence_by_close_check_reading_an_unobservable_event_is_unknown(
     unseen: CaseEventKind,
 ) -> None:
-    found = _by_close(fix(1), case_closed(2), unobservable=frozenset({unseen}))
+    found = _presence_by_close(
+        fix(1), case_closed(2), unobservable=frozenset({unseen})
+    )
     assert found.verdict is Verdict.UNKNOWN

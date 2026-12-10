@@ -174,14 +174,18 @@ def test_a_profile_round_trips_through_json() -> None:
             id="unknown-desideratum",
         ),
         pytest.param(
-            {"type": "by_close", "once": "Ep", "then": "fix_published"},
+            {
+                "type": "presence_by_close",
+                "once": "Ep",
+                "then": "fix_published",
+            },
             "records no event of kind",
-            id="by-close-unrecorded-kind",
+            id="presence-by-close-unrecorded-kind",
         ),
         pytest.param(
-            {"type": "by_close", "once": "ExOwn", "then": "ExThreat"},
+            {"type": "presence_by_close", "once": "ExOwn", "then": "ExThreat"},
             "two different kinds of recorded event",
-            id="by-close-one-kind",
+            id="presence-by-close-one-kind",
         ),
     ],
 )

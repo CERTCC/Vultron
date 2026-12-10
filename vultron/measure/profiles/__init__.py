@@ -34,13 +34,13 @@ from vultron.measure.profiles.evaluate import (
 )
 from vultron.measure.profiles.model import (
     Assumption,
-    ByCloseCheck,
     Check,
     End,
     LegalForce,
     Limit,
     LimitCheck,
     OrderingCheck,
+    PresenceByCloseCheck,
     Profile,
     ProfileEntry,
     Source,
@@ -48,15 +48,15 @@ from vultron.measure.profiles.model import (
 )
 from vultron.measure.profiles.verdicts import (
     Verdict,
-    by_close_verdict,
     limit_verdict,
     ordering_verdict,
+    presence_by_close_verdict,
 )
 
 __all__ = [
     "CRA",
     "Assumption",
-    "ByCloseCheck",
+    "PresenceByCloseCheck",
     "Check",
     "End",
     "EntryVerdict",
@@ -70,7 +70,7 @@ __all__ = [
     "Source",
     "UnrecordedEvent",
     "Verdict",
-    "by_close_verdict",
+    "presence_by_close_verdict",
     "evaluate_profile",
     "held_roles",
     "limit_verdict",

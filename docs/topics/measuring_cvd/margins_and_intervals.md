@@ -196,7 +196,7 @@ An upper bound beside a lower bound can cap how long publication may trail a fix
 The verdict is met, missed, open, does not apply (a close stopped the start event from being recorded), or unknown.
 A limit whose source sets no number, such as "without delay", gives no verdict.
 A source can also ask whether an act happens at all, with no number for how soon.
-A by-close entry checks that, once one event is in the case, another is in it by the case's close, in either order.
+A presence-by-close entry checks that, once one event is in the case, another is in it by the case's close, in either order.
 A case that closes without the second event misses it.
 The interval query itself still compares no interval with a limit.
 

@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The verdicts of a limit and of an ordering, from a signed margin, and of
-a by-close check, from where its events are in the log (ADR-0239, CEH-11).
+a presence-by-close check, from where its events are in the log (ADR-0239, CEH-11).
 
 The first two read the margin :func:`~vultron.measure.standing.event_margin` gives,
 the signed interval from an entry's first event to its second, which the
@@ -126,7 +126,7 @@ def ordering_verdict(
     return Verdict.MET
 
 
-def by_close_verdict(
+def presence_by_close_verdict(
     *,
     once_at: int | None,
     once_cut_off: bool,
@@ -134,7 +134,7 @@ def by_close_verdict(
     close_at: int | None,
     attributable: bool,
 ) -> Verdict:
-    """A by-close check's verdict from the log indices of its events
+    """A presence-by-close check's verdict from the log indices of its events
     (CEH-11-011).
 
     * *once* not recorded: does not apply when *once_cut_off*, a close
@@ -164,7 +164,7 @@ def _length(margin: DesideratumMargin) -> timedelta:
 
 __all__ = [
     "Verdict",
-    "by_close_verdict",
+    "presence_by_close_verdict",
     "limit_verdict",
     "ordering_verdict",
 ]

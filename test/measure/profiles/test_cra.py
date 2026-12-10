@@ -38,10 +38,10 @@ from vultron.core.models.embargo_termination import TerminationCauseKind
 from vultron.measure.history import CaseEvent, EventKind as RecordKind
 from vultron.measure.profiles import (
     CRA,
-    ByCloseCheck,
     LegalForce,
     LimitCheck,
     OrderingCheck,
+    PresenceByCloseCheck,
     ProfileEntry,
     Verdict,
     evaluate_profile,
@@ -58,7 +58,7 @@ JUDGED = (
     "embargo-ends-before-public",
 )
 #: The CRA entry judged by whether an event is on the record by the close.
-BY_CLOSE = ("publish-once-fixed",)
+PRESENCE_BY_CLOSE = ("publish-once-fixed",)
 #: The CRA entries whose text sets no time limit.
 UNLIMITED = (
     "fix-without-delay",
@@ -98,7 +98,7 @@ def _verdicts(*events: CaseEvent) -> dict[str, Verdict | None]:
 def test_the_profile_lists_every_judged_and_unjudged_entry() -> None:
     assert [e.key for e in CRA.entries] == [
         *JUDGED,
-        *BY_CLOSE,
+        *PRESENCE_BY_CLOSE,
         *UNLIMITED,
         *UNJUDGED,
     ]
@@ -230,7 +230,7 @@ def test_each_entry_cites_its_texts_with_their_legal_force(
         assert re.fullmatch(_CITATIONS[source.legal_force], source.citation)
 
 
-@pytest.mark.parametrize("key", [*JUDGED, *BY_CLOSE])
+@pytest.mark.parametrize("key", [*JUDGED, *PRESENCE_BY_CLOSE])
 def test_every_ordering_is_the_profiles_reading(key: str) -> None:
     """The CRA states no ordering of case events, so each ordering entry is
     marked as the profile's reading of its text."""
@@ -309,7 +309,7 @@ def test_annex_i_part_ii_point_4_asks_for_a_publication_by_the_close(
     published at all, which the case's fix published shows; it names no
     vendor, so a case with several cannot credit it (#6909)."""
     entry = CRA.entry("publish-once-fixed")
-    assert isinstance(entry.check, ByCloseCheck)
+    assert isinstance(entry.check, PresenceByCloseCheck)
     assert [s.legal_force for s in entry.sources] == [
         LegalForce.BINDING_PROVISION
     ]
@@ -333,11 +333,11 @@ def test_the_deadlines_read_the_vendors_claimed_time() -> None:
 
 def test_every_judged_entry_is_an_ordering_and_applies_to_vendors() -> None:
     """No CRA deadline ends on an event a case holds, so the judged entries
-    are orderings and one by-close check; all of them are the maker's."""
+    are orderings and one presence-by-close check; all of them are the maker's."""
     for key in JUDGED:
         assert isinstance(CRA.entry(key).check, OrderingCheck)
-    for key in BY_CLOSE:
-        assert isinstance(CRA.entry(key).check, ByCloseCheck)
+    for key in PRESENCE_BY_CLOSE:
+        assert isinstance(CRA.entry(key).check, PresenceByCloseCheck)
     assert {e.role for e in CRA.entries} == {"vendor"}
 
 

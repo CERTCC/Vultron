@@ -229,7 +229,7 @@ CRA: Profile = Profile.model_validate(
                 "sources": [_source("Annex I, Part II, point (4)", _BINDING)],
                 "reading": True,
                 "check": {
-                    "type": "by_close",
+                    "type": "presence_by_close",
                     "once": "F",
                     "then": "fix_published",
                 },

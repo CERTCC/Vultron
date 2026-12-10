@@ -2982,7 +2982,7 @@ groups:
       `test/measure/profiles/test_cra.py::test_each_judged_entry_against_a_case_that_goes_well_and_one_that_does_not`
       judges each CRA ordering entry against two case histories, and
       `test/measure/profiles/test_cra.py::test_annex_i_part_ii_point_4_asks_for_a_publication_by_the_close`
-      the CRA's by-close entry against several.
+      the CRA's presence-by-close entry against several.
   - id: CEH-11-002
     priority: MUST
     kind: project
@@ -3170,7 +3170,7 @@ groups:
     adr:
     - ADR-0239
     statement: >-
-      A by-close entry MUST be met when its second event is in the case by the
+      A presence-by-close entry MUST be met when its second event is in the case by the
       case's close once its first is, in either order, and missed when the case
       closes with the first and without the second.
     rationale: >-
@@ -3183,12 +3183,12 @@ groups:
       participant, so with several participants of the entry's role the verdict
       is unknown.
     verification: >-
-      `test/measure/profiles/test_verdicts.py::test_a_by_close_check_gives_each_verdict`
+      `test/measure/profiles/test_verdicts.py::test_a_presence_by_close_check_gives_each_verdict`
       asserts met, missed (the close with no publication included), open and does
       not apply,
       `test/measure/profiles/test_verdicts.py::test_a_case_level_event_is_unknown_with_several_vendors`
       and
-      `test/measure/profiles/test_verdicts.py::test_a_by_close_check_reading_an_unobservable_event_is_unknown`
+      `test/measure/profiles/test_verdicts.py::test_a_presence_by_close_check_reading_an_unobservable_event_is_unknown`
       that it is unknown when the case cannot credit or observe an event, and
       `test/measure/profiles/test_cra.py::test_annex_i_part_ii_point_4_asks_for_a_publication_by_the_close`
       judges the CRA entry against case histories.

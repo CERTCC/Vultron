@@ -151,7 +151,7 @@ Generated spec requirements: `case-event-history.yaml` CEH-11.
 
 ## Clarification (2026-12-10)
 
-An entry may also judge whether, once one event is in the case, another is in it by the case's close, in either order (CEH-11-011).
+An entry may also judge **presence by close**: whether, once one event is in the case, another is in it by the case's close, in either order (CEH-11-011).
 It is met when the second event is in the case by the close, missed when the case closes with the first event and without the second, and open while the case runs.
 At the close it is the opposite of an ordering, which a close that stops its second event meets.
 A case-level second event names no participant, so in a case with several participants of the entry's role the verdict is unknown.
