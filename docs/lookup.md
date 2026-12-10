@@ -50,7 +50,7 @@ If this is your first visit, start from the [home page](index.md) instead: it se
 
 ## Research
 
-- [Measuring CVD](topics/measuring_cvd/index.md) — How to turn what a Vultron case records into desiderata and metrics that show how well CVD works.
+- [Superseded: Action Rules Against Option Bands](research/action_rules_against_option_bands.md) — The superseded comparison of the authored action rules with the action rules generated from option bands, kept as history until the bands are removed.
 
 ## Project
 

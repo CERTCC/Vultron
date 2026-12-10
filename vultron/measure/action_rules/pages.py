@@ -17,12 +17,14 @@
 the current case advice and the authored table:
 
 * :data:`GENERATED_RULES` — the generated action rules and the conditional
-  verdicts, for the measuring-CVD page ``action_rule_comparison.md``;
+  verdicts, for the superseded-history page
+  ``docs/research/action_rules_against_option_bands.md``;
 * :data:`COMPARISON` — the comparison of the authored rules at every valid
   position of one vendor, rule by rule, for the same page;
 * :data:`EXPECTATIONS` — each expectation's result at every valid position
   of one vendor its pattern matches, checked against the goal-by-goal
-  judgement (SHD-05-041), for the same page;
+  judgement (SHD-05-041), for the measuring-CVD page
+  ``expectations_and_good_practices.md``;
 * :data:`AUTHORED_TABLE` — the rules table of
   ``docs/topics/other_uses/action_rules.md``, one row for each carried-over
   authored rule, with its kind (SHD-05-040).

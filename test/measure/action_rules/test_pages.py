@@ -54,7 +54,8 @@ from vultron.measure.action_rules.report import comparison_report
 
 pytestmark = ACTION_RULES_GROUP
 
-_PAGE = ROOT / "docs/topics/measuring_cvd/action_rule_comparison.md"
+_PAGE = ROOT / "docs/topics/measuring_cvd/expectations_and_good_practices.md"
+_HISTORY = ROOT / "docs/research/action_rules_against_option_bands.md"
 _OTHER_USES = ROOT / "docs/topics/other_uses/action_rules.md"
 
 
@@ -157,12 +158,19 @@ def test_the_page_shows_each_rule_with_a_pec_part_as_undecided() -> None:
 
 
 @pytest.mark.spec("SHD-06-004")
-def test_the_page_is_in_the_nav_and_includes_its_fragments() -> None:
+def test_the_pages_are_in_the_nav_and_include_their_fragments() -> None:
+    """The expectations page includes the expectations fragment, and the
+    superseded band comparison keeps its two fragments on the Research tab
+    until #7125 removes them."""
     nav = (ROOT / "mkdocs.yml").read_text(encoding="utf-8")
-    assert "'topics/measuring_cvd/action_rule_comparison.md'" in nav
+    assert "'topics/measuring_cvd/expectations_and_good_practices.md'" in nav
+    assert "'research/action_rules_against_option_bands.md'" in nav
     page = _PAGE.read_text(encoding="utf-8")
+    assert f'{{% include-markdown "./{EXPECTATIONS.name}" %}}' in page
+    history = _HISTORY.read_text(encoding="utf-8")
     for fragment in (GENERATED_RULES, COMPARISON):
-        assert f'{{% include-markdown "./{fragment.name}" %}}' in page
+        include = f"../topics/measuring_cvd/{fragment.name}"
+        assert f'{{% include-markdown "{include}" %}}' in history
     other = _OTHER_USES.read_text(encoding="utf-8")
     assert f'{{% include-markdown "./{AUTHORED_TABLE.name}" %}}' in other
 

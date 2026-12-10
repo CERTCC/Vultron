@@ -235,7 +235,7 @@ A case whose ledger has holes never reaches the scorer: the [event history](../.
 ### Desideratum status
 
 For each vendor, the measures mark each desideratum of the vendor's scope with a status.
-Case advice uses the same six statuses for the state of a desideratum after an option ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
+[Case advice](case_advice.md) uses the same six statuses for the state of a desideratum after an option ([ADR-0235](../../adr/0235-case-advice-judges-each-option-goal-by-goal-by-what-it-meets-breaks-and-leaves-in-play.md)).
 
 | Status | Meaning |
 |---|---|

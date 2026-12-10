@@ -254,6 +254,20 @@ Equity in MPCVD can be a topic for groups such as the [FIRST Ethics SIG](https:/
 
 ---
 
+## Whom does a desideratum protect?
+
+Every desideratum in the catalog protects the users of the parties it concerns.
+A desideratum about one vendor protects that vendor's users, and a desideratum of only case-wide events protects every vendor's users ([Whom each desideratum protects](case_advice.md#whom-each-desideratum-protects)).
+So case advice groups the desiderata by whom they concern, and it has no separate tag for whom they protect.
+
+That stops being true when a desideratum protects someone other than the parties it concerns.
+A goal for each deploying organization, or a goal about credit for the reporter, would be the first such desideratum.
+When the first one appears, case advice gets a separate grouping by whom each desideratum protects.
+That grouping, like the grouping by whom a desideratum concerns, never weights desiderata or vendors.
+[Is the multi-party measure fair?](#is-the-multi-party-measure-fair) discusses why weights are hard to justify.
+
+---
+
 ## In a two-party case
 
 A two-party case has one reporter and one vendor.
