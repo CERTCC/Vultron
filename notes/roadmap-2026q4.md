@@ -98,13 +98,13 @@ Vultron exchanges case data with outside systems. Deliverables, in this order:
    content, not an HTTP credential.
 3. **The case shadow tool reads a real VINCE case and shows Vultron's analysis.** On
    request it reads one case through a case reader, shows where the case stands
-   and shows the open options in option bands (ADR-0200), and leaves nothing on the host
+   and judges the open options goal by goal (ADR-0235), and leaves nothing on the host
    after it exits (ADR-0190). It
    is built from both sides of the `CaseReader` port at once, so the two meet at
    the case ledger:
    - The dashboard (#6366) and its port (#6358), under Epic #6440, built first on a
      Vultron case-ledger file (#6441), which leaves nothing untranslated. It shows
-     the scored standing and the options in option bands (#6368, #6369; Epic #6367).
+     the scored standing and the open options (#6368, #6369; Epic #6367).
    - The VINCE case reader, under Epic #5954: the translation experiment first
      (#6365), then the mapping (#5964) and the reader (#5963). What VINCE cannot
      map shows as untranslated facts, not as a dashboard change.
