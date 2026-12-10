@@ -3619,16 +3619,18 @@ groups:
       reporter every vendor aware, and a coordinator every completion event of the
       case. A vendor, a reporter and a coordinator also
       have public awareness, and a vendor the case's published fix. Every
-      participant has the exit of the embargo in force at its close and each
-      mitigation or detection it published (CEH-04-035).
+      participant has the exit of the embargo in force at its close, and the
+      case's first published mitigation and first published detection when it
+      published them (CEH-04-035).
     rationale: >-
       A participant is done when its own work is done, and does not wait for
       others; a coordinator waits for everyone. A vendor's own deployment counts
       only when it is also a deployer, through the union. A participant that
       closes during an embargo is out of the loop if the terms change, even when
-      it announced the close as RMB-14-003 asks. The history names one published
-      fix per case and not whose fix it is, so it counts for every vendor; anyone
-      may publish a mitigation or a detection, so each counts for its publisher.
+      it announced the close as RMB-14-003 asks. The history emits one published
+      fix per case, and only vendors make fixes, so it counts for every vendor;
+      anyone may publish a mitigation or a detection, so the history's first one
+      of each counts for its publisher.
       A publication that never occurs breaks nothing (ADR-0229).
     verification: >-
       `test/measure/preferences/test_completion.py::test_each_closer_is_judged_against_its_roles_completion_events`

@@ -548,14 +548,17 @@ def test_a_published_fix_is_the_vendors_whoever_offered_its_reference() -> (
 def test_a_close_where_no_mitigation_was_ever_published_meets_the_goal() -> (
     None
 ):
-    """A mitigation that was never needed breaks nothing (ADR-0229)."""
-    history = _history(
+    """A mitigation that was never needed breaks nothing (ADR-0229); the
+    same close before the vendor's own later mitigation breaks the goal."""
+    events = [
         *_vendor_to_fix(),
         _event(5, CSEvent.P),
         _published(6, _K.FIX_PUBLISHED, _VENDOR),
         _closed(7, _VENDOR),
-    )
-    assert _judged(history, _VENDOR).breaks == []
+    ]
+    assert _judged(_history(*events), _VENDOR).breaks == []
+    later = _history(*events, _published(8, _K.MITIGATION_PUBLISHED, _VENDOR))
+    assert _broken_by(later, _VENDOR) == [_C.MITIGATION_PUBLISHED]
 
 
 @pytest.mark.spec("CEH-13-002")

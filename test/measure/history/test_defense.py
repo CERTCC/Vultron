@@ -585,10 +585,10 @@ def test_a_defensive_fact_names_the_sender_of_the_accepted_offer() -> None:
     reference = case_reference(
         "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
     )
-    declined = offer_reference(ledger, VENDOR, reference)
-    answer_reference_offer(ledger, declined, admit=False)
     accepted = offer_reference(ledger, REPORTER, reference)
     answer_reference_offer(ledger, accepted, admit=True)
+    declined = offer_reference(ledger, VENDOR, reference)
+    answer_reference_offer(ledger, declined, admit=False)
     add_reference(ledger, reference)
 
     history = ledger.history()

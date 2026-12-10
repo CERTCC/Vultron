@@ -8,6 +8,7 @@ tracks:
   - "#6918"   # published fix, mitigation and detection as completion events
   - "#6919"   # close rules claim that they break no goal
   - "#6969"   # epic: the measures tell a close too early from one after the work
+  - "#7293"   # epic: how the measures credit an event that never occurs
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
   completion events, a Coordinator's against every participant's, and the Case
@@ -145,8 +146,11 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   deployment, `D ≺ A` would be enforced by logic and would measure no skill. The
   desiderata page says so.
 - **A published fix counts for every vendor.** Reason: the history emits one
-  fix published per case and names no fix's owner (CEH-04-031), so "its fix
-  published" cannot be told apart from another vendor's.
+  fix published per case (CEH-04-031); its `offered_by` names who offered the
+  patch reference, which need not be the vendor whose fix it is.
+- **Only the case's first published mitigation and detection count.** Reason:
+  the history emits only the first of each (CEH-04-030), so a later one
+  another participant publishes is not seen.
 - **A mitigation or detection's publisher is the participant that offered its
   reference** (CEH-04-035): the sender of the accepted offer, or the reporter
   of the status whose evidence was lifted. Reason: the ledger records who

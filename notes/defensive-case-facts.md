@@ -118,6 +118,11 @@ and the defensive action rules (#6910) are not built yet.
   they are met when the lesser defense never comes, and the walk holds it less
   often the sooner it ends, so closing a report never accepted gains on all four
   and case advice shows it harm-free (CEH-12-013, #7281).
+- **A defensive fact names who offered its reference** (`offered_by`,
+  CEH-04-035): the sender of the accepted offer, or the reporter of the status
+  whose evidence was lifted. Reason: the completion goal counts a published
+  mitigation or detection for its publisher, and the ledger records who brought
+  a reference, not who wrote the resource; the fact still belongs to the case.
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

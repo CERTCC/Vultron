@@ -23,10 +23,13 @@ close and does not break it (CEH-10-001).
 The completion events of a closer follow its roles at the close
 (:data:`ROLE_COMPLETION`), and a closer with several roles takes the union.
 Every closer also has the exit of the embargo in force at its close, and
-each mitigation or detection it published.  The publisher of a defensive
-fact is the participant that brought its reference to the case
+the case's first published mitigation and first published detection when
+it published them: the history emits only the first of each
+(CEH-04-030).  The publisher of a defensive fact is the participant that
+brought its reference to the case
 (:attr:`~vultron.measure.history.CaseEvent.offered_by`, CEH-04-035).  A
-published fix is the case's: the history names one per case and not whose
+published fix is the case's: the history emits one per case, and the
+participant that offered its patch reference need not be the vendor whose
 fix it is, so it counts for every vendor.  Like every completion event, a
 publication that never occurs breaks nothing (ADR-0229).  The
 Case Owner's close is not judged: nothing is recorded after a full close
@@ -158,7 +161,8 @@ ROLE_COMPLETION: Mapping[str, frozenset[tuple[CompletionEventKind, Whose]]] = (
 )
 
 #: The completion events of every closer, whatever its roles: the embargo
-#: exit, and each mitigation or detection it published.
+#: exit, and the case's first published mitigation and detection when it
+#: published them.
 _EVERY_CLOSER: frozenset[tuple[CompletionEventKind, Whose]] = frozenset(
     {
         (CompletionEventKind.EMBARGO_EXIT, Whose.EVERY),
@@ -250,8 +254,8 @@ def completion_kinds(
     roles: tuple[str, ...],
 ) -> frozenset[tuple[CompletionEventKind, Whose]]:
     """The completion events a closer holding *roles* is judged against: the
-    union of its roles' sets, with the embargo exit and its own published
-    mitigations and detections, which every closer has.  A kind held both
+    union of its roles' sets, with the embargo exit and the published
+    mitigation and detection it published, which every closer has.  A kind held both
     as the closer's own and as every participant's is held once, as every
     participant's."""
     found = set(_EVERY_CLOSER)
@@ -395,8 +399,9 @@ def _publication(
 ) -> Iterator[CompletionBreak]:
     """The case's first *fact*, when it counts for *closer*.
 
-    A published fix is the case's: the history names one per case and not
-    whose fix it is, so it counts for every closer holding it.  A
+    A published fix is the case's: the history emits one per case, and its
+    patch's offerer need not be the vendor whose fix it is, so it counts for
+    every closer holding it.  A
     published mitigation or detection is its publisher's, the participant
     that offered its reference: :attr:`Whose.OWN` counts it only for that
     participant, and one with no known publisher is no closer's own.
