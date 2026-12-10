@@ -55,7 +55,6 @@ baselines of ADR-0182 included.
 
 from __future__ import annotations
 
-from collections.abc import Hashable
 from functools import cache
 from typing import NamedTuple
 
@@ -207,12 +206,6 @@ def answer_model(base: JointModel) -> AnswerModel:
     return AnswerModel(base)
 
 
-def is_answer_event(event: Hashable) -> bool:
-    """Whether *event* is the Case Owner's answer in the walk, not a joint
-    model event."""
-    return isinstance(event, ConsentEvent)
-
-
 __all__ = [
     "HELD_ROWS",
     "AnswerModel",
@@ -220,6 +213,5 @@ __all__ = [
     "answer_model",
     "follow",
     "held_row",
-    "is_answer_event",
     "require_held_row",
 ]

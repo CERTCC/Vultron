@@ -36,6 +36,13 @@ desideratum it leaves in play, the event still needed, with who controls it
 (:mod:`.needed`), and an :class:`~vultron.measure.advice.needed.Ask` for each
 one another participant controls.  An ask carries its stakes and no score.
 
+An option is a step of the joint model or a participant's answer to its
+own embargo Invite (:class:`~vultron.measure.standing.PECOption`,
+SHD-03-026).  An answer moves no joint state: it is judged by the readings
+of the answer walk, which holds the Case Owner's row for a proposal and
+refuses the embargo's start while that row is declined
+(:mod:`vultron.measure.baselines.answers`, SHD-03-027).
+
 It reads the joint walk itself, and writes nothing (CEH-01-002).
 """
 

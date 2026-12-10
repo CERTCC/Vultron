@@ -35,6 +35,9 @@ Every rule is read from :mod:`vultron.core.states`, never restated here:
   (:func:`~vultron.core.states.composite_state_invariants\
 .violation_pxa_em_move`, CSB-18-002 to CSB-18-004), the rule the joint
   model's EM steps read too.
+* **PEC** options are a participant's answer to its own embargo Invite,
+  ``pec.agree`` or ``pec.decline``, listed only for a consent row that is
+  ``INVITED`` (:func:`answer_options`, CM-18-003, SHD-03-026).
 
 Each option is typed by its machine and refuses, at construction, a step its
 machine's table does not hold.  An option is named by its machine and its
