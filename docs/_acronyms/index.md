@@ -53,6 +53,7 @@ sense the docs actually use.
 *[COPPA]: Children's Online Privacy Protection Act
 *[CP]: Public Awareness (CS message)
 *[CPE]: Common Platform Enumeration
+*[CRA]: Cyber Resilience Act, Regulation (EU) 2024/2847
 *[CS]: Case State
 *[CS01]: Committee Specification 01, the OASIS stage of CSAF 2.1 this site follows
 *[CSAF]: Common Security Advisory Framework
@@ -101,6 +102,7 @@ sense the docs actually use.
 *[ER]: Embargo Proposal Rejection (EM message)
 *[ET]: Embargo Termination (EM message)
 *[EU]: European Union
+*[EUVD]: European Union Vulnerability Database, kept by ENISA
 *[EV]: Embargo Revision Proposal (EM message)
 
 *[FAQ]: Frequently Asked Questions
@@ -168,6 +170,7 @@ sense the docs actually use.
 *[NDAs]: Non-Disclosure Agreements
 *[NHTSA]: National Highway Traffic Safety Administration
 *[NIAC]: National Infrastructure Advisory Council
+*[NIS2]: the second Network and Information Security Directive, Directive (EU) 2022/2555
 *[NIST]: National Institute of Standards and Technology
 *[NL]: The Netherlands
 *[NTIA]: National Telecommunications and Information Administration
@@ -182,6 +185,7 @@ sense the docs actually use.
 *[OUSPG]: Oulu University Secure Programming Group
 *[OWL]: Web Ontology Language
 
+*[PAP]: Permissible Actions Protocol
 *[PCI DSS]: Payment Card Industry Data Security Standard
 *[PEC]: Participant Embargo Consent
 *[PGP]: Pretty Good Privacy
@@ -239,6 +243,7 @@ sense the docs actually use.
 *[SP]: Special Publication
 *[SPDX]: Software Package Data Exchange
 *[SR]: Special Report
+*[SRP]: Single Reporting Platform, ENISA's platform for Cyber Resilience Act notifications
 *[SSL]: Secure Sockets Layer
 *[SSVC]: Stakeholder-Specific Vulnerability Categorization
 *[STARTTLS]: Start Transport Layer Security, a protocol extension for upgrading a plaintext connection to a secure connection
