@@ -17,16 +17,27 @@ leaves to its default must not reach the trigger request as one it set
 (CM-36-007).  A reference offer passes on its visibility (CM-05-028).
 """
 
-from typing import cast
+from typing import Any, cast
 
 import pytest
-from fastapi import BackgroundTasks
+from fastapi import BackgroundTasks, HTTPException, status
 
+from test.support.content_offer import (
+    KINDS,
+    OFFERER_ID,
+    run_offer_trigger,
+    store,
+)
+from vultron.adapters.driving.fastapi.errors import domain_error_translation
 from vultron.adapters.driving.fastapi.routers import trigger_content_offer
 from vultron.adapters.driving.fastapi.routers.trigger_content_offer import (
     _supplied,
 )
-from vultron.core.models.case_reference import CaseReferenceVisibility
+from vultron.core.models.case_reference import (
+    CVE_REFERENCE_TAG_RELS,
+    CaseReferenceLink,
+    CaseReferenceVisibility,
+)
 from vultron.core.ports.datalayer import DataLayer
 from vultron.core.ports.trigger_dispatcher import TriggerDispatcher
 from vultron.core.use_cases.triggers.request_bodies import (
@@ -103,3 +114,31 @@ def test_the_reference_route_passes_on_the_visibility(
     assert isinstance(request, OfferCaseReferenceToCaseTriggerRequest)
     assert request.visibility is visibility
     assert request.offered_fields["visibility"] is visibility
+
+
+@pytest.mark.spec("CM-34-015")
+@pytest.mark.spec("CM-34-016")
+def test_the_reference_trigger_answers_an_ambiguous_reference_422() -> None:
+    """A ``public_not_disclosing`` reference tagged ``exploit`` cannot be
+    built, so the trigger's refusal is answered 422 with the reason, and
+    nothing is queued."""
+    (reference_kind,) = [kind for kind in KINDS if kind.name == "reference"]
+    dl = store(OFFERER_ID)
+
+    with pytest.raises(HTTPException) as raised, domain_error_translation():
+        run_offer_trigger(
+            dl,
+            reference_kind,
+            OFFERER_ID,
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+            url=CaseReferenceLink(
+                href="https://example.org/exploits/w",
+                rel=[CVE_REFERENCE_TAG_RELS["exploit"]],
+            ),
+        )
+
+    assert raised.value.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    message = cast(dict[str, Any], raised.value.detail)["message"]
+    assert "mark it 'public_disclosing'" in message
+    assert "drop the 'exploit' tag" in message
+    assert dl.outbox_list() == []

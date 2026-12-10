@@ -288,9 +288,9 @@ def trigger_add_product_status(
         " admits or declines it.  Returns 422 and queues nothing when the "
         "body states no valid ``visibility`` (CM-05-023), when the actor is "
         "not an active participant of the case (CM-34-009), or when the "
-        "reference is ambiguous (``public_not_disclosing`` and tagged "
-        "``exploit``) or implies a public state the actor's own status does "
-        "not assert (CM-34-015, CM-34-016)."
+        "reference is invalid, such as one ``public_not_disclosing`` and "
+        "tagged ``exploit`` (CM-34-015), or implies a public state the "
+        "actor's own status does not assert (CM-34-016)."
     ),
     operation_id="actors_trigger_offer_case_reference_to_case",
     response_model=ActivityResult,

@@ -25,9 +25,9 @@
   with that check's reason (CM-34-004, CM-36-006).
 - :class:`OfferIsAdmissibleNode` — the offer may be admitted, so an
   automatic admission goes ahead rather than failing the run (CM-34-010).
-- :class:`OfferedReferenceIsConsistentNode` — a reference offer states
-  one claim and implies no public state its sender's recorded status does
-  not assert; any other is refused whole, before the commit (CM-34-017).
+- :class:`OfferedReferenceAgreesWithOffererStatusNode` — a reference offer
+  implies no public state its sender's recorded status does not assert; one
+  that does is refused whole, before the commit (CM-34-017).
 
 Each reads the case from ``/case_id`` (BTND-01-008); the decision nodes
 they gate are in :mod:`vultron.core.behaviors.case.nodes.content_offer`.
@@ -73,7 +73,7 @@ from vultron.core.services.content_offer_admission import (
     require_admissible,
 )
 from vultron.core.services.reference_public_state import (
-    reference_refusal_reason,
+    reference_status_conflict,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -285,25 +285,24 @@ class OfferIsAdmissibleNode(
         return Status.SUCCESS
 
 
-class OfferedReferenceIsConsistentNode(
+class OfferedReferenceAgreesWithOffererStatusNode(
     DeclaredRefusalMixin,
     _OfferKeysMixin,
     ReceivedRequestInputMixin,
     DataLayerActionWithPorts,
 ):
-    """Guard: the offered reference states one claim and agrees with its
-    sender's status (CM-34-017).
+    """Guard: the offered reference agrees with its sender's status (CM-34-017).
 
-    A ``public_not_disclosing`` reference tagged ``exploit`` states no
-    single claim, so it is refused, never interpreted (CM-34-015).  A
-    reference that implies public awareness or a public exploit is valid
-    only when its sender's recorded participant status already asserts that
-    state (ADR-0228).  A precondition guard, so a refusal ends the tree
-    before the commit: nothing is recorded, no ``Accept`` or ``Reject`` is
-    sent, and the factory's refusal notice carries this guard's reason,
-    naming what the sender must state or each missing state, to the sender
-    (CLP-02-005, CLP-05-001).  The reference never changes the case's state
-    either way: only an authorized status claim does (RSH-07-001).
+    A reference that implies public awareness or a public exploit
+    (CM-34-015) is valid only when its sender's recorded participant status
+    already asserts that state (ADR-0228).  A precondition guard, so a
+    refusal ends the tree before the commit: nothing is recorded, no
+    ``Accept`` or ``Reject`` is sent, and the factory's refusal notice
+    carries this guard's reason, naming each missing state, to the sender
+    (CLP-02-005, CLP-05-001).  An ambiguous reference never reaches it: it
+    fails to parse at the inbox edge (CM-34-015).  The reference never
+    changes the case's state either way: only an authorized status claim
+    does (RSH-07-001).
 
     Reads the case from ``/case_id``, the reference from the offer as
     received, through the trigger port (intake has archived it), and the
@@ -313,10 +312,10 @@ class OfferedReferenceIsConsistentNode(
     takes the action base for the port it reads through.
 
     Returns:
-        SUCCESS when the reference states one claim and implies no state
-        its sender's status does not assert.
+        SUCCESS when the reference implies no state its sender's status
+        does not assert.
 
-        FAILURE, a declared refusal, otherwise.
+        FAILURE, a declared refusal, when it does.
     """
 
     def __init__(self, name: str | None = None) -> None:
@@ -342,7 +341,7 @@ class OfferedReferenceIsConsistentNode(
                 f"{self.name}: offer '{self.offer_id}' carries a"
                 f" {type(reference).__name__}, not a case reference"
             )
-        reason = reference_refusal_reason(
+        reason = reference_status_conflict(
             reference,
             listed_participant_record(case, self.datalayer, sender_id),
             sender_id,
@@ -357,7 +356,7 @@ class OfferedReferenceIsConsistentNode(
 __all__ = [
     "OfferFailsCheckNode",
     "OfferIsAdmissibleNode",
-    "OfferedReferenceIsConsistentNode",
+    "OfferedReferenceAgreesWithOffererStatusNode",
     "OfferIsNotAnsweredNode",
     "OfferIsNotARepeatNode",
 ]

@@ -16,7 +16,10 @@ status_override: >-
   than letting ambiguity resolve by interpretation that could vary from one actor to
   another. So I'd just say that the references have to be declarative, which might mean
   that we require the clarity to be present, not merely that it's "if absent, assume
-  X"." (2026-12-10, PR #7275).
+  X"." (2026-12-10, PR #7275). Asked whether that combination is refused, the maintainer
+  then answered: "i think the exploit + public and disclosing rule makes sense. but i'd
+  also prefer that to be in the validation at the sender side too, so it's an error at
+  object creation not just on receipt." (2026-12-10, PR #7275).
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-10
@@ -93,10 +96,10 @@ The decision has five parts.
 4. **A reference states its claim explicitly, and one that implies a public state agrees with its sender's own status.**
    A `public_disclosing` reference implies public awareness, and a `public_disclosing` reference tagged `exploit` implies a public exploit too.
    A `public_not_disclosing` reference tagged `exploit` has no single meaning: a public exploit for this vul would let an adversary reproduce it, and an exploit that is not for this vul has no place in the case.
-   A `public_not_disclosing` reference tagged `exploit` is refused whole, never interpreted by its receiver, and the refusal tells its sender to mark it `public_disclosing` or drop the `exploit` tag.
+   A `public_not_disclosing` reference tagged `exploit` is invalid: creating one fails, at its sender and wherever it is parsed, so no receiver interprets it, and the error tells its sender to mark it `public_disclosing` or drop the `exploit` tag.
    A reference that implies a state is valid only when the offerer's own participant status already asserts that state.
    The offerer's trigger refuses to send one that its status does not support.
-   The CASE_MANAGER refuses whole an offer whose reference is ambiguous, or implies a state that the sender's recorded status does not assert: it records nothing and sends the sender a refusal notice that names what to state or the missing state.
+   The CASE_MANAGER refuses whole an offer whose reference implies a state that the sender's recorded status does not assert: it records nothing and sends the sender a refusal notice that names the missing state.
    A reference never adopts a state for the case.
    The case becomes public, or its exploit public, only through a participant's status claim and the Case Owner's authorization of it (RSH-07-001), with the publication as the evidence of the claim's basis ([ADR-0226](0226-how-an-embargo-ends-is-judged-by-what-made-it-end-and-a-public-state-claim-states-its-basis.md)).
    A `public_not_disclosing` reference implies no state.

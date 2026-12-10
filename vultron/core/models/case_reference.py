@@ -304,6 +304,39 @@ class CaseReference(CoreObject):
         ),
     )
 
+    @model_validator(mode="after")
+    def _states_one_claim(self) -> CaseReference:
+        """Refuse a reference whose tags and visibility state no single
+        claim (CM-34-015): its sender states which claim it means, and no
+        receiver interprets it.  Reads only, never assigns (ARCH-21-004)."""
+        if (reason := ambiguity_of(self)) is not None:
+            raise ValueError(reason)
+        return self
+
+
+def ambiguity_of(reference: CaseReference) -> str | None:
+    """Why *reference* states no single claim, or ``None`` when it does.
+
+    A ``public_not_disclosing`` reference tagged ``exploit`` is ambiguous: a
+    public exploit for this vul would let an adversary reproduce it, and an
+    exploit that is not for this vul has no place in the case.  The reason
+    names the two explicit forms its sender may state instead (CM-34-015).
+    A ``mitigation``, ``signature`` or ``patch`` tag means one thing at every
+    visibility, so only the ``exploit`` tag is checked.  The one source of
+    the reason :class:`CaseReference` raises at construction.
+    """
+    if (
+        reference.visibility is CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
+        and CVE_REFERENCE_TAG_RELS["exploit"] in reference.url.rel
+    ):
+        return (
+            f"case reference '{reference.id_}' is tagged 'exploit' and"
+            " marked 'public_not_disclosing', which states no single claim;"
+            " mark it 'public_disclosing' if it is a public exploit for this"
+            " vul, or drop the 'exploit' tag (CM-34-015, ADR-0228)"
+        )
+    return None
+
 
 def case_reference_from_link(
     link: CaseReferenceLink, *, published: datetime
@@ -338,5 +371,6 @@ __all__ = [
     "CaseReference",
     "CaseReferenceVisibility",
     "CaseReferenceLink",
+    "ambiguity_of",
     "case_reference_from_link",
 ]

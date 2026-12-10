@@ -28,9 +28,8 @@ CASE_MANAGER would decline it (RSH-09):
   :class:`BuildItemUpdateOfferNode` build the offered record from
   ``/offered_fields`` and the case as the store holds it, and publish
   ``/offered_record``; the item update refuses an item the case does not
-  hold (CM-34-008), and the reference one an ambiguous reference or one
-  implying a public state the offerer's own status does not assert
-  (CM-34-016).  A product's are in
+  hold (CM-34-008), and the reference one a reference implying a public
+  state the offerer's own status does not assert (CM-34-016).  A product's are in
   :mod:`vultron.core.behaviors.case.nodes.product_offer_lookups`.
 
 The CASE_MANAGER's decision is refused before anything is sent when it
@@ -75,7 +74,7 @@ from vultron.core.services.case_content_offer import (
 )
 from vultron.core.services.content_offer_admission import require_admissible
 from vultron.core.services.reference_public_state import (
-    reference_refusal_reason,
+    reference_status_conflict,
 )
 from vultron.errors import (
     VultronInvalidStateTransitionError,
@@ -228,11 +227,12 @@ class BuildOfferedItemNode(BuildOfferedRecordNode):
 class BuildOfferedReferenceNode(BuildOfferedRecordNode):
     """Build the new case reference a participant offers (CM-34-003).
 
-    A reference that states no single claim (CM-34-015), or that implies a
-    public state this actor's own status, as its replica records it, does
-    not assert, is refused: the CASE_MANAGER would refuse it whole
-    (CM-34-016, CM-34-017).  The reason names what to state instead or each
-    missing state (:func:`reference_refusal_reason`).
+    An ambiguous reference fails to construct, so the build refuses it
+    with the reason :class:`CaseReference` gives (CM-34-015).  One that
+    implies a public state this actor's own status, as its replica records
+    it, does not assert is refused too: the CASE_MANAGER would refuse it
+    whole (CM-34-016, CM-34-017).  The reason names each missing state
+    (:func:`reference_status_conflict`).
     """
 
     def _build(
@@ -248,7 +248,7 @@ class BuildOfferedReferenceNode(BuildOfferedRecordNode):
             "case reference is not valid",
             {**fields, **self._authored(case, at)},
         )
-        reason = reference_refusal_reason(
+        reason = reference_status_conflict(
             reference,
             listed_participant_record(case, self.datalayer, self.actor_id),
             self.actor_id,

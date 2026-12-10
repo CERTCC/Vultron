@@ -14,16 +14,20 @@
 
 A ``public_disclosing`` reference implies public awareness (P), and one
 tagged ``exploit`` a public exploit (X) too; a ``public_not_disclosing``
-reference tagged ``exploit`` states no single claim (CM-34-015).  The
-offerer's trigger refuses to send an ambiguous reference or one its own
-status does not support (CM-34-016), and the CASE_MANAGER refuses such an
-offer whole, recording nothing and answering only with the refusal notice
-that names what to state or the missing state (CM-34-017).  An admitted
+reference tagged ``exploit`` states no single claim, so it fails to
+construct (CM-34-015).  The offerer's trigger refuses to send an ambiguous
+reference or one its own status does not support (CM-34-016), and the
+CASE_MANAGER refuses whole an offer its sender's status does not support,
+recording nothing and answering only with the refusal notice that names the
+missing state (CM-34-017).  The 422s for an ambiguous one are tested in
+``test/adapters/driving/fastapi/routers/test_actors.py`` (the inbox) and
+``test_trigger_content_offer.py`` beside it (the trigger).  An admitted
 reference changes no case state: the case becomes public only through an
 authorized status claim (RSH-07-001, ADR-0228).
 """
 
 import pytest
+from pydantic import ValidationError
 
 from test.support.content_offer import (
     CASE_ID,
@@ -64,7 +68,7 @@ from vultron.core.services.case_content import attach_case_content
 from vultron.core.services.reference_public_state import (
     asserted_public_signals,
     implied_public_signals,
-    reference_refusal_reason,
+    reference_status_conflict,
 )
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
@@ -127,9 +131,9 @@ _AGREEMENTS = [
 #: forms its sender may state instead.
 _AMBIGUITY_REMEDIES = ("mark it 'public_disclosing'", "drop the 'exploit' tag")
 
-#: The offerer's reported P/X/A when it offers an ambiguous reference: no
-#: status, one asserting nothing, and one asserting every public state, so
-#: the refusal is shown not to depend on the status.
+#: The offerer's reported P/X/A when it tries to offer an ambiguous
+#: reference: no status, one asserting nothing, and one asserting every
+#: public state, so the refusal is shown not to depend on the status.
 _ANY_STATUS = pytest.mark.parametrize(
     "pxa", [None, CS_pxa.pxa, CS_pxa.PXA], ids=str
 )
@@ -302,7 +306,9 @@ def test_a_missing_participant_record_is_a_wiring_fault() -> None:
     """Both callers check the sender's standing first, so no record is a
     composition fault, never a status that asserts nothing."""
     with pytest.raises(VultronWiringError, match="no participant record"):
-        reference_refusal_reason(_reference(_DISCLOSING, []), None, OFFERER_ID)
+        reference_status_conflict(
+            _reference(_DISCLOSING, []), None, OFFERER_ID
+        )
 
 
 @pytest.mark.spec("CM-34-017")
@@ -323,14 +329,39 @@ def test_the_case_manager_holds_an_offer_its_senders_status_supports(
     assert answers(manager) == []
 
 
+@pytest.mark.spec("CM-34-015")
+@pytest.mark.parametrize(
+    "rel", [[_EXPLOIT], [_EXPLOIT, _PATCH]], ids=["exploit", "exploit-patch"]
+)
+def test_an_ambiguous_reference_fails_to_construct(rel: list[str]) -> None:
+    """A ``public_not_disclosing`` reference tagged ``exploit`` is invalid
+    at construction, and the reason names the two explicit forms."""
+    with pytest.raises(ValidationError) as exc_info:
+        _reference(_NOT_DISCLOSING, rel)
+
+    message = str(exc_info.value)
+    for remedy in _AMBIGUITY_REMEDIES:
+        assert remedy in message, message
+
+
+@pytest.mark.spec("CM-34-015")
+def test_assigning_the_ambiguous_form_is_refused() -> None:
+    """Assignment re-validates, so a valid reference cannot be turned into
+    the ambiguous form after construction (CM-27-001)."""
+    reference = _reference(_DISCLOSING, [_EXPLOIT])
+
+    with pytest.raises(ValidationError, match="no single claim"):
+        reference.visibility = _NOT_DISCLOSING
+
+
 @pytest.mark.spec("CM-34-016")
 @_ANY_STATUS
 def test_the_trigger_refuses_an_ambiguous_reference(
     pxa: CS_pxa | None,
 ) -> None:
-    """A ``public_not_disclosing`` reference tagged ``exploit`` is refused
-    whatever its sender's status, and the reason names what to state
-    instead (CM-34-015)."""
+    """The trigger cannot build the reference, whatever its sender's
+    status, so it refuses before anything is queued, with the reason the
+    model gives (CM-34-015)."""
     offerer, _ = _stores(pxa)
 
     with pytest.raises(VultronValidationError) as exc_info:
@@ -340,43 +371,6 @@ def test_the_trigger_refuses_an_ambiguous_reference(
     for remedy in _AMBIGUITY_REMEDIES:
         assert remedy in message, message
     assert offerer.outbox_list() == []
-
-
-@pytest.mark.spec("CM-34-017")
-@_ANY_STATUS
-def test_the_case_manager_refuses_whole_an_ambiguous_offer(
-    pxa: CS_pxa | None,
-) -> None:
-    """No ledger entry, no ``Accept`` or ``Reject``, and one refusal notice
-    naming the two explicit forms, whatever the sender's status."""
-    _, manager = _stores(pxa)
-    offer = offer_of(REFERENCE, record=_reference(_NOT_DISCLOSING, [_EXPLOIT]))
-
-    result = deliver(manager, REFERENCE, offer)
-
-    assert result.disposition is HandlerDisposition.REFUSED
-    assert semantic_types(manager) == []
-    assert listed(manager, REFERENCE) == []
-    (notice,) = answers(manager)
-    for remedy in _AMBIGUITY_REMEDIES:
-        assert_refusal_notice(
-            manager,
-            manager=CASE_MANAGER_ID,
-            refused_id=offer.id_,
-            asserter=OFFERER_ID,
-            reason=remedy,
-            case_id=CASE_ID,
-        )
-    for state in _MISSING.values():
-        assert state not in notice["summary"]
-
-
-@pytest.mark.spec("CM-34-015")
-def test_an_ambiguous_reference_implies_no_reading() -> None:
-    """Asked what an ambiguous reference implies, the reading raises rather
-    than pick one of its meanings."""
-    with pytest.raises(VultronValidationError, match="no single claim"):
-        implied_public_signals(_reference(_NOT_DISCLOSING, [_EXPLOIT]))
 
 
 @pytest.mark.spec("CM-34-018")

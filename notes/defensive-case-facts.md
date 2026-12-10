@@ -79,12 +79,12 @@ The rest is not built yet.
   only that a product has a problem does not, by itself, disclose it. Reason: an
   embargo torn down on a rumor is a cost of its own (ADR-0228).
 - **A reference states its claim explicitly; a combination with no single meaning
-  is refused, never interpreted.** A `public_not_disclosing` reference tagged
-  `exploit` is refused whole, and the reason tells the sender to mark it
-  `public_disclosing` or drop the tag; `mitigation`, `signature` and `patch` mean
-  one thing at every visibility. Reason: two receivers can read an ambiguous
-  claim two ways; the maintainer ruled that references be declarative (PR #7275,
-  ADR-0228).
+  is invalid at creation, never interpreted.** A `public_not_disclosing` reference
+  tagged `exploit` fails to construct, so the trigger refuses it and the inbox
+  answers 422; the reason tells the sender to mark it `public_disclosing` or drop
+  the tag. `mitigation`, `signature` and `patch` mean one thing at every
+  visibility. Reason: two receivers can read an ambiguous claim two ways, and the
+  maintainer wanted the error at object creation (PR #7275, ADR-0228).
 - **A reference that implies a public state agrees with its sender's own status.**
   A disclosing reference implies P, and a disclosing `exploit` reference X too;
   the sender's trigger refuses one its status does not assert, and the
