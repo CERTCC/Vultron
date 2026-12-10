@@ -98,6 +98,7 @@ from vultron.measure.advice.premises import (
     TAKEN_AS_GIVEN,
     Premise,
     asserted_goals,
+    given_text,
 )
 from vultron.measure.advice.views import (
     COORDINATOR_ROLES,
@@ -127,6 +128,7 @@ __all__ = [
     "Premise",
     "TAKEN_AS_GIVEN",
     "asserted_goals",
+    "given_text",
     "Group",
     "HindsightMark",
     "LIKELY_ABOVE",

@@ -24,7 +24,8 @@ what the step did to each desideratum of the case, with the judgment's own
 moves (SHD-09-026):
 
 * **gained**: the desiderata it met or improved the odds of, a move to a
-  higher zone (:attr:`~vultron.measure.advice.OptionJudgment.gains`);
+  higher zone, or is taken as given to advance under a premise (ADR-0240,
+  :attr:`~vultron.measure.advice.OptionJudgment.gains`);
 * **lost**: the desiderata it broke or raised the risk to, a move to a
   lower zone (:attr:`~vultron.measure.advice.OptionJudgment.gives_up`).
 
@@ -135,6 +136,11 @@ class GoalChange(BaseModel):
             raise ValueError(
                 f"a desideratum that is {self.after} has no zone or mark"
             )
+        if not in_play and self.premise is not None:
+            raise ValueError(
+                f"a desideratum that is {self.after} is taken as given"
+                " under no premise: only an in-play one has odds left"
+            )
         return self
 
     @classmethod
@@ -206,7 +212,8 @@ class StepGoals(BaseModel):
         verdict: Beaten or not beaten.
         beaten_by: Each open option that beat it, in the advice's order;
             empty exactly when it is not beaten.
-        gained: The desiderata it met or improved the odds of.
+        gained: The desiderata it met or improved the odds of, or is taken
+            as given to advance under a premise.
         lost: The desiderata it broke or raised the risk to.
     """
 

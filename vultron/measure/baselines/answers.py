@@ -39,8 +39,9 @@ the rows of the other participants, the Case Owner's row for a revision
 step, :attr:`~.joint.EventKind.REVISION_SETTLED`), and a row for the embargo
 in force.  A walk with such a row, and with the steps that answer it,
 reaches the joint model's events in the same order with the same chances,
-so every desideratum reads as it does without it: an answer on such a row
-leaves every desideratum as it was.
+so every desideratum reads as it does without it: the walk reads an answer
+on such a row as moving nothing.  What it leaves out of an agreement, case
+advice takes as given (:mod:`vultron.measure.advice.premises`, SHD-03-029).
 
 Two simplifications keep the walk the joint model wherever it holds no row:
 

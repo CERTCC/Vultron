@@ -28,13 +28,12 @@ from fractions import Fraction
 from typing import NamedTuple
 
 from vultron.measure.advice import (
-    PREMISE_TEXT,
-    TAKEN_AS_GIVEN,
     CaseJudgment,
     Concern,
     GoalJudgment,
     NeededEvent,
     OptionJudgment,
+    given_text,
 )
 from vultron.measure.baselines import Desideratum
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
@@ -120,7 +119,7 @@ def change_text(goal: GoalJudgment) -> str:
     moved = "" if goal.move is None else goal.move.value
     if goal.premise is None:
         return moved
-    given = f"{TAKEN_AS_GIVEN}: {PREMISE_TEXT[goal.premise]}"
+    given = given_text(goal.premise)
     return given if not moved else f"{moved}; {given}"
 
 

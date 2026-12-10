@@ -17,6 +17,7 @@ grade (#6672, ADR-0235)."""
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from test.shadow.dashboard.view._support import NAMES, VENDOR, narrative_line
 from test.shadow.wording import MARK_ICONS
@@ -24,11 +25,10 @@ from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
 from vultron.measure.advice import (
-    PREMISE_TEXT,
-    TAKEN_AS_GIVEN,
     HindsightMark,
     NarrativeMark,
     Premise,
+    given_text,
 )
 from vultron.measure.advice.goals import Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
@@ -308,6 +308,13 @@ def test_a_change_taken_as_given_names_its_premise_in_full() -> None:
     )
     text = view.goal_change_text(change, NAMES)
     assert text.endswith(
-        f"; {TAKEN_AS_GIVEN}:"
-        f" {PREMISE_TEXT[Premise.EMBARGO_LOWERS_PUBLICATION]})"
+        f"; {given_text(Premise.EMBARGO_LOWERS_PUBLICATION)})"
     )
+
+
+def test_a_change_off_play_is_taken_as_given_under_no_premise() -> None:
+    """Only an in-play desideratum has odds left to take as given."""
+    with pytest.raises(ValidationError, match="taken as given"):
+        GoalChange.model_validate(
+            _MET.model_dump() | {"premise": Premise.EMBARGO_LOWERS_PUBLICATION}
+        )

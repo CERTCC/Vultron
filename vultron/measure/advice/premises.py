@@ -36,10 +36,12 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from enum import StrEnum
+from functools import cache
 from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
+from vultron.measure.baselines import Desideratum, desideratum_by_notation
 from vultron.measure.standing import DesideratumStatus
 from vultron.measure.standing.options import PECOption
 
@@ -79,6 +81,24 @@ D_BEFORE_P = r"$\evD \prec \evP$"
 """The fix deployed before public awareness."""
 
 
+def given_text(premise: Premise) -> str:
+    """How a page says a desideratum is taken as given under *premise*:
+    ``taken as given:`` and the premise in full words (ADR-0240)."""
+    return f"{TAKEN_AS_GIVEN}: {PREMISE_TEXT[premise]}"
+
+
+@cache
+def _agreement_goals(frees_start: bool) -> frozenset[Desideratum]:
+    """The desiderata an agreement asserts: ``D ≺ P``, and ``E ≺ P`` unless
+    *frees_start*.
+
+    Raises:
+        ValueError: the catalog holds no desideratum printed as either.
+    """
+    names = (D_BEFORE_P,) if frees_start else (D_BEFORE_P, E_BEFORE_P)
+    return frozenset(desideratum_by_notation(n) for n in names)
+
+
 def asserted_goals(
     option: Option, goals: Sequence[GoalJudgment], *, frees_start: bool
 ) -> tuple[GoalJudgment, ...]:
@@ -90,16 +110,22 @@ def asserted_goals(
     proposal and shows ``E ≺ P`` itself.  Only an in-play desideratum is
     asserted: a met or broken one has no odds left to take as given.  Any
     other option asserts nothing.
+
+    A premise stands over the walk's own move: a desideratum taken as given
+    advances and is never harmed, even where the walk reads a fall
+    (:attr:`.GoalJudgment.harms`), and it keeps the walk's zone in the
+    comparison (:attr:`.GoalJudgment.compared`), so an option the walk
+    puts in a higher zone still ranks above it there.
     """
     if not (
         isinstance(option, PECOption) and option.trigger is PEC_Trigger.AGREE
     ):
         return tuple(goals)
-    named = {D_BEFORE_P} if frees_start else {D_BEFORE_P, E_BEFORE_P}
+    named = _agreement_goals(frees_start)
     premise = Premise.EMBARGO_LOWERS_PUBLICATION
     return tuple(
         replace(goal, premise=premise)
-        if goal.key.desideratum.notation in named
+        if goal.key.desideratum in named
         and goal.state is DesideratumStatus.IN_PLAY
         else goal
         for goal in goals
@@ -113,4 +139,5 @@ __all__ = [
     "TAKEN_AS_GIVEN",
     "Premise",
     "asserted_goals",
+    "given_text",
 ]

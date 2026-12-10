@@ -15,6 +15,8 @@
 
 from __future__ import annotations
 
+from fractions import Fraction
+
 import pytest
 
 from test.measure.history.builders import (
@@ -36,6 +38,7 @@ from vultron.measure.advice import (
     ControllerKind,
     GoalJudgment,
     Mark,
+    Move,
     OptionJudgment,
     Premise,
     beats,
@@ -57,6 +60,7 @@ from vultron.measure.advice.hindsight import (
     recorded_answers,
 )
 from vultron.measure.advice.hindsight.taken import Machine, machine_of
+from vultron.measure.advice.premises import D_BEFORE_P, E_BEFORE_P
 from vultron.measure.baselines import EventKind
 from vultron.measure.history import ReachedState, derive_case
 from vultron.measure.standing import (
@@ -70,8 +74,6 @@ from vultron.measure.standing import (
 )
 
 _S = EmbargoConsentState
-_E_BEFORE_P = r"$\evE \prec \evP$"
-_D_BEFORE_P = r"$\evD \prec \evP$"
 
 
 def _proposed_ledger() -> Ledger:
@@ -243,8 +245,8 @@ def test_an_owner_answer_that_lets_the_embargo_start_raises_an_embargo_goal(
     """The Case Owner's agreement keeps the proposal free to start, so the
     embargo starting before public awareness rises above its chance value,
     which counts the chance the Case Owner declines; its decline lowers it."""
-    agree = _goal(_answer(proposed, OWNER, PEC_Trigger.AGREE), _E_BEFORE_P)
-    decline = _goal(_answer(proposed, OWNER, PEC_Trigger.DECLINE), _E_BEFORE_P)
+    agree = _goal(_answer(proposed, OWNER, PEC_Trigger.AGREE), E_BEFORE_P)
+    decline = _goal(_answer(proposed, OWNER, PEC_Trigger.DECLINE), E_BEFORE_P)
     assert agree.mark in (Mark.UP, Mark.JUMP_UP)
     assert agree.likelihood is not None
     assert agree.chance is not None
@@ -262,14 +264,14 @@ def test_any_agreement_beats_a_decline_on_the_embargo_goals(
     ADR-0240's first premise; its decline binds no one and moves nothing."""
     agree = _answer(proposed, VENDOR, PEC_Trigger.AGREE)
     decline = _answer(proposed, VENDOR, PEC_Trigger.DECLINE)
-    for notation in _E_BEFORE_P, _D_BEFORE_P:
+    for notation in E_BEFORE_P, D_BEFORE_P:
         goal = _goal(agree, notation)
         assert goal.premise is Premise.EMBARGO_LOWERS_PUBLICATION
         assert goal.advances
         assert not goal.harms
     assert {g.key.desideratum.notation for g in agree.gains} == {
-        _E_BEFORE_P,
-        _D_BEFORE_P,
+        E_BEFORE_P,
+        D_BEFORE_P,
     }
     assert not agree.gives_up
     assert all(g.premise is None for g in decline.goals)
@@ -287,8 +289,8 @@ def test_the_owners_agreement_keeps_the_walks_embargo_goal(
     embargo goal (MSM-07-037), so only the fix deployed before public is
     taken as given; the walk's own reading is kept."""
     agree = _answer(proposed, OWNER, PEC_Trigger.AGREE)
-    assert _goal(agree, _E_BEFORE_P).premise is None
-    deployed = _goal(agree, _D_BEFORE_P)
+    assert _goal(agree, E_BEFORE_P).premise is None
+    deployed = _goal(agree, D_BEFORE_P)
     assert deployed.premise is Premise.EMBARGO_LOWERS_PUBLICATION
     decline = _answer(proposed, OWNER, PEC_Trigger.DECLINE)
     assert all(g.premise is None for g in decline.goals)
@@ -307,6 +309,36 @@ def test_a_premise_is_asserted_only_on_a_goal_in_play() -> None:
     assert PREMISE_TEXT[Premise.EMBARGO_LOWERS_PUBLICATION].startswith(
         "An embargo makes publication less likely"
     )
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_a_premise_stands_over_a_fall_the_walk_reads_and_keeps_its_zone() -> (
+    None
+):
+    """A goal taken as given advances and is not harmed even where the walk
+    reads a fall, and it keeps the walk's lower zone in the comparison."""
+    key = case_desiderata(1)[0]
+    fell = GoalJudgment(
+        key,
+        DesideratumStatus.IN_PLAY,
+        DesideratumStatus.IN_PLAY,
+        likelihood=Fraction(1, 2),
+        chance=Fraction(9, 10),
+        premise=Premise.EMBARGO_LOWERS_PUBLICATION,
+    )
+    assert fell.move is Move.RAISES_RISK
+    assert fell.advances
+    assert not fell.harms
+    held = GoalJudgment(
+        key,
+        DesideratumStatus.IN_PLAY,
+        DesideratumStatus.IN_PLAY,
+        likelihood=Fraction(9, 10),
+        chance=Fraction(9, 10),
+    )
+    assert fell.compared is not None
+    assert held.compared is not None
+    assert held.compared > fell.compared
 
 
 @pytest.mark.spec("SHD-03-028")
@@ -365,7 +397,7 @@ def test_an_owners_own_answer_to_an_open_invite_is_graded() -> None:
     assert isinstance(mark.option, PECOption)
     assert mark.option.participant == OWNER
     assert mark.goals is not None
-    assert _E_BEFORE_P not in {g.desideratum for g in mark.goals.lost}
+    assert E_BEFORE_P not in {g.desideratum for g in mark.goals.lost}
 
 
 @pytest.mark.spec("SHD-09-031")

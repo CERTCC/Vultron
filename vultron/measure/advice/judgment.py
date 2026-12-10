@@ -179,14 +179,16 @@ def is_no_harm(judgment: OptionJudgment) -> bool:
     odds, and breaks none and raises the risk to none (SHD-03-011).
 
     A move inside a zone keeps its ``+`` or ``−`` mark but is neither gain
-    nor harm, so the no-harm test reads zones, as :func:`beats` does.
+    nor harm, so the no-harm test reads zones, as :func:`beats` does; a
+    desideratum taken as given under a premise is a gain (ADR-0240).
     """
     return bool(judgment.gains) and not judgment.gives_up
 
 
 def is_neutral(judgment: OptionJudgment) -> bool:
     """Whether the option moves no desideratum of the case to another state
-    or zone (:attr:`.GoalJudgment.moves`, SHD-03-011).
+    or zone, and is taken as given to advance none
+    (:attr:`.GoalJudgment.moves`, SHD-03-011).
 
     It changes nothing the advice judges; it may still change the case, and
     a ``+`` or ``−`` mark inside a zone still shows.

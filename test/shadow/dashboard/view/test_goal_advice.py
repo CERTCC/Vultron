@@ -8,6 +8,7 @@ Spec: SHD-03-011, SHD-03-012, SHD-03-018, SHD-03-020 to SHD-03-023.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
@@ -32,7 +33,6 @@ from vultron.measure.advice import (
     GROUP_ORDER,
     LOSING_MOVES,
     NOBODY,
-    PREMISE_TEXT,
     TAKEN_AS_GIVEN,
     CaseGoals,
     Concern,
@@ -41,7 +41,9 @@ from vultron.measure.advice import (
     Move,
     OptionJudgment,
     Premise,
+    case_desiderata,
     case_goals,
+    given_text,
     vendor_controller,
 )
 from vultron.measure.baselines import (
@@ -59,6 +61,7 @@ from vultron.measure.standing import (
 )
 from vultron.shadow.dashboard.view import goal_advice as gv
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
+from vultron.shadow.dashboard.view.goal_advice.rows import change_text
 from vultron.shadow.dashboard.view.goal_advice.text import GIVE_UP_LEADS
 
 NAMES = {OWNER: "Owner", VENDOR: "Vendor A", VENDOR_2: "Vendor B"}
@@ -410,9 +413,7 @@ def test_an_agreement_shows_its_premise_in_full_words() -> None:
         for j in goals.judgments
         if isinstance(j.option, PECOption) and j.option.participant == VENDOR
     }
-    given = (
-        f"{TAKEN_AS_GIVEN}: {PREMISE_TEXT[Premise.EMBARGO_LOWERS_PUBLICATION]}"
-    )
+    given = given_text(Premise.EMBARGO_LOWERS_PUBLICATION)
     agreed = [
         r["Change"] for r in gv.goal_rows(by_trigger[PEC_Trigger.AGREE], names)
     ]
@@ -422,6 +423,25 @@ def test_an_agreement_shows_its_premise_in_full_words() -> None:
     ]
     assert sum(given in str(c) for c in agreed) == 2
     assert not any(TAKEN_AS_GIVEN in str(c) for c in declined)
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_a_walk_move_and_a_premise_are_both_shown() -> None:
+    """A goal the walk moves and an option is also taken as given to
+    advance shows the walk's move, then the premise in full words."""
+    goal = GoalJudgment(
+        case_desiderata(1)[0],
+        DesideratumStatus.IN_PLAY,
+        DesideratumStatus.IN_PLAY,
+        likelihood=Fraction(9, 10),
+        chance=Fraction(1, 2),
+        premise=Premise.EMBARGO_LOWERS_PUBLICATION,
+    )
+    assert change_text(goal) == (
+        f"{Move.IMPROVES_ODDS.value};"
+        f" {given_text(Premise.EMBARGO_LOWERS_PUBLICATION)}"
+    )
+    assert change_text(replace(goal, premise=None)) == Move.IMPROVES_ODDS.value
 
 
 def test_a_notice_names_the_vendor_it_reaches() -> None:

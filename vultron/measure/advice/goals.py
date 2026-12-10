@@ -284,8 +284,8 @@ class GoalJudgment:
 
     @property
     def moves(self) -> bool:
-        """Whether the option moves it to another state or zone
-        (SHD-03-011).
+        """Whether the option moves it to another state or zone, or is taken
+        as given to advance it under a :attr:`premise` (SHD-03-011).
 
         A change inside its zone is marked ``+`` or ``−`` but moves it
         nowhere.
@@ -309,7 +309,8 @@ class GoalJudgment:
     def harms(self) -> bool:
         """Whether the option breaks it or raises the risk to it
         (:attr:`move`, SHD-03-011); never when it is taken as given to
-        advance it under a :attr:`premise`.
+        advance it under a :attr:`premise`, even where the walk reads a
+        fall (:func:`.premises.asserted_goals`).
 
         A fall inside its zone is marked ``−`` but is no harm.
         """

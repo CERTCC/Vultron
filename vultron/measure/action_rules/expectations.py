@@ -24,7 +24,8 @@ every desideratum of the case, and reads each desideratum the rule names:
 
 * a named desideratum still **in play** where the case stands is checked: the
   option passes it when it meets it or moves it to a higher zone
-  (:attr:`~vultron.measure.advice.GoalJudgment.advances`), so the check reads
+  (:attr:`~vultron.measure.advice.GoalJudgment.move`, never a premise case
+  advice takes as given, ADR-0240), so the check reads
   zones, as *beats* ranks them and the no-harm test reads a fall: a ``+``
   inside a zone keeps its mark but does not pass;
 * a named desideratum already met, broken or no longer applying there is
