@@ -41,7 +41,7 @@ Read on 2026-12-09. Text in quotation marks is copied from the source.
 | CRA | Regulation (EU) 2024/2847, OJ L 20.11.2024, <https://eur-lex.europa.eu/eli/reg/2024/2847/oj> | Binding |
 | DR 2026/881 | Commission Delegated Regulation (EU) 2026/881 of 11 December 2025, OJ L 20.4.2026, <https://eur-lex.europa.eu/legal-content/EN/TXT/?uri=CELEX:32026R0881> | Binding |
 | NIS2 | Directive (EU) 2022/2555, <https://eur-lex.europa.eu/eli/dir/2022/2555/oj> | Binding (via national law) |
-| Guidance | Commission guidance on the application of the CRA, C/2026/6013, OJ C 17.11.2026, linked from <https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation> | Not binding |
+| Guidance | Commission guidance on the application of the CRA, C/2026/6013, OJ C 17.11.2026, <http://data.europa.eu/eli/C/2026/6013/oj> (PDF: <https://ec.europa.eu/newsroom/dae/redirection/document/131455>), linked from <https://digital-strategy.ec.europa.eu/en/library/commission-publishes-new-guidance-support-timely-cyber-resilience-act-implementation> | Not binding |
 | Commission FAQ | "FAQs on the Cyber Resilience Act", version 1.4 of 04/09/2026, <https://ec.europa.eu/newsroom/dae/redirection/document/122331> | Not binding; says it is not the Commission's official position |
 | Commission page | "CRA reporting obligations", last updated 23 November 2026, <https://digital-strategy.ec.europa.eu/en/policies/cra-reporting> | Not binding |
 | ENISA SRP pages | <https://www.enisa.europa.eu/topics/product-security/single-reporting-platform-srp>: FAQ, SRP Glossary v1.7 (27 November 2026), PEC guidance (10 September 2026), list of CSIRTs designated as coordinators (10 September 2026) | Not binding |
@@ -420,9 +420,11 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
   - No implementing act under CRA Art. 14(10) on notification format and
     procedures was found (see the correction above).
   - The SRP does not take voluntary notifications yet (ENISA FAQ 4).
-  - The Commission's guidance page refers to a "Digital Omnibus published in
-    November 2025". These findings do not establish whether that proposal
-    changes Article 14 or the SRP route. The Commission's CRA reporting page
+  - The Commission's page announcing the guidance refers to a "Digital Omnibus
+    published in November 2025"; the guidance itself does not mention it (its
+    footnote 2 cites only the 2026 work programme, CELEX 52025DC0870). These
+    findings do not establish whether that proposal changes Article 14 or the SRP
+    route. The Commission's CRA reporting page
     (updated 23 November 2026) does not mention it, and the crosswalk pages say
     its effect was not established; a follow-up that relies on Article 14 as read
     here checks the Omnibus first.
