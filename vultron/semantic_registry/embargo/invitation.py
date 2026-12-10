@@ -21,7 +21,8 @@ from vultron.core.models.events.embargo import (
     RejectInviteToEmbargoOnCaseReceivedEvent,
     UndoInviteToEmbargoOnCaseReceivedEvent,
 )
-from vultron.core.states.em import EM
+from vultron.core.states.em import EM, EM_Trigger
+from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.core.use_cases.received.embargo import (
     AcceptInviteToEmbargoOnCaseReceivedUseCase,
     InviteToEmbargoOnCaseReceivedUseCase,
@@ -29,11 +30,13 @@ from vultron.core.use_cases.received.embargo import (
 )
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     HowToGuide,
     MessagePage,
     Occasion,
     ProtocolShorthand,
     StateContext,
+    WhoseState,
 )
 from vultron.wire.as2.extractor import (
     AcceptInviteToEmbargoOnCasePattern,
@@ -64,6 +67,14 @@ ENTRIES: list[SemanticEntry] = [
                     "active embargo"
                 ),
                 anchor="embargo-proposal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.PROPOSE, whose=WhoseState.CASE
+                    ),
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Proposes embargo terms, such as an end date and time."
@@ -85,6 +96,14 @@ ENTRIES: list[SemanticEntry] = [
                     "embargo"
                 ),
                 anchor="embargo-revision-proposal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.PROPOSE, whose=WhoseState.CASE
+                    ),
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 description=(
                     "Proposes a revision to the terms of the active embargo. "
@@ -108,6 +127,11 @@ ENTRIES: list[SemanticEntry] = [
                     "terms another Participant proposed"
                 ),
                 anchor="relay-embargo-proposal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.INVITE, whose=WhoseState.RECEIVER
+                    ),
+                ),
                 addressee=AddresseeSide.PARTICIPANT,
                 heading="Ask a participant about proposed embargo terms",
                 description=(
@@ -143,6 +167,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Participant agrees to proposed embargo terms",
                 anchor="agree-to-embargo-proposal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Agree to proposed embargo terms",
                 description=(
@@ -157,6 +186,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Participant agrees to a proposed embargo revision",
                 anchor="agree-to-embargo-revision",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Agree to an embargo revision",
                 description=(
@@ -186,6 +220,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Participant refuses proposed embargo terms",
                 anchor="refuse-embargo-proposal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.DECLINE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Refuse proposed embargo terms",
                 description=(
@@ -200,6 +239,11 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="a Participant refuses a proposed embargo revision",
                 anchor="refuse-embargo-revision",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.DECLINE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Refuse an embargo revision",
                 description=(
@@ -217,6 +261,11 @@ ENTRIES: list[SemanticEntry] = [
                     "or attacks are observed"
                 ),
                 anchor="abandon-embargo-proposal",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=EM_Trigger.REJECT, whose=WhoseState.CASE
+                    ),
+                ),
                 addressee=AddresseeSide.PARTICIPANT,
                 heading="Abandon embargo proposal",
                 description=(

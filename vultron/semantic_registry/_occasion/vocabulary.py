@@ -98,6 +98,13 @@ class ProtocolShorthand(StrEnum):
         return _FORMAL_NAMES[self]
 
     @property
+    def is_acknowledgment_or_error(self) -> bool:
+        """True for an acknowledgment (``RK``, ``EK``, ``CK``, ``GK``) or an
+        error (``RE``, ``EE``, ``CE``, ``GE``): a reply that moves no state
+        machine (MSM-08-012)."""
+        return self.value[1] in ("K", "E")
+
+    @property
     def formal_section(self) -> str:
         """The anchor of the ``formal_protocol/messages.md`` section that
         defines this message's family, e.g. ``"cs-message-types"``."""

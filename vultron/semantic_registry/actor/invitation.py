@@ -25,6 +25,9 @@ from vultron.core.models.events.actor import (
     TentativeRejectInviteActorToFullCaseReceivedEvent,
 )
 from vultron.core.models.events.base import MessageSemantics
+from vultron.core.states.cs import VF_Trigger
+from vultron.core.states.participant_embargo_consent import PEC_Trigger
+from vultron.core.states.rm import RM_Trigger
 from vultron.core.use_cases.received.actor import (
     AcceptInviteActorToCaseReceivedUseCase,
     AcceptInviteActorToFullCaseReceivedUseCase,
@@ -37,10 +40,12 @@ from vultron.core.use_cases.received.actor import (
 )
 from vultron.semantic_registry._entry import SemanticEntry
 from vultron.semantic_registry._occasion import (
+    DeclaredTransition,
     HowToGuide,
     MessagePage,
     Occasion,
     ProtocolShorthand,
+    WhoseState,
 )
 from vultron.wire.as2.extractor import (
     AcceptInviteActorToCasePattern,
@@ -78,6 +83,14 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="the CASE_MANAGER invites an actor to join the case",
                 anchor="invite-actor-to-case",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.RECEIVE, whose=WhoseState.RECEIVER
+                    ),
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.INVITE, whose=WhoseState.RECEIVER
+                    ),
+                ),
                 addressee=AddresseeSide.PARTICIPANT,
                 heading="Invite actor to case",
                 description=(
@@ -118,6 +131,14 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="an invited actor agrees to join the case",
                 anchor="accept-invite-to-case",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                    DeclaredTransition(
+                        trigger=VF_Trigger.V, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Accept invite to case",
                 description=(
@@ -142,6 +163,17 @@ ENTRIES: list[SemanticEntry] = [
             Occasion(
                 when="an invited actor declines to join the case",
                 anchor="reject-invite-to-case",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.CLOSE, whose=WhoseState.SENDER
+                    ),
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.DECLINE, whose=WhoseState.SENDER
+                    ),
+                    DeclaredTransition(
+                        trigger=VF_Trigger.V, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Reject invite to case",
                 description=(
@@ -197,6 +229,14 @@ ENTRIES: list[SemanticEntry] = [
                     " valid"
                 ),
                 anchor="accept-full-case-invite",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.VALIDATE, whose=WhoseState.SENDER
+                    ),
+                    DeclaredTransition(
+                        trigger=PEC_Trigger.AGREE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Accept Full-Case Invite",
                 description=(
@@ -225,6 +265,11 @@ ENTRIES: list[SemanticEntry] = [
                     " invalid"
                 ),
                 anchor="tentatively-reject-full-case-invite",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.INVALIDATE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Tentatively reject Full-Case Invite",
                 description=(
@@ -252,6 +297,11 @@ ENTRIES: list[SemanticEntry] = [
                     "a Participant asked by a Full-Case Invite closes the case"
                 ),
                 anchor="reject-full-case-invite",
+                transitions=(
+                    DeclaredTransition(
+                        trigger=RM_Trigger.CLOSE, whose=WhoseState.SENDER
+                    ),
+                ),
                 addressee=AddresseeSide.CASE_MANAGER,
                 heading="Reject Full-Case Invite",
                 description=(
