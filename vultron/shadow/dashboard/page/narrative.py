@@ -46,7 +46,7 @@ HINDSIGHT_NOTE = (
     " open just before it, desideratum by desideratum: ⭐ not beaten when no"
     " open option beat it, ⚠️ beaten when one did. 👎 bad is a participant's"
     " own deliberate publication while an embargo it had agreed to was in"
-    " force. ➖ no change is an entry that changes no state, 🎲 chance an"
+    " force. ➖ neutral is an entry that changes no state, 🎲 chance an"
     " event no participant of the case chose under an embargo it agreed to,"
     " and 🔘 not graded a state change the case advice does not grade; the"
     " Hindsight note says why. Hindsight goals names each option that beat"

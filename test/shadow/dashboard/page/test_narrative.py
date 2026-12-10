@@ -53,7 +53,7 @@ def test_each_narrative_line_carries_its_hindsight_mark(
     assert set(marks) <= labels
     assert "⭐ not beaten" in marks
     assert "🔘 not graded" in marks
-    assert "➖ no change" in marks
+    assert "➖ neutral" in marks
     notes = narrative[view.HINDSIGHT_NOTE_COLUMN].tolist()
     assert all(
         note

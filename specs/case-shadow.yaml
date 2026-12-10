@@ -1958,14 +1958,14 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A step that takes an option that keeps every state MUST be marked no
-      change.
+      A step that takes an option that keeps every state MUST be marked
+      neutral.
     rationale: >-
       An option such as a second embargo proposal moves no state: it is advice,
       not a step.
     verification: >-
-      `test/measure/advice/test_hindsight.py::test_an_option_that_keeps_every_state_is_no_change`
-      asserts the no-change mark.
+      `test/measure/advice/test_hindsight.py::test_an_option_that_keeps_every_state_is_neutral`
+      asserts the neutral mark.
     stories:
     - story_2026_105
   - id: SHD-09-010
@@ -1973,14 +1973,14 @@ groups:
     kind: project
     statement: >-
       An entry that changes no state and no participant's embargo consent MUST
-      be marked no change.
+      be marked neutral.
     rationale: >-
       An entry such as a note moves no state, so no option graded it.
     verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_no_state_is_no_change_and_reads_no_point`
-      asserts the no-change mark and its note, and
-      `test/measure/advice/test_hindsight_chance.py::test_a_later_publication_changes_no_state_and_is_no_change`
-      asserts a second publication is no change.
+      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_no_state_is_neutral_and_reads_no_point`
+      asserts the neutral mark and its note, and
+      `test/measure/advice/test_hindsight_chance.py::test_a_later_publication_changes_no_state_and_is_neutral`
+      asserts a second publication is neutral.
     stories:
     - story_2026_105
   - id: SHD-09-012
@@ -2142,7 +2142,7 @@ groups:
     kind: project
     statement: >-
       A step that takes an option the chance model holds no step for MUST be
-      marked not graded, saying why, unless SHD-09-009 marks it no change or
+      marked not graded, saying why, unless SHD-09-009 marks it neutral or
       SHD-09-012, SHD-09-013 or SHD-09-014 marks it chance.
     rationale: >-
       An option the chance model holds no step for cannot be judged goal by
@@ -2150,7 +2150,7 @@ groups:
     see_also:
     - spec_id: SHD-09-009
       reason: >-
-        An option that keeps every state has no step but is no change.
+        An option that keeps every state has no step but is neutral.
     - spec_id: SHD-09-012
       reason: >-
         A chance event is no participant's choice but is chance.
@@ -2175,7 +2175,7 @@ groups:
     rationale: >-
       No advice is open before the case's first entry, nor after a gap in the
       ledger, such as a missing entry. A grade there would rest on nothing. An
-      entry that changes no such state is no change or not graded without any
+      entry that changes no such state is neutral or not graded without any
       advice (SHD-09-010, SHD-09-016).
     see_also:
     - spec_id: SHD-09-012
@@ -2218,7 +2218,7 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      A chance, not-graded or no-change line MUST say why it grades nothing.
+      A chance, not-graded or neutral line MUST say why it grades nothing.
     rationale: >-
       A line that grades nothing gives the Auditor no verdict to read, so the
       reason is all it tells.

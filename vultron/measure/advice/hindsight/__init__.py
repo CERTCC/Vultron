@@ -24,7 +24,7 @@ what a trade traded for what (:func:`point_goals`).
 One mark grades a participant's own deliberate publication while an embargo
 it agreed to was in force: **bad**, whatever the options open (ADR-0236).
 
-Three marks grade nothing.  **No change** marks an entry that changes no
+Three marks grade nothing.  **Neutral** marks an entry that changes no
 state, such as a note, and an option that keeps every state, which is
 advice, not a step.  **Chance** marks an event no participant of the case
 chose under an embargo it agreed to: an exploit made public or attacks

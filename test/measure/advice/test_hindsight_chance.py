@@ -303,15 +303,15 @@ def test_the_vul_becoming_public_where_the_embargo_ended_is_graded_so(
         )
 
 
-def test_a_later_publication_changes_no_state_and_is_no_change() -> None:
+def test_a_later_publication_changes_no_state_and_is_neutral() -> None:
     """D1: publishing is any publication, but only the first makes the case
-    public; a later one changes no state, so its line is no change (#6888)."""
+    public; a later one changes no state, so its line is neutral (#6888)."""
     ledger = _vendor_case()
     exit_embargo(ledger, cause=_END_TIME_REACHED)
     first = _publication_mark(ledger)
     again = _publication_mark(ledger)
     assert first.mark in GRADED
     assert (again.mark, again.note) == (
-        HindsightMark.NO_CHANGE,
+        HindsightMark.NEUTRAL,
         NO_STATE_CHANGE,
     )

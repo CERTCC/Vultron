@@ -127,7 +127,7 @@ def _ungraded(
     log_index: int, taken: ScoredOption, reason: str
 ) -> NarrativeMark:
     if reason == KEEPS_EVERY_STATE:
-        mark, note = HindsightMark.NO_CHANGE, reason
+        mark, note = HindsightMark.NEUTRAL, reason
     elif reason == CHANCE_EVENT:
         mark, note = HindsightMark.CHANCE, reason
     else:
@@ -226,11 +226,11 @@ def _publication_rule(
 def _weighed_unchanged(log_index: int, changes_consent: bool) -> NarrativeMark:
     """The mark of an entry that changes no state the advice weighs: not
     graded when it changes a consent, which the advice does not weigh, and
-    otherwise no change."""
+    otherwise neutral."""
     if changes_consent:
         mark, note = HindsightMark.NOT_GRADED, CONSENT_ONLY
     else:
-        mark, note = HindsightMark.NO_CHANGE, NO_STATE_CHANGE
+        mark, note = HindsightMark.NEUTRAL, NO_STATE_CHANGE
     return NarrativeMark(log_index=log_index, mark=mark, note=note)
 
 
@@ -261,7 +261,7 @@ def hindsight_mark(
 
     Every entry gets a mark: a step that took an open option is not beaten
     or beaten by the options open before it (SHD-09-024), one that changes
-    no state is no change, and one whose change the case advice does not
+    no state is neutral, and one whose change the case advice does not
     grade is chance or not graded, with why.
 
     Args:
@@ -282,7 +282,7 @@ def hindsight_mark(
         changes_consent: Whether the entry changes a participant's embargo
             consent (:func:`consent_entries`).  An entry that changes no
             other state is then not graded, since the case advice weighs
-            no consent, rather than no change.
+            no consent, rather than neutral.
         publication: A participant's own statement, at or before the
             entry, that it made the vul public deliberately, with how the
             embargo in force then stood to it

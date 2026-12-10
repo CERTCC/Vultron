@@ -62,7 +62,7 @@ def narrative_marks(
     it, as *point_of* reads them (:func:`ledger_point_before` by default),
     worked out only for an entry that changes a state the advice weighs:
     most entries, such as notes, invitations and consent rows, change none,
-    and are no change or not graded whatever the options (#6888).  The
+    and are neutral or not graded whatever the options (#6888).  The
     entry that makes the public aware is graded by its publisher's own
     deliberate publication, when a participant's own status states one
     (:func:`~vultron.measure.advice.hindsight.own_publication`, ADR-0236).

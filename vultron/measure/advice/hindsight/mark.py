@@ -44,7 +44,7 @@ class HindsightMark(StrEnum):
     BAD = "bad"
     #: Grades nothing: the entry changes no state, or its option keeps
     #: every state.
-    NO_CHANGE = "no change"
+    NEUTRAL = "neutral"
     #: Grades nothing: an event no participant of the case chose under an
     #: embargo it agreed to.  Either no participant chose it (an exploit
     #: made public, attacks observed, a leak), or the participant that
@@ -220,11 +220,11 @@ class NarrativeMark(BaseModel):
     @model_validator(mode="after")
     def _fits_its_mark(self) -> NarrativeMark:
         problems = self._verdict_problems()
-        if self.mark is HindsightMark.NO_CHANGE and self.note != (
+        if self.mark is HindsightMark.NEUTRAL and self.note != (
             NO_STATE_CHANGE if self.option is None else KEEPS_EVERY_STATE
         ):
             problems.append(
-                "a no-change line with no option changes no state, and one"
+                "a neutral line with no option changes no state, and one"
                 " with an option keeps every state"
             )
         if self.mark is HindsightMark.BAD and self.note != BOUND_PUBLISHER:

@@ -63,7 +63,7 @@ def test_every_hindsight_mark_has_an_icon_of_its_own_shape() -> None:
     assert marks.HINDSIGHT_ICONS[HindsightMark.BEATEN] == "⚠️"
     assert marks.HINDSIGHT_ICONS[HindsightMark.BAD] == "👎"
     assert marks.HINDSIGHT_ICONS[HindsightMark.CHANCE] == "🎲"
-    assert marks.HINDSIGHT_ICONS[HindsightMark.NO_CHANGE] == "➖"
+    assert marks.HINDSIGHT_ICONS[HindsightMark.NEUTRAL] == "➖"
     assert marks.HINDSIGHT_ICONS[HindsightMark.NOT_GRADED] == "🔘"
 
 
@@ -104,15 +104,15 @@ def test_a_line_that_is_not_graded_says_why() -> None:
     assert row[marks.HINDSIGHT_NOTE_COLUMN] == CONSENT_ONLY
 
 
-def test_a_line_that_changes_no_state_is_no_change_and_says_why() -> None:
-    mark = _marked(mark=HindsightMark.NO_CHANGE, note=NO_STATE_CHANGE)
+def test_a_line_that_changes_no_state_is_neutral_and_says_why() -> None:
+    mark = _marked(mark=HindsightMark.NEUTRAL, note=NO_STATE_CHANGE)
     (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
-    assert row[marks.HINDSIGHT_COLUMN] == "➖ no change"
+    assert row[marks.HINDSIGHT_COLUMN] == "➖ neutral"
     assert row[marks.HINDSIGHT_NOTE_COLUMN] == NO_STATE_CHANGE
 
 
 def test_a_marked_row_keeps_every_narrative_column_in_order() -> None:
-    mark = _marked(mark=HindsightMark.NO_CHANGE, note=NO_STATE_CHANGE)
+    mark = _marked(mark=HindsightMark.NEUTRAL, note=NO_STATE_CHANGE)
     (plain,) = view.narrative_rows([narrative_line()], NAMES)
     (row,) = marks.marked_narrative_rows([narrative_line()], NAMES, [mark])
     assert [c for c in row if not c.startswith("Hindsight")] == list(plain)
@@ -286,7 +286,7 @@ def test_a_line_with_no_goal_by_goal_grade_shows_none() -> None:
 def test_only_a_graded_line_is_graded_goal_by_goal() -> None:
     with pytest.raises(ValueError, match="only a graded line has a verdict"):
         _marked(
-            mark=HindsightMark.NO_CHANGE,
+            mark=HindsightMark.NEUTRAL,
             option=_RM_ACCEPT,
             note=KEEPS_EVERY_STATE,
             goals=StepGoals(verdict=Verdict.NOT_BEATEN),

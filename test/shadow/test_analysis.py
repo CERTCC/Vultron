@@ -456,7 +456,7 @@ def test_each_line_is_graded_by_the_point_before_its_entry() -> None:
     assert all(
         (marks[i].mark, marks[i].note)
         in {
-            (HindsightMark.NO_CHANGE, NO_STATE_CHANGE),
+            (HindsightMark.NEUTRAL, NO_STATE_CHANGE),
             (HindsightMark.NOT_GRADED, CONSENT_ONLY),
         }
         for i in range(len(marks))
@@ -488,7 +488,7 @@ def test_the_case_made_public_before_its_embargo_ended_is_chance() -> None:
 
 
 def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
-    """#6888 AC-1, AC-2: a note is no change; a consent answer, which
+    """#6888 AC-1, AC-2: a note is neutral; a consent answer, which
     changes only a consent state the advice does not weigh, and the first
     entry that changes a state, with no advice before it, are not graded,
     each with its reason."""
@@ -501,7 +501,7 @@ def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
             (mark.mark, mark.note)
         )
     assert by_type["add_note_to_case"] == {
-        (HindsightMark.NO_CHANGE, NO_STATE_CHANGE)
+        (HindsightMark.NEUTRAL, NO_STATE_CHANGE)
     }
     assert by_type["accept_invite_to_embargo_on_case"] == {
         (HindsightMark.NOT_GRADED, CONSENT_ONLY)
@@ -528,7 +528,7 @@ def test_every_graded_line_of_a_recorded_case_is_beaten_or_not_beaten() -> (
 ):
     """ADR-0235: a line whose step took an open option is beaten or not
     beaten by the options open before it, and both verdicts occur in a
-    recorded case; a chance, not-graded or no-change line keeps its mark
+    recorded case; a chance, not-graded or neutral line keeps its mark
     and note and gets no such grade."""
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     marks = narrative_marks(reading)

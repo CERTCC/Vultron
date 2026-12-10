@@ -142,7 +142,7 @@ def test_a_step_is_graded_against_the_open_options_only(
 
 
 @pytest.mark.spec("SHD-09-009")
-def test_an_option_that_keeps_every_state_is_no_change() -> None:
+def test_an_option_that_keeps_every_state_is_neutral() -> None:
     """An advice-only option: a second proposal while one is open changes the
     register, not the EM state."""
     after = _state(
@@ -152,22 +152,20 @@ def test_an_option_that_keeps_every_state_is_no_change() -> None:
         }
     )
     mark = _mark(after, _point(_scored(_FIX), _scored(_PROPOSE_AGAIN)))
-    assert mark.mark is HindsightMark.NO_CHANGE
+    assert mark.mark is HindsightMark.NEUTRAL
     assert (mark.option, mark.note) == (_PROPOSE_AGAIN, KEEPS_EVERY_STATE)
     assert mark.goals is None
 
 
 @pytest.mark.spec("SHD-09-010")
-def test_a_step_that_changes_no_state_is_no_change_and_reads_no_point() -> (
-    None
-):
+def test_a_step_that_changes_no_state_is_neutral_and_reads_no_point() -> None:
     """#6888: an entry that changes no state, such as a note, grades
     nothing, with why on hover."""
     no_point_wanted = _no_point_wanted(
         "an entry that changes nothing reads no point"
     )
     mark = hindsight_mark(3, _BEFORE, _BEFORE, no_point_wanted)
-    assert mark.mark is HindsightMark.NO_CHANGE
+    assert mark.mark is HindsightMark.NEUTRAL
     assert mark.note == NO_STATE_CHANGE
     assert mark.option is None
 
@@ -198,7 +196,7 @@ def test_a_consent_change_beside_a_graded_change_is_graded_by_the_other(
 
 @pytest.mark.spec("SHD-09-021")
 def test_every_kind_of_line_gets_a_mark_with_its_reason() -> None:
-    """#6888 AC-2: a note is no change, a consent answer and the first entry
+    """#6888 AC-2: a note is neutral, a consent answer and the first entry
     that changes a state are not graded with their reasons, and a public
     exploit is chance."""
     no_point_wanted = _no_point_wanted("these lines read no point")
@@ -209,7 +207,7 @@ def test_every_kind_of_line_gets_a_mark_with_its_reason() -> None:
     first = _mark(_ACCEPTED, None)
     exploit = _mark(_state(pxa=CS_pxa.pXa), _point(_scored(_EXPLOIT)))
     assert [(m.mark, m.note) for m in (note, answer, first, exploit)] == [
-        (HindsightMark.NO_CHANGE, NO_STATE_CHANGE),
+        (HindsightMark.NEUTRAL, NO_STATE_CHANGE),
         (HindsightMark.NOT_GRADED, CONSENT_ONLY),
         (HindsightMark.NOT_GRADED, NO_ADVICE),
         (HindsightMark.CHANCE, CHANCE_EVENT),
@@ -450,10 +448,10 @@ _NOT_BEATEN = StepGoals(verdict=Verdict.NOT_BEATEN)
             "goals": _NOT_BEATEN,
             "note": NO_STATE_CHANGE,
         },
-        {"mark": HindsightMark.NO_CHANGE},
-        {"mark": HindsightMark.NO_CHANGE, "note": KEEPS_EVERY_STATE},
+        {"mark": HindsightMark.NEUTRAL},
+        {"mark": HindsightMark.NEUTRAL, "note": KEEPS_EVERY_STATE},
         {
-            "mark": HindsightMark.NO_CHANGE,
+            "mark": HindsightMark.NEUTRAL,
             "option": _PROPOSE_AGAIN,
             "note": NO_STATE_CHANGE,
         },
@@ -470,9 +468,9 @@ _NOT_BEATEN = StepGoals(verdict=Verdict.NOT_BEATEN)
         "a not-beaten mark with no verdict",
         "a beaten mark with a not-beaten verdict",
         "a graded mark with a note",
-        "a no-change mark that does not say why",
-        "a no-change mark with no option for another reason",
-        "a no-change option for another reason",
+        "a neutral mark that does not say why",
+        "a neutral mark with no option for another reason",
+        "a neutral option for another reason",
         "a chance mark that does not say why",
         "a not-graded option that does not say why",
         "a chance mark with a verdict",

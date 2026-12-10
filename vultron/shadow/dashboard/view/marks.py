@@ -50,7 +50,7 @@ HINDSIGHT_ICONS: Mapping[HindsightMark, str] = {
     HindsightMark.NOT_BEATEN: "⭐",
     HindsightMark.BEATEN: "⚠️",
     HindsightMark.BAD: "👎",
-    HindsightMark.NO_CHANGE: "➖",
+    HindsightMark.NEUTRAL: "➖",
     HindsightMark.CHANCE: "🎲",
     HindsightMark.NOT_GRADED: "🔘",
 }
@@ -157,7 +157,7 @@ def goals_note(mark: NarrativeMark, names: Mapping[str, str]) -> str:
     """*mark*'s goal-by-goal grade, in words: not beaten, or beaten by each
     option that beat it and where; then what the step gained and lost, each
     with its state change; then, for a trade, what it traded for what
-    (:func:`trade_text`).  Empty for a line that grades nothing: no change,
+    (:func:`trade_text`).  Empty for a line that grades nothing: neutral,
     chance or not graded."""
     goals = mark.goals
     if goals is None:
