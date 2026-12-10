@@ -422,12 +422,17 @@ TLP and PAP as the handling restrictions to try before delaying (Art. 3; recital
   - The SRP does not take voluntary notifications yet (ENISA FAQ 4).
   - The Commission's page announcing the guidance refers to a "Digital Omnibus
     published in November 2025"; the guidance itself does not mention it (its
-    footnote 2 cites only the 2026 work programme, CELEX 52025DC0870). These
-    findings do not establish whether that proposal changes Article 14 or the SRP
-    route. The Commission's CRA reporting page
-    (updated 23 November 2026) does not mention it, and the crosswalk pages say
-    its effect was not established; a follow-up that relies on Article 14 as read
-    here checks the Omnibus first.
+    footnote 2 cites only the 2026 work programme, CELEX 52025DC0870). The Digital
+    Omnibus, COM(2025) 837 (2025/0360(COD)), amends Regulations (EU) 2016/679,
+    2018/1724, 2018/1725 and 2023/2854 and Directives 2002/58/EC, (EU) 2022/2555 (NIS2)
+    and (EU) 2022/2557, and repeals four others; it does not amend the CRA (title of the
+    proposal, as restated by the EESC opinion INT/1108, adopted 18 March 2026,
+    <https://dm-publicapi.eesc.europa.eu/v1/documents/EESC-2025-03929-00-00-AC-TRA-EN.docx/pdf>).
+    So as proposed it leaves Article 14 and the SRP unchanged. Its "single entry point"
+    for incident reporting covers NIS2, GDPR, DORA, eIDAS and CER reporting (EESC
+    opinion 1.18). Not checked: whether its NIS2 changes touch Art. 12(1), the CSIRTs
+    designated as coordinators, which the concept mapping rests on; and the proposal's
+    status in the legislative procedure.
   - No source read here describes a CSIRT's internal procedure for deciding on a
     delay beyond DR 2026/881.
 
