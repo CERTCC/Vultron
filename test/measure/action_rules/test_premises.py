@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The premises the chance model leaves out, and the desiderata a rule
-asserts under them (ADR-0240, SHD-05-045)."""
+asserts under them (ADR-0240, SHD-05-045, SHD-05-049)."""
 
 from __future__ import annotations
 
@@ -57,7 +57,7 @@ def test_the_list_holds_the_two_premises_each_in_plain_words() -> None:
         assert premise.left_out.endswith(".")
 
 
-@pytest.mark.spec("SHD-05-045")
+@pytest.mark.spec("SHD-05-049")
 @pytest.mark.parametrize(
     ("premises", "problem"),
     [
@@ -93,7 +93,7 @@ def test_an_asserted_desideratum_reads_as_taken_as_given_in_full_words() -> (
 _TAKEN = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),)
 
 
-@pytest.mark.spec("SHD-05-004", "SHD-05-045")
+@pytest.mark.spec("SHD-05-004", "SHD-05-049")
 @pytest.mark.parametrize(
     ("fields", "problem"),
     [

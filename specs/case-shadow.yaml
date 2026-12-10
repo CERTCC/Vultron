@@ -1510,12 +1510,9 @@ groups:
     adr:
     - ADR-0240
     statement: >-
-      Each desideratum an authored rule names MUST be either checked or
-      asserted under one or more premises from one fixed list of premises
-      that the chance model leaves out. A rule that names a premise not on
-      the list, a desideratum as both checked and asserted, or an asserted
-      desideratum outside the case-advice desiderata list MUST be refused at
-      construction.
+      Each desideratum an authored rule names MUST be checked, or asserted
+      under premises from one fixed list of premises that the chance model
+      leaves out.
     rationale: >-
       Some claims of CVD practice rest on a premise the chance model leaves
       out by design, so no check of them can pass, and a check that cannot
@@ -1530,12 +1527,7 @@ groups:
       spec_id: SHD-05-004
     verification: >-
       `test/measure/action_rules/test_premises.py::test_the_list_holds_the_two_premises_each_in_plain_words`
-      asserts the list and the words of each premise,
-      `test/measure/action_rules/test_premises.py::test_an_assertion_names_listed_premises_each_once`
-      asserts an unlisted, missing or repeated premise is refused,
-      `test/measure/action_rules/test_premises.py::test_a_rule_names_each_desideratum_once_as_checked_or_asserted`
-      asserts a rule naming a desideratum twice, as both kinds, outside the
-      list, or beside a path preference is refused, and
+      asserts the list and the words of each premise, and
       `test/measure/action_rules/test_premises.py::test_each_authored_assertion_names_listed_premises`
       asserts every assertion of the authored table names listed premises.
   - id: SHD-05-046
@@ -1568,12 +1560,11 @@ groups:
     adr:
     - ADR-0240
     statement: >-
-      The authored rules that propose an embargo at EM NONE and accept it at
-      EM PROPOSED MUST assert `D≺P` under the premise that an embargo makes
-      publication less likely than no embargo would, and stay checked on
-      `E≺P`. The rules that propose a revision at EM ACTIVE and accept it at
-      EM REVISE MUST assert `D≺P` under that premise and the premise that
-      more time lets a vendor deploy a fix before the embargo ends.
+      The four authored rules that propose or accept an embargo or a revision
+      MUST assert `D≺P` and check their other desiderata. The proposal at EM
+      NONE and the acceptance at EM PROPOSED assert it under the embargo
+      premise, and check `E≺P`. The proposal at EM ACTIVE and the acceptance
+      at EM REVISE assert it under the embargo and time premises.
     rationale: >-
       The chance model gives public awareness one weight with or without an
       embargo and has no clock, so it cannot show that an embargo, or its
@@ -1597,11 +1588,11 @@ groups:
     adr:
     - ADR-0240
     statement: >-
-      The generated action-rules pages and each participant's list of next
-      actions MUST show each asserted desideratum as taken as given, with
-      each of its premises in full words and never a short label. On the
-      list, the desideratum is shown on the option entry that an asserting
-      expectation matching the participant's position and roles would check.
+      The generated action-rules pages and the next-actions list MUST show
+      each asserted desideratum as taken as given, with each premise in full
+      words. A premise is never shown by a short label. On the list, the
+      desideratum is on the option entry that its asserting expectation
+      would check.
     rationale: >-
       An asserted desideratum is never tested, so the reader must see the
       premise to judge it. An expectation is never listed itself
@@ -1621,6 +1612,29 @@ groups:
       asserts the embargo proposal's option entry and row carry it, and
       `test/shadow/dashboard/view/test_next_actions.py::test_a_good_practice_entry_carries_no_assertion`
       asserts a good practice entry carries none.
+  - id: SHD-05-049
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0240
+    statement: >-
+      Construction MUST refuse a rule that names an unlisted premise, a
+      desideratum twice, or an asserted desideratum outside the case-advice
+      list.
+    rationale: >-
+      A premise off the list would let an assertion excuse any failure, and a
+      desideratum named as both checked and asserted would be both tested and
+      taken as given. Refusing at construction keeps the authored table from
+      loading until the rule is corrected.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-045
+    verification: >-
+      `test/measure/action_rules/test_premises.py::test_an_assertion_names_listed_premises_each_once`
+      asserts an unlisted, missing or repeated premise is refused, and
+      `test/measure/action_rules/test_premises.py::test_a_rule_names_each_desideratum_once_as_checked_or_asserted`
+      asserts a rule naming a desideratum twice, as both kinds, outside the
+      list, or beside a path preference is refused.
 - id: SHD-06
   title: Action Rules on the Page
   specs:
