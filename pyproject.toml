@@ -110,6 +110,7 @@ docs-threads="vultron.metadata.docs.threads:main"
 docs-thread-order="vultron.metadata.docs.thread_order:main"
 bundle-fit="vultron.metadata.planning.bundle_fit:main"
 wire-context="vultron.metadata.wire_context.cli:main"
+ontology="vultron.metadata.ontology.cli:main"
 docs-withheld="vultron.metadata.docs.withheld:main"
 docs-links="vultron.metadata.docs.links:main"
 docs-path-boxes="vultron.metadata.docs.path_boxes:main"
@@ -465,6 +466,9 @@ dev = [
     "ruff>=0.16.9",
     "types-networkx>=3.6.1.20260728",
     "types-pyyaml>=6.0.12.20260724",
+]
+ontology = [
+    "rdflib>=7.6.0",
 ]
 
 [tool.codespell]

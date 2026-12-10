@@ -53,8 +53,7 @@ class CreateReportReceivedUseCase:
 ## Adding a New Message Type
 
 1. Add `MessageSemantics` enum value in `vultron/core/models/events/base.py`
-2. Define an `ActivityPattern` named `<TypeName>Pattern` in
-   `vultron/wire/as2/extractor.py`
+2. Define the `ActivityPattern` `<TypeName>Pattern` in `vultron/wire/as2/extractor/`
 3. Add a `SemanticEntry` to the **domain sub-module** under
    `vultron/semantic_registry/` (e.g., `report.py`, `case.py`, `embargo/`).
    **Do NOT add it directly to `__init__.py`** — see pitfall below.
@@ -66,6 +65,7 @@ class CreateReportReceivedUseCase:
 6. A message the CASE_MANAGER sends outside the ledger gets an arrival-order row in
    `docs/topics/case_lifecycle/case_ledger_sync.md` (SYNC-19-001); if it can race its
    entries, add it to `test/core/use_cases/received/test_arrival_order.py`.
+7. Regenerate the ontology: `uv run --group ontology ontology --write` (ADR-0238).
 
 ---
 

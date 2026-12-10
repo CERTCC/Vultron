@@ -49,8 +49,9 @@ through `Ordering.single`, which refuses a group, so #6909's group desiderata
 must teach those two a group before they enter a scope; a margin then counts
 from the group's first member. A case reference's three-valued `visibility` and
 its link to a case Note are built (CM-05-022, CM-05-023, CM-05-027, CM-05-028),
-and so are the five facts in the event history (CEH-04-029 to CEH-04-034). The
-rest is not built yet.
+as are the five facts in the event history (CEH-04-029 to CEH-04-034) and the
+check that a reference agrees with its sender's status (CM-34-015 to CM-34-018).
+The rest is not built yet.
 
 ## Rulings and Their Reasons
 
@@ -77,8 +78,15 @@ rest is not built yet.
 - **Disclosure means an adversary could reproduce the vul in short order.** Knowing
   only that a product has a problem does not, by itself, disclose it. Reason: an
   embargo torn down on a rumor is a cost of its own (ADR-0228).
+- **A reference states its claim explicitly; a combination with no single meaning
+  is invalid at creation, never interpreted.** A `public_not_disclosing` reference
+  tagged `exploit` fails to construct, so the trigger refuses it and the inbox
+  answers 422; the reason tells the sender to mark it `public_disclosing` or drop
+  the tag. `mitigation`, `signature` and `patch` mean one thing at every
+  visibility. Reason: two receivers can read an ambiguous claim two ways, and the
+  maintainer wanted the error at object creation (PR #7275, ADR-0228).
 - **A reference that implies a public state agrees with its sender's own status.**
-  A disclosing reference implies P and a public `exploit` reference implies X;
+  A disclosing reference implies P, and a disclosing `exploit` reference X too;
   the sender's trigger refuses one its status does not assert, and the
   CASE_MANAGER refuses such an offer whole with a refusal notice. Reason: a
   participant's claims do not contradict each other, and the receiver never

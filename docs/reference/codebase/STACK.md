@@ -63,13 +63,14 @@ It has no backend; it reads JSON and TypeScript exported from the Python side (`
 | pandas-stubs / types-networkx / types-pyyaml | Type stubs for third-party deps | `[dependency-groups].dev` |
 | graphifyy | Codebase knowledge-graph tooling (>=0.9.43) | `[dependency-groups].dev` |
 | datamodel-code-generator | Generates the CSAF 2.1 models in `vultron/core/models/csaf/` from the pinned local copy of the schemas (==0.90.0, exact, because a test compares the committed models with a fresh generation byte for byte, CSAF-05-003); run `uv run csaf-models` | `[dependency-groups].dev`, `vultron/metadata/csaf/regenerate.py` |
+| rdflib | Builds and checks the generated ontology layers under `ontology/` (>=7.6.0; ADR-0238). It is in the `ontology` group, which a plain `uv sync` leaves out, so no deployed image carries it; tests, CI and the dev container install the group by name, and only `vultron/metadata/ontology/` may import it (IMPLTS-06-003) | `[dependency-groups].ontology`, `vultron/metadata/ontology/` |
 | markdownlint-cli2 | Markdown linting (not a Python dependency) | `mdlint.sh`, `.markdownlint-cli2.yaml`, `Makefile` |
 
 ### 4) Key Commands
 
 ```bash
-# Install all deps (including dev)
-uv sync --dev
+# Install all deps (including dev, and the ontology group's rdflib)
+uv sync --dev --group ontology
 
 # Run unit tests (default — integration and ci_only tests excluded)
 uv run pytest --tb=short

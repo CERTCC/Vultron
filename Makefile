@@ -18,12 +18,12 @@ help:  ## Show this help message
 # set up dev environment
 .PHONY: setup_dev
 setup_dev:  ## Set up development environment
-	uv sync --dev
+	uv sync --dev --group ontology
 
 # upgrade dev dependencies
 .PHONY: upgrade_dev
 upgrade_dev:  ## Upgrade dev dependencies
-	uv sync --upgrade --dev
+	uv sync --upgrade --dev --group ontology
 
 # upgrade dependencies
 .PHONY: upgrade_deps

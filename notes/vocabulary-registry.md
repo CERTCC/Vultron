@@ -36,6 +36,7 @@ relevant_packages:
   - vultron/wire/as2/vocab
   - vultron/core/models/base
   - vultron/metadata/wire_context
+  - vultron/metadata/ontology
   - vultron/adapters/driven/wire_render
   - vultron/adapters/driven/trigger_activity_adapter
 ---
@@ -192,6 +193,9 @@ adding, renaming or retiring a term:
 
 - Regenerate and commit both artifacts. `uv run wire-context --check`
   (pre-commit) and `test_committed_context_is_not_stale` (CI) enforce it.
+- Then run `uv run --group ontology ontology --write` and commit the result: the
+  ontology's wire-term layer declares the same terms, and its check fails until it
+  is regenerated (ADR-0238).
 - Annotate a Vultron-specific type `VULTRON`.
   `test_non_as2_wire_types_are_annotated_vultron` checks against the AS2 term set
   from the *defining module*, never from `_vocab_ns` itself, which would blind

@@ -154,3 +154,15 @@ def test_python_app_workflow_runs_on_a_pyright_config_change(
         "test_python_version_floor.py running:\n"
         + "\n".join(f"  {p}" for p in paths)
     )
+
+
+@pytest.mark.parametrize("event", ["push", "pull_request"])
+def test_python_app_workflow_runs_on_an_ontology_change(event: str) -> None:
+    """A generated ontology file reaches its drift test (ADR-0238)."""
+    paths = _triggers()[event]["paths"]
+    assert "ontology/**" in paths, (
+        f"The {event} paths must include 'ontology/**', or a generated "
+        "ontology file can be edited or deleted without "
+        "test_committed_ontology_is_not_stale running:\n"
+        + "\n".join(f"  {p}" for p in paths)
+    )

@@ -13295,6 +13295,137 @@ groups:
     - ADR-0226
     stories:
     - story_2022_030
+  - id: CM-34-015
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A case reference MUST state its claim explicitly, and is read as implying only
+      the public states its visibility and tags state. A `public_disclosing`
+      reference implies public awareness (P), and one tagged `exploit` implies a
+      public exploit (X) too. A `private` or `public_not_disclosing` reference
+      implies no public state. A `public_not_disclosing` reference tagged `exploit`
+      states no single claim, so it is invalid: constructing one fails, wherever it
+      is built or parsed, and the reason names the two explicit forms, marking it
+      `public_disclosing` or dropping the `exploit` tag.
+    rationale: >-
+      A combination with no single meaning would be read differently by two
+      receivers, so references are declarative, and the maintainer wanted the error
+      "at object creation not just on receipt" (PR #7275). A public exploit for this
+      vul lets an adversary reproduce it; an exploit not for this vul has no place
+      in the case. `mitigation`, `signature` and `patch` mean one thing at every
+      visibility, and a private exploit is held by the participants (ADR-0228).
+    verification: >-
+      `test_what_a_reference_implies`, `test_an_ambiguous_reference_fails_to_construct`
+      and `test_assigning_the_ambiguous_form_is_refused` in
+      `test/core/use_cases/triggers/case/test_reference_status_consistency.py`, and
+      `test_post_offer_of_an_ambiguous_case_reference_returns_422` in
+      `test/adapters/driving/fastapi/routers/test_actors.py`, marked `CM-34-015`,
+      assert the states each valid combination implies, that construction and
+      assignment of the ambiguous form raise with both explicit forms named, and that
+      the inbox answers an offer carrying one 422.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_030
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CM-05-022
+  - id: CM-34-016
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      A participant's reference-offer trigger MUST NOT send a case reference that is
+      invalid (CM-34-015), nor one that implies a public state its own recorded
+      status does not assert. It refuses the request before anything is queued, as a
+      validation error. For an invalid reference the reason is the one construction
+      gives. Otherwise it names each missing state. The status asserts a state when
+      its most recent reported P/X/A value sets it, and a status asserting X asserts
+      P too.
+    rationale: >-
+      The CASE_MANAGER would refuse the offer whole (CM-34-017), so the trigger refuses
+      it first (RSH-09). An invalid reference cannot be built at all, so no status
+      makes it sendable. A participant's claims do not contradict each other: it
+      claims P in a status first, with the publication as evidence (RSH-07-008). A
+      public exploit makes the vul public (SM-09-003), so X implies P, and an omitted
+      case status keeps the last reported value (RSH-09-003).
+    verification: >-
+      Tests marked `CM-34-016` in
+      `test/core/use_cases/triggers/case/test_reference_status_consistency.py` run
+      the trigger for each conflicting reference and assert the refusal names each
+      missing state and nothing is queued, for an invalid reference at several
+      statuses and assert the refusal names both explicit forms, and for each
+      supported reference assert the Offer is sent;
+      `test_the_reference_trigger_answers_an_ambiguous_reference_422` in
+      `test/adapters/driving/fastapi/routers/test_trigger_content_offer.py` asserts
+      the refusal is answered 422.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_030
+    relationships:
+    - rel_type: refines
+      spec_id: CM-34-003
+    - rel_type: uses_definition
+      spec_id: CM-34-015
+  - id: CM-34-017
+    priority: MUST
+    kind: protocol
+    statement: >-
+      The CASE_MANAGER MUST refuse whole a reference offer that implies a public
+      state (CM-34-015) its sender's recorded status does not assert. The status is
+      read as CM-34-016 reads it. It records nothing, sends no `Accept` or `Reject`
+      of the offer, and sends the sender the refusal notice (CLP-05-001), whose
+      `summary` names each missing state.
+    rationale: >-
+      The offer contradicts its sender's own status, and the CASE_MANAGER does not
+      guess which of the two is true (ADR-0228). Neither half is adopted: refusing it
+      whole keeps the record free of the contradiction, and the notice tells the
+      sender what to claim first. As a precondition guard before the commit, it is a
+      refusal, not a decline. An invalid reference (CM-34-015) never reaches it: the
+      offer fails to parse at the inbox edge, answered 422.
+    verification: >-
+      Tests marked `CM-34-017` in
+      `test/core/use_cases/triggers/case/test_reference_status_consistency.py` deliver
+      each conflicting offer and assert `REFUSED`, no ledger entry, an unchanged
+      reference list and one refusal notice naming each missing state; for each
+      supported reference they assert the offer is recorded and held.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_030
+    relationships:
+    - rel_type: uses_definition
+      spec_id: CLP-05-001
+    - rel_type: refines
+      spec_id: CM-34-004
+    - rel_type: uses_definition
+      spec_id: CM-34-015
+    - rel_type: uses_definition
+      spec_id: CM-34-016
+  - id: CM-34-018
+    priority: MUST_NOT
+    kind: protocol
+    statement: >-
+      Admitting a case reference MUST NOT change the case's public state or its
+      embargo, whatever public state the reference implies.
+    rationale: >-
+      The case becomes public, or its exploit public, only through a participant's
+      status claim and the Case Owner's authorization of it (RSH-07-001), with the
+      publication as the claim's evidence. A reference alone never ends an embargo
+      (ADR-0228).
+    verification: >-
+      `test_admitting_a_disclosing_reference_changes_no_case_state` in
+      `test/core/use_cases/triggers/case/test_reference_status_consistency.py`, marked
+      `CM-34-018`, admits a disclosing exploit reference from a sender at `PXa` during
+      an active embargo and asserts the case's P/X/A, its EM state and its embargo
+      register are unchanged.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_030
+    relationships:
+    - rel_type: refines
+      spec_id: CM-34-005
 - id: CM-35
   title: Participant Tracking IDs
   description: >-

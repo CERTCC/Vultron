@@ -52,6 +52,7 @@ from vultron.core.models.case_participant import CaseParticipant
 from vultron.core.models.participant_status import ParticipantStatus
 from vultron.core.models.protocols import PersistableModel
 from vultron.core.predicates.roles import has_deployer_role, has_vendor_role
+from vultron.core.services.reference_public_state import latest_reported_pxa
 from vultron.core.states.composite_state_invariants import (
     composite_state_violations,
 )
@@ -95,15 +96,18 @@ class RecordedBaseline(NamedTuple):
         cls, history: Sequence[ParticipantStatus]
     ) -> RecordedBaseline:
         """Return the baseline of a non-empty status *history*, oldest first."""
-        vf = d = pxa = None
+        vf = d = None
         for status in history:
             if status.vf is not None:
                 vf = status.vf.state
             if status.d is not None:
                 d = status.d.state
-            if status.case_status is not None:
-                pxa = status.case_status.pxa.state
-        return cls(rm=history[-1].rm.state, vf=vf, d=d, pxa=pxa)
+        return cls(
+            rm=history[-1].rm.state,
+            vf=vf,
+            d=d,
+            pxa=latest_reported_pxa(history),
+        )
 
 
 def _rm_refusal(current: RM, asserted: RM) -> DimensionRefusal | None:

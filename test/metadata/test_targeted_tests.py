@@ -18,6 +18,7 @@ import pytest
 from _pytest.monkeypatch import MonkeyPatch
 
 from test.support.git_repo import git, init_git_repo
+from vultron.metadata.ontology import ONTOLOGY_GROUP
 from vultron.metadata.planning import targeted_tests
 from vultron.metadata.planning.heavy_lock import HEAVY_LOCK, under_heavy_lock
 from vultron.metadata.planning.targeted_tests import (
@@ -628,7 +629,9 @@ def test_pytest_argv_enables_the_integration_marker(
 ) -> None:
     argv = pytest_argv(selection)
     prefix = len(_GATE_PREFIX)
-    assert argv[prefix : prefix + 3] == ["uv", "run", "pytest"]
+    assert argv[prefix : prefix + 5] == [
+        *("uv", "run", "--group", ONTOLOGY_GROUP, "pytest")
+    ]
     marker = argv.index("-m")
     assert argv[marker + 1] == GATE_MARKERS == "not ci_only"
     assert argv[-len(selection.tests) :] == selection.tests

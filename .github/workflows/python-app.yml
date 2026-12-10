@@ -35,6 +35,11 @@ on:
       # them (CSAF-05-002/003), so a pull request that edits only them must
       # run those tests.
       - third_party/**
+      # The generated ontology layers, entry file and catalog are Turtle and
+      # XML, not Python: test_committed_ontology_is_not_stale compares each
+      # with a fresh generation (ADR-0238), so a pull request that edits or
+      # deletes only them must run it.
+      - ontology/**
       # A Dependabot bump inside the existing version range touches only the
       # lockfile; demo-integration.yml skips Dependabot PRs on the premise that
       # this workflow still tests them (DEMOCI-02-004, #3610).
@@ -104,6 +109,8 @@ on:
       - docs/reference/csaf_crosswalk/_csaf_version.md
       # The pinned local copy and its pin record; see the push filter.
       - third_party/**
+      # The generated ontology files (ADR-0238); see the push filter.
+      - ontology/**
       - uv.lock
       # pyright's config; see the push filter.
       - pyrightconfig.json
