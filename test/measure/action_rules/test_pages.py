@@ -45,6 +45,7 @@ from vultron.measure.action_rules.pages import (
     NO_MATCHED_POSITION,
     ROOT,
     WRITE_COMMAND,
+    authored_table_markdown,
     built_fragments,
     main,
     stale_fragments,
@@ -244,3 +245,21 @@ def test_the_authored_table_gives_each_rules_kind() -> None:
     rows = _rows(built_fragments()[AUTHORED_TABLE])
     carried = [r for r in authored_rules() if r.source is not None]
     assert [row[-1] for row in rows] == [str(rule_kind(r)) for r in carried]
+
+
+@pytest.mark.spec("SHD-05-046")
+@pytest.mark.spec("SHD-06-005")
+def test_the_rules_table_shows_what_each_rule_claims() -> None:
+    """A rule's desiderata cell lists those it serves, then those it
+    breaks nowhere after "breaks no goal:"."""
+    catalog = case_advice_desiderata()
+    (close, *_) = [r for r in authored_rules() if r.option == "rm.close"]
+    broken_nowhere = ", ".join(catalog[d].notation for d in close.breaks_none)
+    assert f"| breaks no goal: {broken_nowhere} |" in authored_table_markdown(
+        [close]
+    )
+    both = close.model_copy(update={"desiderata": ("D≺P",)})
+    assert (
+        f"| {catalog['D≺P'].notation}; breaks no goal: {broken_nowhere} |"
+        in authored_table_markdown([both])
+    )

@@ -15,7 +15,7 @@ description: >
   ADR-0211 aliases claim none).
   Operating rules live in vultron/wire/as2/vocab/AGENTS.md.
 related_specs:
-  - specs/vocabulary-model.yaml (VM-01 through VM-03, VM-06, VM-10)
+  - specs/vocabulary-model.yaml (VM-01 through VM-03, VM-06, VM-10, VM-11)
   - specs/em-behavior.yaml (EMB-13-005)
   - specs/sync-ledger-replication.yaml (SYNC-16-005)
   - specs/architecture.yaml (ARCH-12-001, ARCH-12-002, ARCH-12-003, ARCH-12-010,
@@ -195,12 +195,12 @@ adding, renaming or retiring a term:
   (pre-commit) and `test_committed_context_is_not_stale` (CI) enforce it.
 - Then run `uv run --group ontology ontology --write` and commit the result: the
   ontology's wire-term layer declares the same terms, and its check fails until it
-  is regenerated (ADR-0238). Its object layer also reads every field of the core
-  models and the enumerations they hold, so run it after any such field change
-  too, not only after a term change.
+  is regenerated (VM-11-001, VM-11-011). Its object layer also reads every field
+  of the core models and the enumerations they hold, so run it after any such
+  field change too, not only after a term change.
 - When renaming or retiring a term, also update each hand-written file and each
   SSSOM mapping set under `ontology/` that names it: `test_drift.py` fails on a
-  Vultron term no generated layer declares (ADR-0238).
+  Vultron term no generated layer declares (VM-11-016, VM-11-018).
 - Annotate a Vultron-specific type `VULTRON`.
   `test_non_as2_wire_types_are_annotated_vultron` checks against the AS2 term set
   from the *defining module*, never from `_vocab_ns` itself, which would blind

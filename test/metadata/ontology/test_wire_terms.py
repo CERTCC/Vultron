@@ -27,6 +27,8 @@ from vultron.metadata.ontology.turtle import AS, VULTRON
 from vultron.metadata.ontology.wire_terms import LAYER, build_wire_term_graph
 from vultron.metadata.wire_context import sync
 
+pytestmark = pytest.mark.spec("VM-11-001")
+
 
 @pytest.fixture(scope="module")
 def graph() -> Graph:

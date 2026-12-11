@@ -74,7 +74,7 @@ Do not edit by hand: change the authored action rules, then re-run the command.
 | 67 | $VFdP\cdot \cdot$ | $VFdP\cdot \cdot$ | any | Promote fix deployment | Accelerate deployment | $\evD \prec \evX$, $\evD \prec \evA$ | — | good practice |
 | 68 | $VFDp\cdot \cdot$ | $VFDp\cdot \cdot$ | any | Publish vulnerability | Document for future reference; acknowledge contributions | $\evP \prec \evX$, $\evP \prec \evA$ | `cs.public_becomes_aware`, the first time | expectation |
 | 69 | $\cdot fd\cdot xa$ | $\cdot fd\cdot xa$ | any | Discourage exploit publication | Limit attacker advantage | $\evF \prec \evX$, $\evD \prec \evX$ | — | good practice |
-| 70 | $VFDPXA$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPXA$ | any | Close case | Housekeeping: no action required | — | `rm.close` | expectation |
-| 71 | $VFDPxa$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPxa$ | any | Close case | Housekeeping: no action required (unless monitoring for X or A) | — | `rm.close` | expectation |
-| 72 | $VFDPXa$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPXa$ | any | Close case | Housekeeping: no action required (unless monitoring for A) | — | `rm.close` | expectation |
-| 73 | $VFDPxA$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPxA$ | any | Close case | Housekeeping: no action required (unless monitoring for X) | — | `rm.close` | expectation |
+| 70 | $VFDPXA$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPXA$ | any | Close case | Housekeeping: no action required | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | `rm.close` | expectation |
+| 71 | $VFDPxa$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPxa$ | any | Close case | Housekeeping: no action required (unless monitoring for X or A) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | `rm.close` | expectation |
+| 72 | $VFDPXa$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPXa$ | any | Close case | Housekeeping: no action required (unless monitoring for A) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | `rm.close` | expectation |
+| 73 | $VFDPxA$<br/>RM RECEIVED, INVALID, DEFERRED, ACCEPTED | $VFDPxA$ | any | Close case | Housekeeping: no action required (unless monitoring for X) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | `rm.close` | expectation |

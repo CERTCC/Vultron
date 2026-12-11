@@ -32,6 +32,8 @@ from vultron.metadata.ontology.case_state_events import (
 from vultron.metadata.ontology.layer import declared_terms
 from vultron.metadata.ontology.turtle import VULTRON
 
+pytestmark = pytest.mark.spec("VM-11-006")
+
 
 @pytest.fixture(scope="module")
 def graph() -> Graph:

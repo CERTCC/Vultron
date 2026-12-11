@@ -40,7 +40,7 @@ The list therefore leaves out an EM transition that has a formal move's source a
 ## The drift check
 
 A test in the unit suite checks the other files in the directory against the generated layers.
-It parses every Turtle file under `ontology/`, and names the file and line of each file that does not parse.
+It parses every Turtle file under `ontology/`, and names each file that does not parse, with the line and column of the fault when the parser gives them.
 A file in another RDF format, such as `.rdf` or `.jsonld`, fails, because the check reads only Turtle.
 It fails when a file that the write command does not generate names a term in `https://certcc.github.io/Vultron/ns#` that no generated layer declares.
 It also fails when such a file declares a term again that a generated layer declares.

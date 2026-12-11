@@ -44,6 +44,7 @@ def desired() -> dict[str, str]:
     return desired_files()
 
 
+@pytest.mark.spec("VM-11-011")
 def test_committed_ontology_is_not_stale() -> None:
     """AC-3: the drift guard. Runs in the unit suite, so it also catches a
     deleted file, which the pre-commit hook's file filter cannot."""
@@ -53,6 +54,7 @@ def test_committed_ontology_is_not_stale() -> None:
     )
 
 
+@pytest.mark.spec("VM-11-010")
 def test_the_generated_files_are_each_layer_the_entry_and_the_catalog(
     desired: dict[str, str],
 ) -> None:
@@ -74,6 +76,7 @@ def test_the_generated_files_are_each_layer_the_entry_and_the_catalog(
     } <= {layer.name for layer in GENERATED_LAYERS}
 
 
+@pytest.mark.spec("VM-11-013")
 def test_the_entry_file_imports_every_layer(desired: dict[str, str]) -> None:
     entry = Graph().parse(data=desired[ENTRY_PATH], format="turtle")
     ontology = URIRef(ONTOLOGY_IRI)
@@ -83,6 +86,7 @@ def test_the_entry_file_imports_every_layer(desired: dict[str, str]) -> None:
     }
 
 
+@pytest.mark.spec("VM-11-014")
 def test_the_catalog_resolves_each_import_to_its_layer_file(
     desired: dict[str, str],
 ) -> None:
@@ -105,12 +109,14 @@ def test_the_catalog_resolves_each_import_to_its_layer_file(
         assert set(layer.subjects(RDF.type, OWL.Ontology)) == {URIRef(iri)}
 
 
+@pytest.mark.spec("VM-11-014")
 def test_the_catalog_does_not_depend_on_layer_order() -> None:
     assert render_catalog(GENERATED_LAYERS) == render_catalog(
         tuple(reversed(GENERATED_LAYERS))
     )
 
 
+@pytest.mark.spec("VM-11-010", "VM-11-011")
 def test_write_then_check_round_trips(tmp_path: Path) -> None:
     """AC-3: the write command writes every file, after which the check
     passes; a changed or missing file fails it again."""
@@ -127,6 +133,7 @@ def test_write_then_check_round_trips(tmp_path: Path) -> None:
     }
 
 
+@pytest.mark.spec("VM-11-011")
 def test_the_check_command_fails_on_a_stale_file(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -139,6 +146,7 @@ def test_the_check_command_fails_on_a_stale_file(
     assert WRITE_COMMAND in error
 
 
+@pytest.mark.spec("VM-11-011")
 def test_the_check_command_passes_when_in_sync(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -147,6 +155,7 @@ def test_the_check_command_passes_when_in_sync(
     assert "in sync" in capsys.readouterr().out
 
 
+@pytest.mark.spec("VM-11-010")
 def test_the_write_command_writes_into_the_repository(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
@@ -169,6 +178,7 @@ def test_the_command_names_the_group_when_rdflib_is_missing(
     assert "uv run --group ontology ontology" in capsys.readouterr().err
 
 
+@pytest.mark.spec("VM-11-011")
 def test_the_committed_files_are_under_the_repository_ontology_directory() -> (
     None
 ):
@@ -176,6 +186,7 @@ def test_the_committed_files_are_under_the_repository_ontology_directory() -> (
         assert (repo_root() / path).is_file(), path
 
 
+@pytest.mark.spec("VM-11-010")
 def test_the_write_command_reports_nothing_to_write(
     monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
