@@ -25,9 +25,6 @@ open embargo Invites too (:class:`~vultron.measure.standing.PECOption`,
 proposal (MSM-07-037, :mod:`vultron.measure.baselines.answers`).
 """
 
-from collections.abc import Mapping
-from enum import StrEnum
-from types import MappingProxyType
 from typing import overload
 
 from vultron.core.states.participant_embargo_consent import (
@@ -43,6 +40,10 @@ from vultron.measure.baselines import (
 from vultron.measure.baselines.answers import HOLDING_EM, answer_model, follow
 from vultron.measure.baselines.values import CasePrefix, case_model
 from vultron.measure.standing.consent import CaseConsent
+from vultron.measure.standing.defense import (
+    DEFENSE_TRIGGER_EVENTS,
+    DefenseTrigger,
+)
 from vultron.measure.standing.options import CSOption, PECOption
 
 type Option = Step[JointState, Event] | PECOption
@@ -55,31 +56,6 @@ CHANCE_EVENTS: frozenset[EventKind] = frozenset({EventKind.X, EventKind.A})
 Public awareness is left in: publication is a participant's option.
 """
 
-
-class DefenseTrigger(StrEnum):
-    """A participant's act that causes an optional defensive fact: an open
-    option of case advice, named ``defense.<trigger>`` (ADR-0228)."""
-
-    PUBLISH_MITIGATION = "publish_mitigation"
-    """Publish a mitigation: mitigation published, and mitigation available
-    in the same step where it was not."""
-    PUBLISH_DETECTION = "publish_detection"
-    """Publish a detection: detection published, and detection available in
-    the same step where it was not."""
-
-
-DEFENSE_TRIGGER_EVENTS: Mapping[DefenseTrigger, EventKind] = MappingProxyType(
-    {
-        DefenseTrigger.PUBLISH_MITIGATION: EventKind.MITIGATION_PUBLISHED,
-        DefenseTrigger.PUBLISH_DETECTION: EventKind.DETECTION_PUBLISHED,
-    }
-)
-"""The defensive fact each :class:`DefenseTrigger` causes.
-
-Neither needs public awareness (CEH-12-009), so neither causes it.  The
-joint model offers each step once: where its fact is already published, it
-holds no step for it, so a later publication of the same kind changes no
-state (SHD-05-024)."""
 
 OFFERED_DEFENSE_EVENTS: frozenset[EventKind] = frozenset(
     DEFENSE_TRIGGER_EVENTS.values()

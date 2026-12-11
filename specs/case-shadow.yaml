@@ -1914,6 +1914,32 @@ groups:
       `test/shadow/dashboard/view/test_next_actions.py::test_no_expectation_is_listed_and_no_rule_drops_an_option`
       passes every authored rule as a practice and asserts every option stays, in
       order.
+  - id: SHD-06-012
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      A Case Owner or Case Manager participant's standing MUST list publishing
+      a mitigation and publishing a detection as options, each until the case
+      publishes it.
+    relationships:
+    - rel_type: depends_on
+      spec_id: SHD-03-021
+    rationale: >-
+      Case advice offers each publication to the coordinator, whom the
+      participants with those roles hold, so the list of next actions shows
+      what the advice offers. A later publication of the same kind changes no
+      state (SHD-05-024), so it is no option.
+    verification: >-
+      `test/measure/advice/test_hindsight_defense.py::test_each_coordinator_may_publish_a_mitigation_and_a_detection`
+      asserts who lists them,
+      `test/measure/advice/test_hindsight_defense.py::test_the_standing_lists_each_publication_case_advice_offers`
+      asserts each one case advice offers is a scored option,
+      `test/measure/advice/test_hindsight_defense.py::test_a_publication_is_listed_until_its_fact_is_published`
+      asserts a published one is no longer listed, and
+      `test/measure/advice/test_hindsight_defense.py::test_the_next_actions_list_shows_both_publications`
+      asserts the list of next actions shows both.
 - id: SHD-07
   title: Desiderata Margins
   specs:
@@ -2219,17 +2245,22 @@ groups:
     kind: project
     statement: >-
       An entry that changes several states MUST be graded by the first it
-      changes, in the order public state, fix path, embargo, report state.
+      changes. The order is public state, fix path, embargo, report state,
+      then a mitigation's or a detection's availability.
     rationale: >-
       One entry gets one mark, so one change must decide it. A case-state
       event drives the embargo and the report states, not the reverse, so the
-      earlier state in the order names the step.
+      earlier state in the order names the step. A defensive fact changes no
+      other state (CEH-12-002), so it decides only an entry that changes
+      nothing else.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_an_entry_that_changes_several_machines_is_graded_by_its_first`
       asserts a publication that also ends the embargo is graded as the
-      publication, and
+      publication,
       `test/measure/advice/test_hindsight.py::test_a_first_change_no_option_makes_is_never_passed_over`
-      asserts a later state's option never grades the entry.
+      asserts a later state's option never grades the entry, and
+      `test/measure/advice/test_hindsight_defense.py::test_the_defensive_facts_decide_only_after_every_other_machine`
+      asserts a defensive fact decides only alone.
     stories:
     - story_2026_105
   - id: SHD-09-009
@@ -2250,15 +2281,23 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An entry that changes no state and no participant's embargo consent MUST
-      be marked neutral.
+      An entry that changes no state, no participant's embargo consent and no
+      mitigation's or detection's availability MUST be marked neutral.
     rationale: >-
-      An entry such as a note moves no state, so no option graded it.
+      An entry such as a note moves no state, so no option graded it. The
+      history records each defensive fact once (CEH-04-029), so a later
+      publication of a mitigation or a detection changes nothing either. A
+      fix published is no option's fact, so an entry recording only it is
+      neutral too.
     verification: >-
       `test/measure/advice/test_hindsight.py::test_a_step_that_changes_no_state_is_neutral_and_reads_no_point`
-      asserts the neutral mark and its note, and
+      asserts the neutral mark and its note,
       `test/measure/advice/test_hindsight_chance.py::test_a_later_publication_changes_no_state_and_is_neutral`
-      asserts a second publication is neutral.
+      asserts a second publication is neutral,
+      `test/measure/advice/test_hindsight_defense.py::test_a_repeat_publication_grades_nothing`
+      asserts a second published mitigation or detection is neutral, and
+      `test/measure/advice/test_hindsight_defense.py::test_a_fix_published_alone_changes_nothing_graded`
+      asserts an entry recording only a fix published is neutral.
     stories:
     - story_2026_105
   - id: SHD-09-012
@@ -2421,6 +2460,37 @@ groups:
       assert each such entry is not graded, with its reason, and
       `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
       asserts an entry recording no answer reads no point.
+    stories:
+    - story_2026_105
+  - id: SHD-09-032
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      An entry recording the case's first published mitigation or detection
+      MUST be graded against the options open before it, by the option that
+      publishes it.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-002
+    - rel_type: depends_on
+      spec_id: SHD-06-012
+    rationale: >-
+      Case advice offers the publication as an option, so the review of the
+      case grades the same act the same way. The publication never makes the
+      vul public (CEH-12-009), so it is never a public-state change. The option
+      is credited to the coordinator (SHD-06-012) as a stopgap until a
+      reference states its publisher (#7331).
+    verification: >-
+      `test/measure/advice/test_hindsight_defense.py::test_a_first_publication_is_graded_against_the_options_before_it`
+      asserts each kind is graded by the option that publishes it and leaves
+      the case not public,
+      `test/measure/advice/test_hindsight_defense.py::test_a_publication_from_available_is_graded_by_that_option`
+      asserts a publication from available is graded by that option, and
+      `test/measure/advice/test_hindsight_defense.py::test_a_defensive_change_no_one_option_makes_is_not_graded`
+      asserts a private mitigation and two publications in one entry are not
+      graded.
     stories:
     - story_2026_105
   - id: SHD-09-017

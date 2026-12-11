@@ -14,7 +14,8 @@
 
 An option is allowed when its own machine's table holds it and the state it
 reaches breaks none of the composite invariants that join the machines.
-Every rule is read from :mod:`vultron.core.states`, never restated here:
+Every RM, CS, EM and PEC rule is read from :mod:`vultron.core.states`,
+never restated here:
 
 * **RM** options follow the RM transition table
   (:func:`~vultron.core.states.rm.is_valid_rm_transition`), and the reached
@@ -38,14 +39,21 @@ Every rule is read from :mod:`vultron.core.states`, never restated here:
 * **PEC** options are a participant's answer to its own embargo Invite,
   ``pec.agree`` or ``pec.decline``, listed only for a consent row that is
   ``INVITED`` (:func:`answer_options`, CM-18-003, SHD-03-026).
+* **Defense** options publish a mitigation or a detection
+  (:class:`~vultron.measure.standing.defense.DefenseTrigger`, ADR-0228),
+  listed for each participant that holds the coordinator's controller of
+  case advice until that fact is published, as
+  :mod:`vultron.measure.standing.defense` reads them.  Neither needs nor
+  causes public awareness (CEH-12-009).
 
 Each option is typed by its machine and refuses, at construction, a step its
 machine's table does not hold.  An option is named by its machine and its
 trigger in that machine (``rm.validate``, ``cs.fix_is_ready``,
-``em.propose``), never by the wire activity that would carry it.  An RM or CS
-option names the participant whose state it moves, and an EM option the
-participant who can make it, as the EM trigger roles table says
-(:data:`~vultron.core.states.em.EM_TRIGGER_ROLES`).  A :class:`CSOption` names
+``em.propose``, ``defense.publish_mitigation``), never by the wire activity
+that would carry it.  An RM or CS option names the participant whose state it
+moves, an EM option the participant who can make it, as the EM trigger roles
+table says (:data:`~vultron.core.states.em.EM_TRIGGER_ROLES`), and a defense
+option a participant with a coordinator's role.  A :class:`CSOption` names
 the case-state event it appends, so a measure can score the history the option
 would extend (:meth:`CSOption.extend`).
 """
@@ -101,6 +109,7 @@ from vultron.core.states.rm import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.measure.history import BY_NAME
+from vultron.measure.standing.defense import DefenseOption
 from vultron.primitives import NonEmptyString
 
 #: A compound case state, serialized by its ``vfdpxa`` notation.
@@ -314,13 +323,12 @@ class PECOption(BaseModel):
         return self
 
 
-type StepOption = RMOption | CSOption | EMOption
-"""An RM, CS or EM option: one the joint model takes as a step
+type StepOption = RMOption | CSOption | EMOption | DefenseOption
+"""An RM, CS, EM or defense option: one the joint model takes as a step
 (:func:`~vultron.measure.standing.joint.joint_step`)."""
 
 type AllowedOption = StepOption | PECOption
-"""Any option the state machines allow a participant: an RM, CS, EM or
-PEC option."""
+"""Any option a participant has: an RM, CS, EM, defense or PEC option."""
 
 
 def answer_options(
