@@ -113,6 +113,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
 - **`encryption.md`** · `plan`
   Open options for message encryption with keys from actor profiles.
   **Load when**: designing encryption or per-case key separation.
+- **`property-based-testing-plan.md`** · `plan`
+  Forward-looking input for #6846: a Hypothesis stateful ledger-replication machine
+  first, harness design, fit with the test rules, and constraints to measure.
+  **Load when**: planning or building #6846, or adding any Hypothesis or
+  property-based test. Re-verify its claims first.
 - **`protocol-asks.md`** · `plan`
   The ask primitive: ask and terminate, conversation-state routing, ask registers.
   **Load when**: building a gate that needs another actor's answer, or an ask/reply
