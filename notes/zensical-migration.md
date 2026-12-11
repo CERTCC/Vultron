@@ -82,8 +82,9 @@ id. A fragment rendered on more than one page, such as a body page and
 autorefs' closest-anchor resolution (`resolve_closest`) keeps the link in-page
 where the target is on the same page. The pilot confirms Zensical honors it.
 Do not emit `.md` links from exec blocks: under MkDocs they return 404 (see
-the `source_href` docstring in `vultron/metadata/docs/requirement_catalog/`
-`links.py`). Do not use site-absolute paths: they break local builds.
+the `source_href` docstring in
+`vultron/metadata/docs/requirement_catalog/links.py`). Do not use
+site-absolute paths: they break local builds.
 
 Measured on 2026-12-11: 1,251 include directives, 608 fragments, 300 fragments
 with relative links, 246 whose links break without rewriting, 61 included from

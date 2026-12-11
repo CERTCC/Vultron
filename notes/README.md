@@ -141,6 +141,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   anything the Hypothesis machines cannot, then a focused translation path.
   **Load when**: planning #7339, or weighing model checking, liveness checks or
   trace validation. Re-verify its claims first.
+- **`zensical-migration.md`** · `plan`
+  Moving the site to Zensical with no hooks or engine extensions; pilot rule.
+  **Load when**: changing `mkdocs.yml`, a hook, include fragments, exec links,
+  or the docs CI build, or working an issue under Epic #5546.
 
 ---
 
@@ -470,10 +474,6 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   Moving a docs claim is not verifying it; share content by include fragment.
   **Load when**: moving, extracting, or republishing `docs/` content, or syncing a
   mirrored table.
-- **`zensical-migration.md`** · `plan`
-  Moving the site to Zensical with no hooks or engine extensions; pilot rule.
-  **Load when**: changing `mkdocs.yml`, a hook, include fragments, exec links,
-  or the docs CI build, or working an issue under Epic #5546.
 - **`diataxis-framework.md`** · `guidance`
   The Diátaxis compass for classifying a page, and the docs authoring tooling.
   **Load when**: writing a `docs/` page or deciding which quadrant it belongs to.
