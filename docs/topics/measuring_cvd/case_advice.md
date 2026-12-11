@@ -365,6 +365,7 @@ The list holds the options that the participant's state machines allow it, then 
 Publishing a mitigation and publishing a detection are on the list of each participant with the Case Owner or Case Manager role, as the goal-by-goal advice offers them to the coordinator, until the case has published that fact.
 A good practice is an action that changes no state that the chance model holds, such as monitoring for attacks.
 A good practice never removes an option from the list.
+An option can show a desideratum that an authored rule takes as given, with its premise in full words ([A desideratum taken as given](expectations_and_good_practices.md#a-desideratum-taken-as-given)).
 
 An authored action rule for an action that changes a state is not a second list.
 It is an expectation: a test that its option meets or improves the odds of the desiderata it names.

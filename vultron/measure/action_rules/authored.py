@@ -51,6 +51,8 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   The Case Owner's reject rules and the "propose shorter terms" rules name
   the terms goal (ADR-0230), so the terms check judges them on its mark;
   the vendor's ``pec.decline`` rule has its own reason and no desideratum.
+* The rules that propose, accept or agree to an embargo or a revision assert
+  ``D≺P`` rather than check it (:mod:`.embargo_rules`, ADR-0240).
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
 (:func:`authored_rules`): checking a desideratum against the case-advice list
@@ -63,23 +65,18 @@ from functools import cache
 
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE
-from vultron.core.states.participant_embargo_consent import (
-    EmbargoConsentState,
-)
 from vultron.enums.roles import CVDRole
-from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.carry import carry, carry_defense, split_at_p
 from vultron.measure.action_rules.close_rules import close_rule
-from vultron.measure.action_rules.goals import PathPreference
+from vultron.measure.action_rules.embargo_rules import (
+    OWNER,
+    VENDOR_ROLE,
+    embargo_options,
+)
 from vultron.measure.action_rules.model import AuthoredRule
 from vultron.measure.action_rules.reasons import (
-    CONSENT_ANSWER,
     OUTLIVE_GOAL,
     R16_REASON,
-    REJECT_REASON,
-    TERMS_ADVICE,
-    decline_reason,
-    shorten_reason,
 )
 
 NON_VENDOR: frozenset[CVDRole] = frozenset(
@@ -98,14 +95,10 @@ NOT_THE_OWNER: frozenset[CVDRole] = frozenset(
 )
 """The roles that ask the case owner to end an embargo rather than end it."""
 
-_OWNER: frozenset[CVDRole] = frozenset({CVDRole.CASE_OWNER})
-VENDOR_ROLE: frozenset[CVDRole] = frozenset({CVDRole.VENDOR})
-"""The vendor alone."""
 
 _IN_FORCE = frozenset(EM_EMBARGO_ACTIVE)
 _NOT_STARTED = frozenset({EM.NONE, EM.PROPOSED})
 _NO_ACTIVE_EMBARGO = frozenset({EM.NONE, EM.EXITED})
-_INVITED = frozenset({EmbargoConsentState.INVITED})
 
 
 def _exit_reason(event: str, *, ask: bool = False) -> str:
@@ -118,7 +111,7 @@ def _terminate(source: str, event: str) -> AuthoredRule:
         source,
         Actions.TERMINATE_ANY_EXISTING_EMBARGO,
         action="em.terminate",
-        roles=_OWNER,
+        roles=OWNER,
         em=_IN_FORCE,
         reason=_exit_reason(event),
     )
@@ -132,7 +125,7 @@ def _ask_to_terminate(
             source,
             Actions.INITIATE_EMBARGO_TERMINATION,
             action="em.terminate",
-            roles=_OWNER,
+            roles=OWNER,
             em=_IN_FORCE,
             reason=_exit_reason(event),
         ),
@@ -144,92 +137,6 @@ def _ask_to_terminate(
             reason=_exit_reason(event, ask=True),
         ),
     )
-
-
-def _embargo_options(em: EM) -> list[AuthoredRule]:
-    """``..dpxa`` "negotiate or establish an embargo", split by EM (D4, D14)."""
-    source = "..dpxa"
-    negotiate = Actions.NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO
-    at = frozenset({em})
-    if em is EM.NONE:
-        return [
-            carry(
-                source,
-                negotiate,
-                action="em.propose",
-                em=at,
-                reason="Coordination: propose an embargo",
-                desiderata=("E≺P", "D≺P"),
-                blind_spot=EMBARGO_BLIND_SPOT,
-            )
-        ]
-    if em is EM.ACTIVE:
-        return [
-            carry(
-                source,
-                negotiate,
-                action="em.propose",
-                em=at,
-                reason=(
-                    "Coordination: to extend the embargo, propose a revision"
-                    " (docs/topics/process_models/em/defaults.md)"
-                ),
-                desiderata=("D≺P",),
-                blind_spot=EMBARGO_BLIND_SPOT,
-            )
-        ]
-    starts = em is EM.PROPOSED
-    served = ("E≺P", "D≺P") if starts else ("D≺P",)
-    what = "proposed embargo" if starts else "proposed revision"
-    return [
-        carry(
-            source,
-            negotiate,
-            action="em.accept",
-            roles=_OWNER,
-            em=at,
-            reason=f"Coordination: accept the {what}; {TERMS_ADVICE}",
-            desiderata=served,
-            blind_spot=EMBARGO_BLIND_SPOT,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="em.reject",
-            roles=_OWNER,
-            em=at,
-            reason=REJECT_REASON,
-            preference=PathPreference.TERMS,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="em.propose",
-            em=at,
-            reason=shorten_reason(what),
-            preference=PathPreference.TERMS,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="pec.agree",
-            roles=VENDOR_ROLE,
-            em=at,
-            proposal=_INVITED,
-            reason=f"Coordination: agree to the {what}; {CONSENT_ANSWER}",
-            desiderata=served,
-            blind_spot=EMBARGO_BLIND_SPOT,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="pec.decline",
-            roles=VENDOR_ROLE,
-            em=at,
-            proposal=_INVITED,
-            reason=decline_reason(what),
-        ),
-    ]
 
 
 @cache
@@ -455,10 +362,10 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             desiderata=("D≺X",),
         ),
         # R27 ..dpxa: split by EM (D4, D14); EXITED has no EM option to suggest
-        *_embargo_options(EM.NONE),
-        *_embargo_options(EM.PROPOSED),
-        *_embargo_options(EM.ACTIVE),
-        *_embargo_options(EM.REVISE),
+        *embargo_options(EM.NONE),
+        *embargo_options(EM.PROPOSED),
+        *embargo_options(EM.ACTIVE),
+        *embargo_options(EM.REVISE),
         # R28 Vfdp..
         carry(
             "Vfdp..",

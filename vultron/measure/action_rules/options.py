@@ -42,9 +42,18 @@ from pydantic import AfterValidator
 
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs_invariants import CSEvent
-from vultron.core.states.em import EM_Trigger
-from vultron.core.states.participant_embargo_consent import PEC_Trigger
-from vultron.core.states.rm import RM_Trigger
+from vultron.core.states.em import EM, EM_TRANSITIONS, EM_Trigger
+from vultron.core.states.participant_embargo_consent import (
+    EmbargoConsentState,
+    PEC_Trigger,
+    consent_trigger_is_legal,
+)
+from vultron.core.states.rm import (
+    RM,
+    RM_Trigger,
+    is_valid_rm_transition,
+    rm_transition_trigger,
+)
 from vultron.measure.baselines import EventKind
 from vultron.measure.standing.defense import (
     DEFENSE_TRIGGER_EVENTS,
@@ -119,6 +128,33 @@ def trigger_of(option: str) -> str:
     """
     machine = machine_of(option)
     return option.removeprefix(f"{machine}.")
+
+
+def rm_sources(trigger: str) -> frozenset[RM]:
+    """The RM states from which the RM trigger *trigger* moves."""
+    return frozenset(
+        source
+        for source in RM
+        for dest in RM
+        if is_valid_rm_transition(source, dest)
+        and rm_transition_trigger(source, dest) == trigger
+    )
+
+
+def em_sources(trigger: str) -> frozenset[EM]:
+    """The EM states from which the EM trigger *trigger* moves."""
+    return frozenset(
+        source for source, _ in EM_TRANSITIONS[EM_Trigger(trigger)]
+    )
+
+
+def pec_sources(trigger: str) -> frozenset[EmbargoConsentState]:
+    """The consent states from which the PEC trigger *trigger* is legal."""
+    return frozenset(
+        state
+        for state in EmbargoConsentState
+        if consent_trigger_is_legal(state, PEC_Trigger(trigger))
+    )
 
 
 def _an_option_name(option: str) -> str:
@@ -257,7 +293,10 @@ __all__ = [
     "SCORED_MACHINES",
     "Machine",
     "OptionName",
+    "em_sources",
     "machine_of",
     "option_names",
+    "pec_sources",
+    "rm_sources",
     "trigger_of",
 ]

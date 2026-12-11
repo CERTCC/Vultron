@@ -191,6 +191,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
   A participant with the Case Owner or Case Manager role also has publishing a mitigation and publishing a detection, as **Case advice, goal by goal** offers them, until the case has published that fact.
   A good practice never removes an option from the list.
+  The **Why** cell of an option can say that a desideratum is taken as given, with its premise in full words, as [Expectations and Good Practices](../topics/measuring_cvd/expectations_and_good_practices.md#a-desideratum-taken-as-given) describes.
 - **Terms-goal rules** lists, for each Vendor, the authored action rules that name the terms goal and match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
   Such a rule names an embargo decision, such as the Case Owner's rule to reject a proposed embargo.
   Each rule is judged on the terms mark of the decision it names made from the point you look at, read from the case's own dates, under **Option** and **Who**: an agreement (✅) when the mark is good, a rule disagreement (⚠️) when it is bad, and the mark in **Note**.

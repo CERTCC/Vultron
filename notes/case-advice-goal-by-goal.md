@@ -150,8 +150,9 @@ fixed list (ADR-0240). An asserted desideratum is not checked at any position;
 the page and the option list show it as taken as given, with its premise in full
 words, never a short label. The list starts with two premises: an embargo makes
 publication less likely than no embargo would, and more time lets a vendor deploy
-a fix before the embargo ends. The four embargo rules that name `D≺P` assert it;
-the proposal and acceptance of an embargo stay checked on `E≺P`.
+a fix before the embargo ends. The embargo expectations that name `D≺P`, the
+vendor's agreement to a proposed embargo included, assert it; they stay checked
+on `E≺P` where they name it. Case advice and the rules share the one list.
 
 Reason: the walk gives public awareness one weight with or without an embargo and
 has no clock, so no check of these claims can pass, and a check that cannot pass

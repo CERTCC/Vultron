@@ -28,6 +28,10 @@ from vultron.measure.action_rules import (
     authored_rules,
 )
 
+TEST_BLIND_SPOT = 6492
+"""The issue a test opens as a blind spot (the ``open_blind_spot`` fixture): no blind
+spot is open in the authored table today."""
+
 #: One worker runs every action-rule test.  The first test on a worker pays
 #: the cold walks (the scope desiderata, then each one-vendor point) inside
 #: its own timeout, about 13 s at idle; grouped, one worker pays it once
@@ -58,7 +62,8 @@ def make_rule(**fields: Any) -> AuthoredRule:
 
 def is_extension(rule: AuthoredRule) -> bool:
     """Whether *rule* is the extension rule: a proposal while an embargo is
-    active, which the chance model cannot see protects the fix (#7245)."""
+    active, which asserts ``D≺P`` under premises the chance model leaves out
+    (ADR-0240)."""
     return rule.action == "em.propose" and rule.pattern.em == {EM.ACTIVE}
 
 
@@ -66,3 +71,17 @@ def extension_rule() -> AuthoredRule:
     """The authored table's extension rule (:func:`is_extension`)."""
     (rule,) = [r for r in authored_rules() if is_extension(r)]
     return rule
+
+
+def checking(rule: AuthoredRule, **fields: Any) -> AuthoredRule:
+    """*rule*, built again with each desideratum it asserts checked instead,
+    and *fields* replacing its fields: the rule as it would stand without its
+    premises, which the chance model cannot judge."""
+    data = {name: getattr(rule, name) for name in AuthoredRule.model_fields}
+    data["desiderata"] = (
+        *rule.desiderata,
+        *(goal.desideratum for goal in rule.asserted),
+    )
+    data["asserted"] = ()
+    data.update(fields)
+    return AuthoredRule(**data)

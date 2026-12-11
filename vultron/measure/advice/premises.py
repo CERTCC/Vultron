@@ -51,10 +51,15 @@ if TYPE_CHECKING:
 
 
 class Premise(StrEnum):
-    """A premise from ADR-0240's fixed list, by its claim."""
+    """A premise from ADR-0240's fixed list, by its claim: the one list
+    that case advice and the authored action rules
+    (:mod:`vultron.measure.action_rules.premises`) both name."""
 
     EMBARGO_LOWERS_PUBLICATION = (
         "an embargo makes publication less likely than no embargo would"
+    )
+    MORE_TIME_TO_DEPLOY = (
+        "more time lets a vendor deploy a fix before the embargo ends"
     )
 
 
@@ -66,6 +71,10 @@ PREMISE_TEXT: Mapping[Premise, str] = MappingProxyType(
             " leaves the chance that someone outside the case publishes as"
             " it is. The chance model holds public awareness as one source,"
             " with the same weight with or without an embargo."
+        ),
+        Premise.MORE_TIME_TO_DEPLOY: (
+            "More time lets a vendor deploy a fix before the embargo ends."
+            " The chance model has no clock."
         ),
     }
 )
@@ -81,10 +90,11 @@ D_BEFORE_P = r"$\evD \prec \evP$"
 """The fix deployed before public awareness."""
 
 
-def given_text(premise: Premise) -> str:
-    """How a page says a desideratum is taken as given under *premise*:
-    ``taken as given:`` and the premise in full words (ADR-0240)."""
-    return f"{TAKEN_AS_GIVEN}: {PREMISE_TEXT[premise]}"
+def given_text(*premises: Premise) -> str:
+    """How a page says a desideratum is taken as given under *premises*:
+    ``taken as given:`` and each premise in full words, in order
+    (ADR-0240)."""
+    return f"{TAKEN_AS_GIVEN}: {' '.join(PREMISE_TEXT[p] for p in premises)}"
 
 
 @cache

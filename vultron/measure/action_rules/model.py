@@ -48,17 +48,11 @@ from pydantic import (
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_actions import CS_ACTION_RULES, CSPattern
-from vultron.core.states.em import EM, EM_TRANSITIONS, EM_Trigger
+from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
-    PEC_Trigger,
-    consent_trigger_is_legal,
 )
-from vultron.core.states.rm import (
-    RM,
-    is_valid_rm_transition,
-    rm_transition_trigger,
-)
+from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.blind_spots import OpenBlindSpot
 from vultron.measure.action_rules.desiderata import (
@@ -69,9 +63,13 @@ from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
 from vultron.measure.action_rules.options import (
     Machine,
     OptionName,
+    em_sources,
     machine_of,
+    pec_sources,
+    rm_sources,
     trigger_of,
 )
+from vultron.measure.action_rules.premises import AssertedGoal
 from vultron.measure.preferences import TermsDecision
 from vultron.measure.standing.model import ActionName
 from vultron.measure.standing.options import CSName
@@ -317,30 +315,6 @@ def cs_action_pairs() -> frozenset[tuple[str, Actions]]:
     )
 
 
-def _rm_sources(trigger: str) -> frozenset[RM]:
-    return frozenset(
-        source
-        for source in RM
-        for dest in RM
-        if is_valid_rm_transition(source, dest)
-        and rm_transition_trigger(source, dest) == trigger
-    )
-
-
-def _em_sources(trigger: str) -> frozenset[EM]:
-    return frozenset(
-        source for source, _ in EM_TRANSITIONS[EM_Trigger(trigger)]
-    )
-
-
-def _pec_sources(trigger: str) -> frozenset[EmbargoConsentState]:
-    return frozenset(
-        state
-        for state in EmbargoConsentState
-        if consent_trigger_is_legal(state, PEC_Trigger(trigger))
-    )
-
-
 class AuthoredRule(BaseModel):
     """One authored action rule: a suggested action, and why (ADR-0235,
     SHD-05-004).
@@ -371,6 +345,9 @@ class AuthoredRule(BaseModel):
             matches, by plain name, from the same list: it neither breaks
             them nor raises the risk to them.  None is also in
             *desiderata*.
+        asserted: The desiderata the action serves that the rule asserts
+            under a premise the chance model leaves out, never checked
+            (ADR-0240, SHD-05-049).
         preference: The path preference the reason names in place of
             desiderata (SHD-05-033); the terms goal suits only an option the
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
@@ -388,6 +365,7 @@ class AuthoredRule(BaseModel):
     action: ActionName | OptionName
     reason: NonEmptyString
     desiderata: tuple[NonEmptyString, ...] = ()
+    asserted: tuple[AssertedGoal, ...] = ()
     breaks_none: tuple[NonEmptyString, ...] = ()
     preference: PathPreference | None = None
     source: SourcePair | None
@@ -422,13 +400,14 @@ class AuthoredRule(BaseModel):
     @model_validator(mode="after")
     def _fits_its_source_and_its_option(self) -> AuthoredRule:
         problems = self._outside_source()
-        both = [d for d in self.breaks_none if d in self.desiderata]
+        named = self.named_desiderata
+        both = sorted({d for d in named if named.count(d) > 1})
         if both:
             problems.append(
                 f"a rule makes one claim per desideratum: {', '.join(both)}"
-                " is named as served and as broken nowhere"
+                " is named more than once"
             )
-        if self.preference is not None and self.claims:
+        if self.preference is not None and named:
             problems.append("a rule names a path preference or desiderata")
         if self.preference is not None and self.pattern.reads_consent:
             problems.append("a path-preference rule has no PEC part")
@@ -473,11 +452,11 @@ class AuthoredRule(BaseModel):
         machine = machine_of(option)
         trigger = trigger_of(option)
         if machine is Machine.RM:
-            return _within("RM", self.pattern.rm, _rm_sources(trigger), option)
+            return _within("RM", self.pattern.rm, rm_sources(trigger), option)
         if machine is Machine.EM:
-            return _within("EM", self.pattern.em, _em_sources(trigger), option)
+            return _within("EM", self.pattern.em, em_sources(trigger), option)
         if machine is Machine.PEC:
-            sources = _pec_sources(trigger)
+            sources = pec_sources(trigger)
             parts = [
                 ("in-force PEC", self.pattern.in_force),
                 ("proposal PEC", self.pattern.proposal),
@@ -502,8 +481,18 @@ class AuthoredRule(BaseModel):
         )
 
     @property
+    def named_desiderata(self) -> tuple[str, ...]:
+        """Every desideratum the rule names: its claims, then the asserted
+        ones."""
+        return (
+            *(d for d, _ in self.claims),
+            *(a.desideratum for a in self.asserted),
+        )
+
+    @property
     def measured(self) -> bool:
-        """Whether the rule names a desideratum the chance model checks."""
+        """Whether the rule names a desideratum the chance model checks; an
+        asserted one is not checked (ADR-0240)."""
         return bool(self.claims)
 
     @property

@@ -22,6 +22,8 @@ from pydantic import ValidationError
 
 from test.measure.action_rules.builders import (
     ACTION_RULES_GROUP,
+    TEST_BLIND_SPOT,
+    checking,
     extension_rule,
     make_rule,
 )
@@ -43,7 +45,6 @@ from vultron.measure.action_rules import (
     covered_pairs,
     covered_results,
     covered_rules,
-    expectation_results,
     good_practices,
     is_covered,
     matching_practices,
@@ -122,8 +123,12 @@ def _carried_fix(**fields: Any) -> dict[str, Any]:
             "names a path preference",
         ),
         (
-            {"blind_spot": extension_rule().blind_spot},
+            {"blind_spot": TEST_BLIND_SPOT},
             "cites the open blind-spot issue",
+        ),
+        (
+            {"desiderata": ("D≺X",), "asserted": extension_rule().asserted},
+            "asserts a desideratum",
         ),
         (
             {
@@ -141,9 +146,11 @@ def _carried_fix(**fields: Any) -> dict[str, Any]:
         "no-desideratum",
         "terms-goal",
         "blind-spot",
+        "asserted",
         "practice",
     ],
 )
+@pytest.mark.usefixtures("open_blind_spot")
 def test_a_covered_rule_is_a_carried_over_expectation_with_desiderata(
     fields: dict[str, Any], problem: str
 ) -> None:
@@ -171,13 +178,13 @@ def test_each_covered_rule_is_covered_by_the_desiderata_it_names() -> None:
 
 
 @pytest.mark.spec("SHD-05-044")
-def test_a_rule_that_fails_or_never_shows_a_desideratum_is_not_covered() -> (
-    None
-):
+def test_a_rule_that_fails_or_never_shows_a_desideratum_is_not_covered(
+    open_blind_spot: int,
+) -> None:
     """A failure at a blind spot breaks the claim; so does a named
     desideratum that no position checks, and a rule naming none."""
-    rule = extension_rule()
-    failing = [r for r in expectation_results() if r.rule is rule]
+    rule = checking(extension_rule(), blind_spot=open_blind_spot)
+    failing = check_expectations([rule], walk_prefixes())
     assert any(r.outcome is Outcome.BLIND_SPOT for r in failing)
     assert not is_covered(rule.desiderata, failing)
     covered = covered_rules()[0]

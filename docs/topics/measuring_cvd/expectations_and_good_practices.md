@@ -121,7 +121,7 @@ For a "breaks no goal" claim, the option breaks the desideratum or puts it in a 
 A failure marks one of two things:
 
 - a wrong expectation, which the person who wrote the rule corrects;
-- a blind spot of the chance model, such as an embargo's protection.
+- a blind spot of the chance model: a gap that work on the chance model could close.
 
 Only a person can say which.
 The comparison resolves nothing, and it changes neither the rules nor the chance model.
@@ -133,8 +133,16 @@ A cited failure keeps the test suite green and stays visible on this page, with 
 Closing the issue means removing it from the code's list of open blind spots.
 A rule that still cites it is then refused when the authored table loads, so the test suite fails until someone corrects the rule.
 
-The embargo rules cite one blind spot.
-The chance model cannot see that an active embargo protects a fix deployed before the vul is public ([#7245](https://github.com/CERTCC/Vultron/issues/7245){:target="_blank"}).
+### A desideratum taken as given
+
+Some claims rest on a premise that the chance model leaves out on purpose, so no check of them can pass ([ADR-0240](../../adr/0240-an-authored-rule-asserts-a-goal-whose-premise-the-chance-model-leaves-out-and-is-not-checked-on-it.md)).
+A rule **asserts** such a desideratum under that premise.
+The test does not check an asserted desideratum at any position.
+This page and the rules table show it as taken as given, with its premise in full words.
+A rule that asserts every desideratum it names is not checked.
+
+The embargo rules assert that the fix is deployed before the public is aware ($\evD \prec \evP$).
+The chance model gives public awareness the same weight with or without an embargo, and it has no clock.
 [Can a Chance Model See an Embargo's Protection?](embargo_protection_chance.md) gives the reasons.
 The claim of these rules is still sound, for this reason:
 
@@ -154,7 +162,7 @@ At each position that its pattern matches, an expectation has one of these resul
   A failure fails the test suite.
 - **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
   The test suite passes, and the failure stays on this page.
-- **Not checked**: the step happens anyway, the action changes no state here, the state machines allow no such option here, the chance model holds no step for the option, the rule names no desideratum, the rule names the terms goal, or each named desideratum is already settled.
+- **Not checked**: the step happens anyway, the action changes no state here, the state machines allow no such option here, the chance model holds no step for the option, the rule names no desideratum, the rule names the terms goal, the rule takes each desideratum it names as given, or each named desideratum is already settled.
   The chance model holds no step for a publication of a mitigation or a detection where the state requires one event next, as beside a public exploit with an unaware public, or where the case has no other step.
 - **Undecided**: the pattern reads a state that the position does not hold.
 - **No valid position of one vendor matches it**: the pattern matches no position of the one-vendor model, so nothing is checked.

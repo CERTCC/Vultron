@@ -168,6 +168,10 @@ NO_MATCHED_POSITION = "no valid position of one vendor matches it"
 reaches, such as ending an embargo the model has already ended."""
 
 
+NO_FAILED_EXPECTATION = "No expectation fails at any position it matches."
+"""What the failures section says when no expectation fails."""
+
+
 def expectations_markdown(
     results: Sequence[ExpectationResult],
     rules: Sequence[AuthoredRule],
@@ -211,10 +215,13 @@ def expectations_markdown(
             rows.append(row)
             if flagged:
                 failed_rows.append(row)
+    failures = (
+        _table(header, failed_rows) if failed_rows else NO_FAILED_EXPECTATION
+    )
     return (
         f"{_header(_FROM_ADVICE)}\n"
         "### Failed expectations\n\n"
-        f"{_table(header, failed_rows)}"
+        f"{failures}"
         "\n\n### Every expectation, rule by rule\n\n"
         f"{_table(header, rows)}\n"
     )
@@ -236,7 +243,8 @@ def _authored_pattern(rule: AuthoredRule) -> str:
 def _desiderata(rule: AuthoredRule) -> str:
     """The desiderata *rule* names, those it claims to break nowhere after
     ``breaks no goal:`` (SHD-05-046), or the path preference it names in
-    their place (SHD-05-033)."""
+    their place (SHD-05-033); then each asserted one, taken as given, with
+    its premises in full words (SHD-05-052)."""
     if rule.preference is not None:
         return f"the {rule.preference} goal"
     catalog = case_advice_desiderata()
@@ -247,7 +255,10 @@ def _desiderata(rule: AuthoredRule) -> str:
     parts = [notations(rule.desiderata)] if rule.desiderata else []
     if rule.breaks_none:
         parts.append(f"{Claim.BREAKS_NONE}: {notations(rule.breaks_none)}")
-    return "; ".join(parts) or _NONE
+    taken = [
+        f"{catalog[a.desideratum].notation} {a.given}" for a in rule.asserted
+    ]
+    return "<br/>".join(p for p in ["; ".join(parts), *taken] if p) or _NONE
 
 
 def _option(rule: AuthoredRule) -> str:
@@ -362,6 +373,7 @@ __all__ = [
     "AUTHORED_TABLE",
     "COVERED_TABLE",
     "EXPECTATIONS",
+    "NO_FAILED_EXPECTATION",
     "NO_MATCHED_POSITION",
     "ROOT",
     "WRITE_COMMAND",

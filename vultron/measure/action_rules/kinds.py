@@ -66,6 +66,7 @@ from vultron.measure.action_rules.options import (
     machine_of,
     trigger_of,
 )
+from vultron.measure.action_rules.premises import AssertedGoal
 from vultron.measure.baselines.answers import HOLDING_EM
 
 NO_STATE_CHANGE = "the action changes no state here"
@@ -230,6 +231,28 @@ def reads_unobservable(
     )
 
 
+def applies_to(
+    rule: AuthoredRule,
+    position: Position,
+    roles: frozenset[CVDRole],
+    unobservable: frozenset[CSEvent] = frozenset(),
+) -> bool:
+    """Whether *rule* applies to a participant holding *roles* at
+    *position*: its pattern matches there, reads no *unobservable* event,
+    and its roles include one of *roles* (SHD-06-010).
+
+    A pattern undecided at *position*, as a PEC part is over a reading with
+    no consent state (SHD-05-003), or a CS letter whose event is in
+    *unobservable* (CRD-02-005), does not apply: it neither matches nor
+    fails to.
+    """
+    return (
+        not reads_unobservable(rule, unobservable)
+        and rule.pattern.match(position).status is MatchStatus.MATCHED
+        and any(rule.may_take(role) for role in roles)
+    )
+
+
 def matching_practices(
     position: Position,
     roles: Iterable[CVDRole],
@@ -254,13 +277,47 @@ def matching_practices(
         rule
         for rule in table
         if rule_kind(rule) is RuleKind.GOOD_PRACTICE
-        and not reads_unobservable(rule, unobservable)
-        and rule.pattern.match(position).status is MatchStatus.MATCHED
-        and any(rule.may_take(role) for role in held)
+        and applies_to(rule, position, held, unobservable)
     )
 
 
+def asserted_goals(
+    option: str,
+    positions: Iterable[Position],
+    roles: Iterable[CVDRole],
+    rules: Sequence[AuthoredRule] | None = None,
+    unobservable: frozenset[CSEvent] = frozenset(),
+) -> tuple[AssertedGoal, ...]:
+    """The desiderata asserted by each expectation whose action is *option*
+    at one of *positions* its pattern matches, and that a participant
+    holding *roles* may take, each once, in table order (ADR-0240,
+    SHD-05-052).
+
+    An expectation is never listed itself (SHD-06-010): what it asserts is
+    shown beside the option it would be checked on.  *rules* defaults to the
+    authored table's expectations; a pattern undecided at a position, as for
+    :func:`matching_practices`, asserts nothing there.
+    """
+    held = frozenset(roles)
+    table = expectations() if rules is None else rules
+    at = tuple(positions)
+    taken = (
+        goal
+        for rule in table
+        if rule.asserted
+        and any(
+            applies_to(rule, position, held, unobservable)
+            and resolve_action(rule, position)[0] == option
+            for position in at
+        )
+        for goal in rule.asserted
+    )
+    return tuple(dict.fromkeys(taken))
+
+
 __all__ = [
+    "applies_to",
+    "asserted_goals",
     "FORCED_STEP",
     "NO_STATE_CHANGE",
     "RuleKind",

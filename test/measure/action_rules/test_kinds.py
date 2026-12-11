@@ -44,6 +44,7 @@ from vultron.measure.action_rules import (
     RuleKind,
     RulePattern,
     SourcePair,
+    asserted_goals,
     authored_rules,
     changes_state,
     expectations,
@@ -59,6 +60,11 @@ from vultron.measure.action_rules.expectations import (
     Outcome,
     check_expectation,
     walk_step,
+)
+from vultron.measure.action_rules.premises import (
+    EMBARGO_LOWERS_PUBLICATION,
+    MORE_TIME_TO_DEPLOY,
+    asserted,
 )
 from vultron.measure.action_rules.walk import (
     walk_options,
@@ -259,11 +265,21 @@ def test_an_action_changes_state_only_where_the_chance_model_holds_it(
 
 
 @pytest.mark.spec("SHD-05-042")
-def test_a_rule_cites_only_an_open_blind_spot_issue() -> None:
-    (issue, *_) = OPEN_BLIND_SPOTS
-    assert make_rule(blind_spot=issue).blind_spot == issue
+def test_a_rule_cites_only_an_open_blind_spot_issue(
+    open_blind_spot: int,
+) -> None:
+    assert make_rule(blind_spot=open_blind_spot).blind_spot == open_blind_spot
     with pytest.raises(ValidationError, match="not an open blind-spot issue"):
-        make_rule(blind_spot=6492)
+        make_rule(blind_spot=open_blind_spot + 1)
+
+
+@pytest.mark.spec("SHD-05-042")
+def test_no_blind_spot_is_open_so_a_rule_cites_none() -> None:
+    """The embargo's protection is a premise the rules assert, not a blind
+    spot they cite (ADR-0240), so no blind-spot issue is open today."""
+    assert dict(OPEN_BLIND_SPOTS) == {}
+    with pytest.raises(ValidationError, match="none is open"):
+        make_rule(blind_spot=7245)
 
 
 _PUBLIC = Position(vendor="v", rm=RM.ACCEPTED, cs=CS.VfdPxa, em=EM.NONE)
@@ -470,3 +486,92 @@ def test_each_authored_option_is_an_option_case_advice_can_list() -> None:
             # Case advice has no PEC options yet (#6677): named by its trigger.
             continue
         assert option in listed, rule
+
+
+# --- SHD-05-052: what the expectations on an option assert ---
+
+
+def _embargo_at(em: EM, cs: CS = CS.VFdpxa) -> Position:
+    return Position(vendor="v", rm=RM.ACCEPTED, cs=cs, em=em)
+
+
+_ANYONE = frozenset({CVDRole.VENDOR})
+_OWNER_ONLY = frozenset({CVDRole.CASE_OWNER})
+_STARTS = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),)
+_EXTENDS = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY),)
+
+
+@pytest.mark.spec("SHD-05-052")
+@pytest.mark.parametrize(
+    ("option", "em", "roles", "expected"),
+    [
+        ("em.propose", EM.NONE, _ANYONE, _STARTS),
+        ("em.accept", EM.PROPOSED, _OWNER_ONLY, _STARTS),
+        ("em.propose", EM.ACTIVE, _ANYONE, _EXTENDS),
+        ("em.accept", EM.REVISE, _OWNER_ONLY, _EXTENDS),
+        ("em.accept", EM.REVISE, _ANYONE, ()),
+        ("em.accept", EM.NONE, _OWNER_ONLY, ()),
+        ("cs.fix_is_deployed", EM.NONE, _ANYONE, ()),
+    ],
+    ids=[
+        "propose",
+        "accept",
+        "propose-revision",
+        "accept-revision",
+        "role-may-not-take",
+        "other-option",
+        "no-asserting-rule",
+    ],
+)
+def test_an_option_carries_what_its_expectations_assert(
+    option: str,
+    em: EM,
+    roles: frozenset[CVDRole],
+    expected: tuple[object, ...],
+) -> None:
+    """Each embargo option carries the assertion of the expectation on it,
+    for a participant whose roles may take it; any other option carries
+    none."""
+    assert asserted_goals(option, [_embargo_at(em)], roles) == expected
+
+
+@pytest.mark.spec("SHD-05-052")
+def test_an_unmatched_or_unobservable_pattern_asserts_nothing() -> None:
+    """Once the public is aware the embargo patterns do not match, and where
+    the source cannot observe public awareness they are undecided: neither
+    asserts anything."""
+    assert (
+        asserted_goals(
+            "em.propose", [_embargo_at(EM.NONE, CS.VFdPxa)], _ANYONE
+        )
+        == ()
+    )
+    unseen = frozenset({CSEvent.P})
+    assert (
+        asserted_goals(
+            "em.propose", [_embargo_at(EM.NONE)], _ANYONE, unobservable=unseen
+        )
+        == ()
+    )
+    assert asserted_goals("em.propose", [], _ANYONE) == ()
+
+
+@pytest.mark.spec("SHD-05-052")
+def test_each_assertion_is_given_once_from_the_rules_passed() -> None:
+    """Several matching positions, or the same rule twice, give each
+    assertion once; *rules* replaces the authored expectations, and a rule
+    that asserts nothing adds nothing."""
+    (propose,) = [
+        r
+        for r in expectations()
+        if r.action == "em.propose" and r.pattern.em == {EM.NONE}
+    ]
+    twice = [_embargo_at(EM.NONE), _embargo_at(EM.NONE, CS.Vfdpxa)]
+    assert asserted_goals("em.propose", twice, _ANYONE) == _STARTS
+    assert (
+        asserted_goals("em.propose", twice, _ANYONE, [propose, propose])
+        == _STARTS
+    )
+    plain = propose.model_copy(update={"asserted": ()})
+    assert asserted_goals("em.propose", twice, _ANYONE, [plain]) == ()
+    assert asserted_goals("em.propose", twice, _ANYONE, []) == ()
