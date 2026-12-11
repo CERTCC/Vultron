@@ -61,6 +61,13 @@ from vultron.measure.advice.goals import (
     Zone,
     goal_move,
 )
+from vultron.measure.advice.invite_goals import (
+    INVITE_ANSWERED,
+    INVITE_GOAL_NOTATION,
+    INVITE_TIMED_OUT,
+    GoalEventKind,
+    InviteGoal,
+)
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     Option,
@@ -68,7 +75,7 @@ from vultron.measure.advice.judgment import (
 )
 from vultron.measure.advice.options import option_label
 from vultron.measure.advice.premises import Premise
-from vultron.measure.baselines import EventKind, sides
+from vultron.measure.baselines import sides
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
     AllowedOption,
@@ -91,18 +98,20 @@ class Verdict(StrEnum):
 
 
 class GoalChange(BaseModel):
-    """What one step did to one desideratum, for one vendor.
+    """What one step did to one goal: a desideratum, for one vendor, or an
+    embargo Invite, for its invitee (:class:`~.invite_goals.InviteGoal`).
 
     Fields:
-        desideratum: The desideratum's notation.
-        first: The event the desideratum wants first, or each member of the
+        desideratum: The goal's notation.
+        first: The event the goal wants first, or each member of the
             group it wants first (CEH-10-002), in event-kind order; or, when
             *each* is set, every event it wants before *second*, as the
             completion goal orders them (ADR-0229).
         second: The event it wants after *first*.
         each: Whether every event of *first* must come before *second*,
             not only the first of them.
-        vendor: The vendor it is judged for, by participant.
+        participant: The participant it is judged for: its vendor, or the
+            Invite's invitee.
         before: Its state where the case stood, before the step.
         after: Its state after the step.
         before_zone: The zone of its chance value, the likelihood had the
@@ -114,21 +123,34 @@ class GoalChange(BaseModel):
             exactly when *after* is in play.
         premise: The premise under which the step is taken as given to
             advance it (:attr:`.GoalJudgment.premise`, ADR-0240), or ``None``.
+        embargo_id: The embargo an Invite goal's Invite asks about, which
+            tells two Invites of one participant apart; set exactly for an
+            Invite goal, whose *second* is the Invite's timeout.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     desideratum: NonEmptyString
-    first: tuple[EventKind, ...] = Field(min_length=1)
-    second: EventKind
+    first: tuple[GoalEventKind, ...] = Field(min_length=1)
+    second: GoalEventKind
     each: bool
-    vendor: NonEmptyString
+    participant: NonEmptyString
     before: DesideratumStatus
     after: DesideratumStatus
     before_zone: Zone | None = None
     after_zone: Zone | None = None
     mark: Mark | None = None
     premise: Premise | None = None
+    embargo_id: NonEmptyString | None = None
+
+    @model_validator(mode="after")
+    def _embargo_only_for_an_invite(self) -> GoalChange:
+        invite = self.second is INVITE_TIMED_OUT
+        if invite != (self.embargo_id is not None):
+            raise ValueError(
+                "an Invite goal names its embargo, and no other goal does"
+            )
+        return self
 
     @model_validator(mode="after")
     def _zones_only_in_play(self) -> GoalChange:
@@ -151,25 +173,41 @@ class GoalChange(BaseModel):
 
     @classmethod
     def of(cls, goal: GoalJudgment, vendors: Mapping[int, str]) -> GoalChange:
-        """*goal* with its vendor named by participant.
+        """*goal* with its vendor named by participant, or an Invite goal
+        with its invitee.
 
         Raises:
             KeyError: *vendors* names no participant for *goal*'s vendor.
             ValueError: as for :func:`~vultron.measure.baselines.sides`.
         """
-        first, second, each = sides(goal.key.desideratum)
+        key = goal.key
+        if isinstance(key, InviteGoal):
+            notation = INVITE_GOAL_NOTATION
+            kinds: tuple[GoalEventKind, ...] = (INVITE_ANSWERED,)
+            last: GoalEventKind = INVITE_TIMED_OUT
+            each = False
+            participant = key.participant
+            embargo: str | None = key.embargo_id
+        else:
+            first, second, each = sides(key.desideratum)
+            notation = key.desideratum.notation
+            kinds = tuple(event.kind for event in first)
+            last = second.kind
+            participant = vendors[key.vendor]
+            embargo = None
         return cls(
-            desideratum=goal.key.desideratum.notation,
-            first=tuple(event.kind for event in first),
+            desideratum=notation,
+            first=kinds,
+            second=last,
             each=each,
-            second=second.kind,
-            vendor=vendors[goal.key.vendor],
+            participant=participant,
             before=goal.before,
             after=goal.state,
             before_zone=goal.chance_zone,
             after_zone=goal.zone,
             mark=goal.mark,
             premise=goal.premise,
+            embargo_id=embargo,
         )
 
     @property

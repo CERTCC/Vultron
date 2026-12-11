@@ -23,7 +23,10 @@ Case Owner (CEH-04-028).  :class:`CaseConsent` then gives:
 * the Case Owner's row for a proposal of an embargo not yet started, as the
   chance model holds it (:meth:`CaseConsent.owner_row`): a declined row
   keeps the proposal from starting, and an open or timed-out one can still
-  be declined (MSM-07-037, :mod:`vultron.measure.baselines.answers`).
+  be declined (MSM-07-037, :mod:`vultron.measure.baselines.answers`);
+* every embargo Invite of the case, with how it first ended
+  (:attr:`CaseConsent.invites`), each a goal of its invitee in case advice
+  (#7043).
 
 A row the history records no event for is ``UNINVITED`` (CM-18-001,
 CM-18-019).  It writes nothing (CEH-01-002).
@@ -40,6 +43,7 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.baselines.answers import held_row
 from vultron.measure.history import CaseEventHistory, CaseEventKind, EventKind
 from vultron.measure.history.kinds import CONSENT_EVENT_KINDS
+from vultron.measure.preferences.invites import EmbargoInvite, case_invites
 from vultron.measure.standing.options import PECOption, answer_options
 
 _PEC = EmbargoConsentState
@@ -69,12 +73,16 @@ class CaseConsent(NamedTuple):
             history records an event for, in participant order, then the
             embargoes' order (the embargo in force first).
         owners: The participants that hold the Case Owner role.
+        invites: Every embargo Invite of the case, ended or open, each
+            with how it first ended
+            (:func:`~vultron.measure.preferences.case_invites`).
     """
 
     proposals: tuple[str, ...] = ()
     in_force: str | None = None
     rows: tuple[ConsentRow, ...] = ()
     owners: frozenset[str] = frozenset()
+    invites: tuple[EmbargoInvite, ...] = ()
 
     def row(self, participant: str, embargo_id: str) -> EmbargoConsentState:
         """*participant*'s row for *embargo_id*: ``UNINVITED`` when the
@@ -154,12 +162,14 @@ def _owners(history: CaseEventHistory) -> frozenset[str]:
 
 
 def case_consent(history: CaseEventHistory) -> CaseConsent:
-    """The consent rows of the embargoes still available after *history*.
+    """The consent rows of the embargoes still available after *history*,
+    and every embargo Invite it records.
 
     The open proposals and the embargo in force are read from its embargo
     events, each row from its consent events, the last one for each
-    participant and embargo (CEH-04-008), and the Case Owners from its
-    participants' latest case roles (CEH-04-028).  The rows come in the
+    participant and embargo (CEH-04-008), the Case Owners from its
+    participants' latest case roles (CEH-04-028), and the Invites by
+    :func:`~vultron.measure.preferences.case_invites`.  The rows come in the
     order each participant first answers or is asked, the embargo in force
     first for each.
     """
@@ -196,6 +206,7 @@ def case_consent(history: CaseEventHistory) -> CaseConsent:
         in_force=in_force,
         rows=rows,
         owners=_owners(history),
+        invites=case_invites(history),
     )
 
 

@@ -22,6 +22,7 @@ from collections.abc import Iterable
 
 import pytest
 
+from test.measure.advice.goal_pathologies import vendor_key
 from test.measure.history.builders import (
     OWNER,
     REPORTER,
@@ -240,7 +241,9 @@ def test_a_desideratum_over_an_unobservable_event_is_unknown_in_every_option() -
     assert goals.judgments
     for judgment in goals.judgments:
         for goal in judgment.goals:
-            unseen = CSEvent.D in ordered_cs_events(goal.key.desideratum)
+            unseen = CSEvent.D in ordered_cs_events(
+                vendor_key(goal.key).desideratum
+            )
             assert (goal.state is DesideratumStatus.UNKNOWN) == unseen
 
 

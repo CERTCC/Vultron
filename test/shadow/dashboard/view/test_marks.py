@@ -146,7 +146,7 @@ def _change(
         first=(EventKind.F,),
         second=EventKind.P,
         each=False,
-        vendor=VENDOR,
+        participant=VENDOR,
         before=DesideratumStatus.IN_PLAY,
         after=after,
         before_zone=before_zone,
@@ -179,7 +179,7 @@ _EXPOSED = GoalChange(
     first=(EventKind.P,),
     second=EventKind.X,
     each=False,
-    vendor=VENDOR,
+    participant=VENDOR,
     before=DesideratumStatus.IN_PLAY,
     after=DesideratumStatus.BROKEN,
 )

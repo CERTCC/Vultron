@@ -37,9 +37,21 @@ from dataclasses import dataclass
 from enum import IntEnum, StrEnum
 from fractions import Fraction
 
+from vultron.measure.advice.invite_goals import (
+    INVITE_ANSWER_CHANCE,
+    GoalKey,
+    InviteGoal,
+    invite_status,
+    invite_status_after,
+)
+from vultron.measure.advice.options import Option
 from vultron.measure.advice.premises import Premise
 from vultron.measure.baselines import ChanceReading, VendorDesideratum
-from vultron.measure.standing import DesideratumStatus, desideratum_status
+from vultron.measure.standing import (
+    CaseConsent,
+    DesideratumStatus,
+    desideratum_status,
+)
 
 LIKELY_ABOVE = Fraction(2, 3)
 """A likelihood above this is likely."""
@@ -192,10 +204,12 @@ def goal_move(
 
 @dataclass(frozen=True)
 class GoalJudgment:
-    """One desideratum, for one vendor, after one option.
+    """One goal after one option: a desideratum, for one vendor, or an
+    embargo Invite, for its invitee (:class:`.InviteGoal`).
 
     Fields:
-        key: The desideratum and the vendor it is judged for.
+        key: The desideratum and the vendor it is judged for, or the
+            Invite and its invitee.
         state: Its state after the option, one of the six.
         before: Its state where the case stands, before the option.
         likelihood: The chance it ends up met, among the futures that enter
@@ -208,7 +222,7 @@ class GoalJudgment:
             :mod:`.premises`); set only when *state* is in play.
     """
 
-    key: VendorDesideratum
+    key: GoalKey
     state: DesideratumStatus
     before: DesideratumStatus
     likelihood: Fraction | None = None
@@ -365,3 +379,25 @@ def judge_goal(
             " enters its scope"
         )
     return GoalJudgment(key, state, was, after.value, before.value)
+
+
+def judge_invite(
+    key: InviteGoal, option: Option, consent: CaseConsent
+) -> GoalJudgment:
+    """*key*'s judgment after *option*, from the Invites in *consent*
+    (:mod:`.invite_goals`).
+
+    Its state where the case stands and after the option; in play, its
+    likelihood and chance value are both :data:`.INVITE_ANSWER_CHANCE`, the
+    same from every point, so an option that leaves it open marks it ``=``.
+
+    Raises:
+        ValueError: *consent* holds no such Invite.
+    """
+    was = invite_status(key, consent)
+    state = invite_status_after(key, was, option)
+    if state is not DesideratumStatus.IN_PLAY:
+        return GoalJudgment(key, state, was)
+    return GoalJudgment(
+        key, state, was, INVITE_ANSWER_CHANCE, INVITE_ANSWER_CHANCE
+    )

@@ -40,6 +40,7 @@ from vultron.measure.advice.goals import (
     Zone,
     zone,
 )
+from vultron.measure.advice.invite_goals import GoalKey
 from vultron.measure.advice.judgment import (
     CaseJudgment,
     Group,
@@ -52,7 +53,7 @@ from vultron.measure.advice.needed import (
     COORDINATOR,
     controller,
 )
-from vultron.measure.baselines import EventKind, Theme
+from vultron.measure.baselines import EventKind, Theme, VendorDesideratum
 from vultron.measure.standing import DesideratumStatus
 
 _K = EventKind
@@ -73,12 +74,24 @@ def judged_coordinator(case: Case) -> CaseJudgment:
     )
 
 
+def vendor_key(key: GoalKey) -> VendorDesideratum:
+    """*key* as a vendor desideratum: a pathology case holds no consent rows,
+    so it has no Invite goal.
+
+    Raises:
+        TypeError: *key* is an Invite goal.
+    """
+    if not isinstance(key, VendorDesideratum):
+        raise TypeError(f"{key} is not a vendor desideratum")
+    return key
+
+
 def _of(judgment: CaseJudgment, option: Option) -> OptionJudgment:
     return judgment.of(option).judgment
 
 
 def _is_end(goal: GoalJudgment) -> bool:
-    return goal.key.desideratum.theme is not Theme.EMBARGO
+    return vendor_key(goal.key).desideratum.theme is not Theme.EMBARGO
 
 
 def _changed(goal: GoalJudgment) -> bool:
@@ -101,7 +114,7 @@ def embargo_only(option: OptionJudgment) -> bool:
 
 
 def _label(goal: GoalJudgment) -> str:
-    return f"{goal.key.desideratum.notation} of vendor {goal.key.vendor}"
+    return f"{vendor_key(goal.key).desideratum.notation} of vendor {vendor_key(goal.key).vendor}"
 
 
 def p1_a_notice_is_never_beaten(case: Case) -> list[str]:
@@ -117,7 +130,9 @@ def p1_a_notice_is_never_beaten(case: Case) -> list[str]:
         if advised.group is Group.BEATEN:
             failures.append(f"{event} is beaten")
         own = [
-            g for g in advised.judgment.goals if g.key.vendor == event.vendor
+            g
+            for g in advised.judgment.goals
+            if vendor_key(g.key).vendor == event.vendor
         ]
         if not any(g.move in GAINING_MOVES for g in own):
             failures.append(
@@ -169,13 +184,13 @@ def p3_each_loss_is_given_up_with_its_vendor(case: Case) -> list[str]:
         given_up = {g.key for g in advised.judgment.gives_up}
         lost = {g.key for g in advised.judgment.goals if _lost(g)}
         failures += [
-            f"{step_of(advised.option).event}: {k.desideratum.notation} of vendor"
-            f" {k.vendor} is lost and not given up"
+            f"{step_of(advised.option).event}: {vendor_key(k).desideratum.notation} of vendor"
+            f" {vendor_key(k).vendor} is lost and not given up"
             for k in lost - given_up
         ]
         failures += [
-            f"{step_of(advised.option).event}: {k.desideratum.notation} of vendor"
-            f" {k.vendor} is given up and not lost"
+            f"{step_of(advised.option).event}: {vendor_key(k).desideratum.notation} of vendor"
+            f" {vendor_key(k).vendor} is given up and not lost"
             for k in given_up - lost
         ]
     return failures
@@ -204,8 +219,8 @@ def p5_an_early_end_loses_for_each_vendor_it_touches(case: Case) -> list[str]:
         if step_of(advised.option).event.kind is not _K.EXIT_OTHER:
             continue
         goals = advised.judgment.goals
-        touched = {g.key.vendor for g in goals if _changed(g)}
-        lost = {g.key.vendor for g in advised.judgment.gives_up}
+        touched = {vendor_key(g.key).vendor for g in goals if _changed(g)}
+        lost = {vendor_key(g.key).vendor for g in advised.judgment.gives_up}
         failures += [
             f"vendor {v} gives up nothing" for v in sorted(touched - lost)
         ]

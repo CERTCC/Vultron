@@ -226,7 +226,7 @@ def test_every_verdict_lists_what_the_step_gained_and_lost() -> None:
         Zone.UNLIKELY,
         Mark.DOWN,
     )
-    assert {c.vendor for c in goals.gained} == {_VENDOR}
+    assert {c.participant for c in goals.gained} == {_VENDOR}
     assert [c.move for c in goals.gained + goals.lost] == [
         Move.MEETS,
         Move.IMPROVES_ODDS,
@@ -327,7 +327,7 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
         "first": (EventKind.D,),
         "second": EventKind.P,
         "each": False,
-        "vendor": _VENDOR,
+        "participant": _VENDOR,
         "before": _S.IN_PLAY,
     }
     with pytest.raises(ValidationError, match="both zones and a mark"):
@@ -342,7 +342,7 @@ def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
         first=(EventKind.D,),
         second=EventKind.P,
         each=False,
-        vendor=_VENDOR,
+        participant=_VENDOR,
         before=_S.IN_PLAY,
         after=_S.MET,
     )
@@ -474,4 +474,4 @@ def test_a_goal_change_of_several_orderings_holds_each_first_event() -> None:
     change = GoalChange.of(goal, _VENDOR_NAMES)
     assert change.first == tuple(e.kind for e in PUBLIC_COMPLETION_EVENTS)
     assert change.second is EventKind.CLOSED
-    assert change.vendor == "vendor-1"
+    assert change.participant == "vendor-1"

@@ -182,6 +182,10 @@ Thus the ratio counts that Stub Invite.
 
 A participant with no counted Invites has no ratio.
 
+Each Invite is also an order goal of its invitee in case advice: the answer comes before the Invite's timeout ([Case Advice](case_advice.md)).
+An answer meets the goal, a timeout at the deadline breaks it, and an Invite left uncounted, as above, makes it no longer apply.
+The ratio is the summary of these goals for one participant: the goals met, out of those met or broken.
+
 ### Embargo revisions
 
 A revision is a proposal to change the embargo in force, for example to change its end time.

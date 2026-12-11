@@ -191,6 +191,10 @@ These preferences are about the shape of a history: how many steps it has, or ho
 Each measure is a count, a ratio or a mark from the event history, and no measure combines them into one reward function ([ADR-0182](../../adr/0182-cvd-measures-take-chance-from-the-smallest-model-holding-each-desideratum.md)).
 Most of the preferences grow out of the criteria for reward functions over RM and EM histories in the 2022 reports ([Reward Criteria (2022)](origins/reward_criteria_2022.md)), the outlive and breach preferences come from ADR-0226, and the terms marks from ADR-0230.
 A path preference is not an order of two events, so it has a count, a ratio or a mark of its own instead of a chance baseline.
+
+The answered-Invite ratio sums up an order for each single Invite.
+Each embargo Invite is an order goal of its invitee in case advice: the answer comes before the Invite's timeout ([Embargo](embargo_desiderata.md#invites-answered-before-their-deadline)).
+The ratio stays the measure for each participant, over all its Invites.
 [Chance Values for Path Preferences](path_preference_chance.md) gives the chance value of each count or ratio that the walk can give.
 
 The embargo-outlive goal is a path preference because the chance models hold no time, so case advice does not judge it against chance.
@@ -255,6 +259,7 @@ A vendor's scope holds every desideratum of every theme, with each group of equi
 It leaves out $\evV_i \prec \evF_j$, which is contested ([Handling and Completion](handling_and_completion.md)).
 It also leaves out the four fix-first desiderata, such as $\evF \prec \evM$, which are contested ([Defense Ready Before Exposure](defense_before_exposure.md#fix-first)).
 A participant with no vendor path, such as a deployer that is not also a vendor, has no scope of its own yet.
+Its only goals in case advice are those of its embargo Invites: the answer comes before the Invite's timeout ([Path preferences](#path-preferences)).
 
 ---
 

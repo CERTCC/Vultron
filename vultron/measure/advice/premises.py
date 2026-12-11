@@ -41,7 +41,11 @@ from types import MappingProxyType
 from typing import TYPE_CHECKING
 
 from vultron.core.states.participant_embargo_consent import PEC_Trigger
-from vultron.measure.baselines import Desideratum, desideratum_by_notation
+from vultron.measure.baselines import (
+    Desideratum,
+    VendorDesideratum,
+    desideratum_by_notation,
+)
 from vultron.measure.standing import DesideratumStatus
 from vultron.measure.standing.options import PECOption
 
@@ -119,7 +123,9 @@ def asserted_goals(
     unless *frees_start*: the walk then holds the Case Owner's answer to a
     proposal and shows ``E ≺ P`` itself.  Only an in-play desideratum is
     asserted: a met or broken one has no odds left to take as given.  Any
-    other option asserts nothing.
+    other option asserts nothing, and no Invite goal is asserted: an
+    agreement meets its own Invite goal as a decline does
+    (:mod:`.invite_goals`).
 
     A premise stands over the walk's own move: a desideratum taken as given
     advances and is never harmed, even where the walk reads a fall
@@ -135,7 +141,8 @@ def asserted_goals(
     premise = Premise.EMBARGO_LOWERS_PUBLICATION
     return tuple(
         replace(goal, premise=premise)
-        if goal.key.desideratum in named
+        if isinstance(goal.key, VendorDesideratum)
+        and goal.key.desideratum in named
         and goal.state is DesideratumStatus.IN_PLAY
         else goal
         for goal in goals

@@ -107,12 +107,14 @@ def _state_text(state: str, zone: str | None) -> str:
 
 
 def goal_text(change: GoalChange, names: Mapping[str, str]) -> str:
-    """The desideratum *change* is about, and its vendor, in words: ``Fix
-    Ready before Public Awareness for Vendor``."""
-    return (
-        f"{ordering_label(change.first, change.second, each=change.each)} for"
-        f" {actor_label(change.vendor, names)}"
-    )
+    """The goal *change* is about, and whom it is for, in words: ``Fix
+    Ready before Public Awareness for Vendor``, or with an Invite goal's
+    embargo, ``Invite Answered before Invite Timed Out: embargo-1 for
+    Reporter``."""
+    words = ordering_label(change.first, change.second, each=change.each)
+    if change.embargo_id is not None:
+        words = f"{words}: {change.embargo_id}"
+    return f"{words} for {actor_label(change.participant, names)}"
 
 
 def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:

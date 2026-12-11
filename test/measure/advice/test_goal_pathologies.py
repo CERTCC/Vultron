@@ -221,7 +221,9 @@ def test_a_notice_is_neutral_or_better_on_both_completion_parts(
         parts = [
             g
             for g in advised.judgment.goals
-            if g.key.vendor == vendor and g.key.desideratum in _COMPLETION
+            if isinstance(g.key, VendorDesideratum)
+            and g.key.vendor == vendor
+            and g.key.desideratum in _COMPLETION
         ]
         assert len(parts) == 2
         assert not [g for g in parts if g.move in LOSING_MOVES]
