@@ -26,11 +26,11 @@ HP-01-008): at the CASE_MANAGER, the participant the target record names
 (``AUTHOR``), or the CASE_MANAGER or Case Owner.  The sender guard refuses
 anyone else (HP-01-006): a participant of the case that has not left it is
 sent the refusal notice (CLP-05-010), any other sender nothing
-(CLP-05-006).  This module
-holds what remains once the sender is entitled: when the record is not the
-sender's own, the status must be an on-behalf assertion.  That is a check of
-what the status asserts, so an entitled sender that asserts more is refused
-by a precondition guard and answered with the refusal notice (CLP-10-022).
+(CLP-05-006).  This module holds what remains once the sender is entitled:
+when the record is not the sender's own, the status must be an on-behalf
+assertion.  That is a check of what the status asserts, so an entitled
+sender that asserts more is refused by a precondition guard and answered with
+the refusal notice (CLP-10-022).
 
 :func:`on_behalf_status_guard` composes it into every received tree.  Whose
 record the target is comes from the receiver's stored record at run time, never
