@@ -114,6 +114,7 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
                 self,
                 f"EmitCloseCase: case_actor_id not set on blackboard"
                 f" for case '{self.case_id}' — cannot emit",
+                prefix="",
             )
 
         try:

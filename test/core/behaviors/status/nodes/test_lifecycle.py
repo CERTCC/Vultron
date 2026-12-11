@@ -285,9 +285,13 @@ class TestEmitCloseCaseNode:
 
     @pytest.mark.spec("CM-24-014", "CM-24-008")
     def test_fails_when_case_manager_id_missing(
-        self, populated_dl: SqliteDataLayer
+        self, populated_dl: SqliteDataLayer, caplog: pytest.LogCaptureFixture
     ) -> None:
-        """No CASE_MANAGER resolved is a fault: FAILURE, sending nothing."""
+        """No CASE_MANAGER resolved is a fault: FAILURE, sending nothing.
+
+        The fault is logged once at WARNING, led by the reason's own
+        ``EmitCloseCase:`` tag, not the node name before it (SL-03-003).
+        """
         factory = MagicMock()
         bridge = BTBridge(
             datalayer=populated_dl,
@@ -296,10 +300,19 @@ class TestEmitCloseCaseNode:
             sync_port=SyncActivityAdapter(populated_dl),
         )
         node = EmitCloseCaseNode(case_id=CASE_ID)
-        result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
+        with caplog.at_level("WARNING"):
+            result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
 
         assert result.status == Status.FAILURE
         assert "case_actor_id not set" in node.feedback_message
+        fault_lines = [
+            r.getMessage()
+            for r in caplog.records
+            if r.levelname == "WARNING"
+            and "case_actor_id not set" in r.getMessage()
+        ]
+        assert fault_lines, "the fault is logged at WARNING"
+        assert all(line.startswith("EmitCloseCase: ") for line in fault_lines)
         factory.close_case.assert_not_called()
         assert populated_dl.outbox_list() == []
 
