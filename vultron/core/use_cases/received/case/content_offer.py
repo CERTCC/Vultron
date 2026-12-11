@@ -128,9 +128,8 @@ class _CaseContentOfferReceivedUseCase:
 
     Only an active participant of the case may offer it content (ADR-0187,
     CM-34-009): the sender guard refuses anyone else before anything is
-    written, as it refuses their ``Add(Note)``; a participant of the case
-    that has not left it is sent the refusal notice, anyone else nothing
-    (CLP-05-006, CLP-05-010).
+    written, as it refuses their ``Add(Note)``; a participant of the case that
+    has not left it is sent the notice, anyone else nothing (CLP-05-006, CLP-05-010).
 
     ``call_out`` is the deployment's admission policy (CM-34-010): the
     default holds every offer for the CASE_MANAGER to decide, and
