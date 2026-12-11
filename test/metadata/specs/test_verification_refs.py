@@ -306,11 +306,16 @@ class TestNamedTestsLackMarker:
         assert unmarked_named_test_ids(tmp_path) == {"TST-01-001"}
 
 
-def _lint_one_protocol_must(root: Path, extra: Mapping[str, object]) -> int:
-    """Lint one protocol MUST that only its ``verification:`` can fail."""
+def _lint_one_must(
+    root: Path, extra: Mapping[str, object], kind: str = "protocol"
+) -> int:
+    """Lint one ``kind`` MUST that only its ``verification:`` can fail."""
+    if kind == "foundation":
+        # A foundation row names the standard it inherits from (MS-12-018).
+        extra = {"tags": ["testing", "as2"], **extra}
     specs = _write_specs(
         root,
-        lint_clean_spec_file_data([("TST-01-001", "MUST", "protocol", extra)]),
+        lint_clean_spec_file_data([("TST-01-001", "MUST", kind, extra)]),
     )
     return lint(specs, adr_dir=root / "no-adrs")
 
@@ -398,21 +403,22 @@ class TestDirectoryOnlyClauses:
         spec = _spec(tmp_path, "Tests in `test/demo/` confirm it.", kind)
         assert directory_only_problem("TST-01-001", spec) is None
 
+    @pytest.mark.parametrize("kind", ["protocol", "foundation"])
     def test_the_corpus_check_fails_lint(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
     ) -> None:
         _tree(tmp_path)
         verification = {"verification": "Tests in `test/pkg/` confirm it."}
-        assert _lint_one_protocol_must(tmp_path, verification) == 1
+        assert _lint_one_must(tmp_path, verification, kind) == 1
         registry = load_registry(tmp_path / "specs")
         assert check_directory_only_clauses(registry) == [
-            "TST-01-001: kind=protocol verification names no test file, only "
+            f"TST-01-001: kind={kind} verification names no test file, only "
             "`test/pkg/` (MS-10-043). Name the test file that carries "
             '@pytest.mark.spec("TST-01-001") and say what it asserts.'
         ]
         assert "MS-10-043" in capsys.readouterr().err
         named = {"verification": "`test/pkg/test_a.py` checks it."}
-        assert _lint_one_protocol_must(tmp_path, named) == 0
+        assert _lint_one_must(tmp_path, named, kind) == 0
         assert "[ERROR]" not in capsys.readouterr().err
 
     def test_a_spec_written_before_its_test_passes_lint(
@@ -425,7 +431,7 @@ class TestDirectoryOnlyClauses:
             "verification": "Tests in `test/pkg/`, in `test/pkg/test_future.py`.",
             "lint_suppress": ["phantom_path_ref"],
         }
-        assert _lint_one_protocol_must(tmp_path, extra) == 0
+        assert _lint_one_must(tmp_path, extra) == 0
         assert "MS-10-043" not in capsys.readouterr().err
 
 
