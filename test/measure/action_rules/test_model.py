@@ -57,8 +57,8 @@ from vultron.measure.action_rules import (
     case_advice_desiderata,
     cs_action_pairs,
     defense_goals,
+    desiderata,
     machine_of,
-    model as action_rules_model,
     rule_label,
     rule_number,
     trigger_of,
@@ -457,7 +457,7 @@ def test_a_desideratum_a_defense_fact_leads_twice_is_named_once(
         query=SimpleNamespace(orderings=(ordering, ordering))
     )
     monkeypatch.setattr(
-        action_rules_model, "case_advice_desiderata", lambda: {"Mpub≺X": twice}
+        desiderata, "case_advice_desiderata", lambda: {"Mpub≺X": twice}
     )
     assert defense_goals("defense.publish_mitigation") == ("Mpub≺X",)
 

@@ -43,6 +43,10 @@ from pathlib import Path
 from vultron.measure import fragments
 from vultron.measure.action_rules.authored import authored_rules
 from vultron.measure.action_rules.covered import CoveredRule, covered_rules
+from vultron.measure.action_rules.desiderata import (
+    Claim,
+    case_advice_desiderata,
+)
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
     Outcome,
@@ -57,10 +61,8 @@ from vultron.measure.action_rules.grouping import (
 from vultron.measure.action_rules.kinds import RuleKind, rule_kind
 from vultron.measure.action_rules.model import (
     AuthoredRule,
-    Claim,
     RulePattern,
     action_words,
-    case_advice_desiderata,
 )
 from vultron.measure.action_rules.numbering import RuleNumbers, rule_label
 from vultron.measure.action_rules.options import (

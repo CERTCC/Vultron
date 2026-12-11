@@ -23,7 +23,7 @@ the desiderata it serves (ADR-0235).
 * :class:`AuthoredRule` holds one pattern, its roles, one action, its reason,
   and the desiderata from the case-advice list that its reason is, if any
   (SHD-05-004), or the path preference it names in their place
-  (SHD-05-033).  It makes one :class:`Claim` for each desideratum it names:
+  (SHD-05-033).  It makes one :class:`~.desiderata.Claim` for each desideratum it names:
   that its action serves it, or that its action breaks it nowhere the rule
   matches (ADR-0229).  A carried-over rule records the ``CS_ACTION_RULES`` pair it
   came from and stays inside it (SHD-05-022, SHD-05-023).
@@ -33,10 +33,8 @@ Options are named as :mod:`.options` names them.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from enum import StrEnum
 from functools import cache
-from types import MappingProxyType
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -63,19 +61,17 @@ from vultron.core.states.rm import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.blind_spots import OpenBlindSpot
+from vultron.measure.action_rules.desiderata import (
+    Claim,
+    case_advice_desiderata,
+)
 from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
 from vultron.measure.action_rules.options import (
-    DEFENSE_OPTION_EVENTS,
     Machine,
     OptionName,
     machine_of,
     trigger_of,
 )
-from vultron.measure.baselines import (
-    Desideratum,
-    scope_desiderata,
-)
-from vultron.measure.baselines.defenses import AVAILABILITIES
 from vultron.measure.preferences import TermsDecision
 from vultron.measure.standing.model import ActionName
 from vultron.measure.standing.options import CSName
@@ -91,64 +87,6 @@ ANY_ROLE: Literal["any"] = "any"
 
 type Roles = frozenset[CVDRole] | Literal["any"]
 """A rule's roles: a non-empty set of CVD roles, or :data:`ANY_ROLE`."""
-
-
-def desideratum_name(desideratum: Desideratum) -> str:
-    """*desideratum*'s notation without LaTeX: ``F_i≺ExOwn``, ``(F∨M)≺P``."""
-    return (
-        desideratum.notation.strip("$")
-        .replace(r"\ev", "")
-        .replace(r" \prec ", "≺")
-        .replace(r" \lor ", "∨")
-    )
-
-
-@cache
-def case_advice_desiderata() -> Mapping[str, Desideratum]:
-    """The case-advice desiderata list, by plain name, in catalog order.
-
-    The desiderata each vendor's scope sums
-    (:func:`~vultron.measure.baselines.scope_desiderata`): ``E≺P``
-    stands for the three ``E`` desiderata and ``ExOwn≺P`` for the three
-    ``ExOwn`` ones.  Computed on first use, as that list is.
-    """
-    return MappingProxyType(
-        {desideratum_name(d): d for d in scope_desiderata()}
-    )
-
-
-def defense_goals(option: str) -> tuple[str, ...]:
-    """The case-advice desiderata the defense option *option* serves, by
-    plain name, in catalog order: each whose left side holds the fact it
-    publishes, or the available fact it makes true with it (CEH-12-008).
-
-    Raises:
-        KeyError: *option* is not a defense option.
-    """
-    published = DEFENSE_OPTION_EVENTS[option]
-    caused = {published} | {
-        a.available for a in AVAILABILITIES if a.published is published
-    }
-    return tuple(
-        name
-        for name, desideratum in case_advice_desiderata().items()
-        if any(
-            event.kind in caused
-            for ordering in desideratum.query.orderings
-            for event in ordering.firsts
-        )
-    )
-
-
-class Claim(StrEnum):
-    """What a rule claims its action does to one desideratum it names
-    (ADR-0235, ADR-0229)."""
-
-    #: The action meets the desideratum or improves its odds.
-    SERVES = "serves"
-    #: The action neither breaks the desideratum nor raises the risk to it,
-    #: wherever the rule matches.
-    BREAKS_NONE = "breaks no goal"
 
 
 class MatchStatus(StrEnum):

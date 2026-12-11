@@ -36,7 +36,7 @@ from vultron.measure.action_rules import (
     walk_position,
     walk_prefixes,
 )
-from vultron.measure.action_rules.authored import COMPLETION_GOAL
+from vultron.measure.action_rules.close_rules import COMPLETION_GOAL
 from vultron.measure.standing import DesideratumStatus
 
 pytestmark = ACTION_RULES_GROUP

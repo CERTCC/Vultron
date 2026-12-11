@@ -21,6 +21,7 @@ from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
 from vultron.core.states.rm import RM
+from vultron.measure.action_rules.desiderata import defense_goals
 from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.model import (
     ANY_ROLE,
@@ -28,7 +29,6 @@ from vultron.measure.action_rules.model import (
     Roles,
     RulePattern,
     SourcePair,
-    defense_goals,
 )
 from vultron.measure.action_rules.options import ACTION_OPTIONS
 
@@ -76,7 +76,7 @@ def carry_defense(
 ) -> AuthoredRule:
     """The pair *source*, *source_action*, a publication of a mitigation or a
     detection, naming the desiderata its defense option's fact serves
-    (ADR-0228, :func:`~.model.defense_goals`)."""
+    (ADR-0228, :func:`~.desiderata.defense_goals`)."""
     served = defense_goals(ACTION_OPTIONS[source_action])
     return carry(
         source, source_action, reason=reason, em=em, desiderata=served

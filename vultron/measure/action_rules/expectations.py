@@ -23,7 +23,7 @@ judges its option with :func:`~vultron.measure.advice.judge_option` on
 every desideratum of the case, and reads each desideratum the rule names:
 
 * a named desideratum still **in play** where the case stands is checked
-  on the rule's claim for it (:class:`~.model.Claim`).  A desideratum the
+  on the rule's claim for it (:class:`~.desiderata.Claim`).  A desideratum the
   rule claims to serve passes when the option meets it or moves it to a
   higher zone (:attr:`~vultron.measure.advice.GoalJudgment.move`, never a
   premise case advice takes as given, ADR-0240), so the check reads zones,
@@ -67,6 +67,7 @@ from vultron.measure.action_rules.model import (
     Position,
     case_advice_desiderata,
 )
+from vultron.measure.action_rules.named_goals import NamedGoal, named_goal
 from vultron.measure.action_rules.options import (
     DEFENSE_OPTION_EVENTS,
 )
@@ -82,11 +83,6 @@ from vultron.measure.action_rules.walk import (
     walk_prefixes,
 )
 from vultron.measure.advice import (
-    GAINING_MOVES,
-    LOSING_MOVES,
-    GoalJudgment,
-    Mark,
-    Move,
     OptionJudgment,
     case_desiderata,
     judge_option,
@@ -95,7 +91,6 @@ from vultron.measure.advice.judgment import Option
 from vultron.measure.baselines import VendorDesideratum, defense_events
 from vultron.measure.standing import (
     CaseConsent,
-    DesideratumStatus,
     PECOption,
 )
 from vultron.measure.standing.joint import (
@@ -149,68 +144,6 @@ class Outcome(StrEnum):
 
 #: The outcomes that need a reason.
 _EXPLAINED = frozenset({Outcome.NOT_CHECKED, Outcome.UNDECIDED})
-
-
-class NamedGoal(BaseModel):
-    """One desideratum an expectation names, after its option.
-
-    Fields:
-        desideratum: The desideratum, by plain name.
-        claim: What the rule claims its option does to it.
-        before: Its state where the case stands.
-        state: Its state after the option.
-        mark: Its move mark; ``None`` unless it is in play after the option.
-        move: Whether the option meets, improves the odds of, raises the
-            risk to or breaks it; ``None`` for a move inside a zone.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    desideratum: NonEmptyString
-    claim: Claim
-    before: DesideratumStatus
-    state: DesideratumStatus
-    mark: Mark | None = None
-    move: Move | None = None
-
-    @property
-    def checked(self) -> bool:
-        """Whether the check reads it: it is in play where the case stands."""
-        return self.before is DesideratumStatus.IN_PLAY
-
-    @property
-    def passes(self) -> bool:
-        """Whether the option does what the rule claims: for a served
-        desideratum, it meets it or moves it to a higher zone, and a ``+``
-        inside a zone does not pass; for one it breaks nowhere, it neither
-        breaks it nor moves it to a lower zone, and a ``−`` inside a zone
-        does not fail."""
-        if self.claim is Claim.BREAKS_NONE:
-            return self.move not in LOSING_MOVES
-        return self.move in GAINING_MOVES
-
-    @property
-    def label(self) -> str:
-        """It as text: ``D≺P in play =``, ``P≺X met (meets)``, ``P≺A broken
-        (settled)``."""
-        if not self.checked:
-            return f"{self.desideratum} {self.before} (settled)"
-        mark = f" {self.mark}" if self.mark is not None else ""
-        move = f" ({self.move})" if self.move is not None else ""
-        return f"{self.desideratum} {self.state}{mark}{move}"
-
-
-def named_goal(name: str, goal: GoalJudgment, claim: Claim) -> NamedGoal:
-    """*goal*, the judgement of the desideratum named *name* with the claim
-    *claim*."""
-    return NamedGoal(
-        desideratum=name,
-        claim=claim,
-        before=goal.before,
-        state=goal.state,
-        mark=goal.mark,
-        move=goal.move,
-    )
 
 
 class ExpectationResult(BaseModel):
