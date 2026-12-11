@@ -1379,7 +1379,9 @@ groups:
       The completion goal counts a published mitigation or detection for the
       participant that published it (CEH-13-002), and the ledger records who
       offered a reference, not who wrote the resource it links. The fact still
-      belongs to the case (CEH-04-033); the field records who offered it.
+      belongs to the case (CEH-04-033); the field records who offered it. The
+      offerer stands in for the publisher until #7331 makes a public reference
+      state its publisher.
     verification: >-
       `test/measure/history/test_defense.py::test_a_defensive_fact_names_the_sender_of_the_accepted_offer`,
       `test/measure/history/test_defense.py::test_a_lifted_evidence_reference_names_the_status_reporter`,

@@ -156,6 +156,8 @@ class CaseEvent(BaseModel):
             CASE_MANAGER lifted (CEH-04-035, CM-34-004, CM-34-013).
             ``None`` when the ledger names neither, as for a reference the
             CASE_MANAGER added on its own.  Absent on every other kind.
+            The offerer stands in for the publisher until #7331 makes a
+            public reference state its publisher.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")

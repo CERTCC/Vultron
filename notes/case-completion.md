@@ -10,6 +10,7 @@ tracks:
   - "#6969"   # epic: the measures tell a close too early from one after the work
   - "#7293"   # epic: how the measures credit an event that never occurs
   - "#7326"   # the vendor's walk goal takes its published fix, under #7293
+  - "#7331"   # a public reference states its publisher; replaces the offerer
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
   completion events, a Coordinator's against every participant's, and the Case
@@ -157,6 +158,8 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   of the status whose evidence was lifted. Reason: the ledger records who
   brought a reference to the case, not who wrote the resource; a reference the
   CASE_MANAGER added itself has no publisher, and only a Coordinator waits for it.
+  The offerer stands in for the publisher until #7331 makes a public reference
+  state its publisher.
 - **The walk's goal holds no publication yet.** `Fpub` is optional and never
   keeps a walk going, so most walks never reach it; scoped to its occurrence,
   `Fpub ≺ C_i` lowers the vendor's baseline from 13/16 to about 0.776 and so
