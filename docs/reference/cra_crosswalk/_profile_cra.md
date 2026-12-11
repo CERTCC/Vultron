@@ -7,8 +7,7 @@ re-run the command.
 The table uses these marks:
 
 - ✅ Yes: a Vultron case decides whether the expectation was met or missed.
-- ⏱️ Yes: a Vultron case shows how long something took, and the reader
-  weighs that time against words such as "without delay".
+- ⏱️ Yes: a Vultron case shows how long something took, and the reader weighs that time against words such as "without delay".
 - ❌ No: no Vultron case holds that evidence, and the table says why.
 - *X* ≺ *Y* means event *X* comes before event *Y* in the case.
   *X* → *Y* is the time from *X* to *Y*.

@@ -21,7 +21,7 @@ import pytest
 
 from test.measure.profiles._cases import PROGRAM
 from vultron.measure.baselines import EventKind
-from vultron.measure.profiles import CRA, PresenceByCloseCheck
+from vultron.measure.profiles import CRA, LimitCheck, PresenceByCloseCheck
 from vultron.measure.profiles.pages import (
     EVENT_WORDS,
     FRAGMENTS,
@@ -40,7 +40,9 @@ from vultron.measure.profiles.pages import (
     main,
     plain_duration,
     profile_markdown,
+    shows,
     stale_fragments,
+    why_not,
 )
 from vultron.metadata.base import excluded_docs_spec, mkdocs_config
 
@@ -216,6 +218,23 @@ def test_a_case_level_presence_check_says_it_can_be_unknown() -> None:
     )
     assert "unknown" not in judged(entry)
     assert "unknown" in judged(CRA.entry("publish-once-fixed"))
+
+
+def test_an_entry_needing_an_event_and_setting_no_number_names_both() -> None:
+    """An entry can lack an event and a number at once; the table gives
+    the "no" mark and both reasons (CEH-11-007, CEH-11-010)."""
+    entry = CRA.entry("early-warning")
+    assert isinstance(entry.check, LimitCheck)
+    both = entry.model_copy(
+        update={"check": entry.check.model_copy(update={"at_most": None})}
+    )
+    assert both.needs
+    assert both.unlimited
+    assert shows(both).startswith(NO)
+    reasons = why_not(both)
+    for event in both.needs:
+        assert event.name in reasons
+    assert "sets no time limit" in reasons
 
 
 def test_an_entry_that_assumes_nothing_says_so() -> None:

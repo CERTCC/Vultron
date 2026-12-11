@@ -301,15 +301,18 @@ def shows(entry: ProfileEntry) -> str:
 def why_not(entry: ProfileEntry) -> str:
     """What *entry*'s evidence lacks, in sentences; empty when nothing."""
     names = [_proposed(event) for event in entry.needs]
+    reasons: list[str] = []
     if names:
-        return f"**Not in any case:** {'; '.join(names)}."
-    if entry.unlimited:
-        return (
+        reasons.append(f"**Not in any case:** {'; '.join(names)}.")
+    if entry.unlimited and names:
+        reasons.append("**No deadline:** the cited text sets no time limit.")
+    elif entry.unlimited:
+        reasons.append(
             "**No deadline:** the cited text sets no time limit, so the case "
             "shows how long it took and the reader judges whether that was "
             "without delay."
         )
-    return ""
+    return " ".join(reasons)
 
 
 def sources(entry: ProfileEntry) -> str:
@@ -325,8 +328,8 @@ def legend() -> str:
     return f"""The table uses these marks:
 
 - {YES}: a Vultron case decides whether the expectation was met or missed.
-- {TIMED}: a Vultron case shows how long something took, and the reader
-  weighs that time against words such as "without delay".
+- {TIMED}: a Vultron case shows how long something took, and the reader \
+weighs that time against words such as "without delay".
 - {NO}: no Vultron case holds that evidence, and the table says why.
 - *X* ≺ *Y* means event *X* comes before event *Y* in the case.
   *X* → *Y* is the time from *X* to *Y*.
