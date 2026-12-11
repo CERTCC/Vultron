@@ -22,6 +22,7 @@ related_specs:
   - specs/case-management.yaml
 related_notes:
   - notes/testing-pitfalls.md
+  - notes/tla-model-checking-plan.md
   - notes/outbox-delivery-reliability.md
 ---
 
@@ -39,10 +40,10 @@ related_notes:
 > - treat the suspected flaws (H1–H10) as hypotheses to reproduce, even H1;
 > - treat §10's constraints as open questions, not settled rules.
 >
-> The prototype scripts in Appendix A ran from `/tmp` and were not kept. A
+> The prototype scripts in Appendix A ran from `/tmp` and were not kept. The
 > companion TLA+ study (when model checking would be worth adding on top of
-> this work) was written alongside it outside the repo; its trigger criteria are
-> summarized on #6846.
+> this work) is [tla-model-checking-plan.md](tla-model-checking-plan.md), input
+> for #7339.
 
 Property labels (S1–S12 safety, L1–L5 liveness) are defined in §2. Suspect labels
 come from the study; the ones used here are:

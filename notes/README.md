@@ -136,6 +136,11 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   reuse the preview-only `Redacted` marker and the field-by-field profile (ADR-0217).
   **Load when**: scoping privacy, redaction, by-reference payloads, or a new kind of
   preview.
+- **`tla-model-checking-plan.md`** · `plan`
+  Forward-looking input for #7339: first decide whether TLA+/TLC can check
+  anything the Hypothesis machines cannot, then a focused translation path.
+  **Load when**: planning #7339, or weighing model checking, liveness checks or
+  trace validation. Re-verify its claims first.
 
 ---
 

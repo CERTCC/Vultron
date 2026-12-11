@@ -31,6 +31,7 @@ related_notes:
   - notes/testing-pitfalls.md
   - notes/case-ledger-authority.md
   - notes/property-based-testing-plan.md
+  - notes/tla-model-checking-plan.md
 relevant_packages:
   - vultron/adapters/driven/http_delivery.py
   - vultron/adapters/driving/fastapi/outbox_handler/
