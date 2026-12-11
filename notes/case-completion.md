@@ -6,7 +6,6 @@ tracks:
   - "#6716"   # idea: a desideratum rewards closing a case once its work is done
   - "#6917"   # the completion goal over the core events
   - "#6918"   # published fix, mitigation and detection as completion events
-  - "#6919"   # close rules claim that they break no goal
   - "#6969"   # epic: the measures tell a close too early from one after the work
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
@@ -15,9 +14,9 @@ description: >
   history contains; the end of an active embargo counts
   for every participant; a public exploit, observed attacks and global
   deployment do not, and the measures record no attacks after a close. Close
-  rules claim that they break no goal. Holds each ruling with its reason, the
-  completion sets, the order of the remaining work and the requirement text
-  each remaining Task adds.
+  rules claim that they break no goal (SHD-05-048). Holds each ruling with
+  its reason, the completion sets, the order of the remaining work and the
+  requirement text each remaining Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -76,10 +75,11 @@ every other close is judged in `vultron/measure/preferences/completion.py`.
   case cannot know every deployer (ADR-0229).
 - **A close rule claims that it breaks no goal.** Reason: a close after the work
   is done moves no desideratum, so an expectation that it meets or improves the
-  odds of one still in play fails (ADR-0235). The new claim is judged on the named
-  desideratum's own move: one that neither breaks it nor raises the risk to it
-  agrees, and one that does disagrees. It extends the expectation's single
-  "serves" claim.
+  odds of one still in play fails (ADR-0235). The claim is judged on the named
+  desideratum's own move: it holds where the option neither breaks it nor raises
+  the risk to it, and fails where it does (SHD-05-046 to SHD-05-048). The close
+  rules name each of the vendor's two desiderata, so a failure says which part
+  the close broke.
 
 ## Completion Sets
 
@@ -148,7 +148,6 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 ## Order of the Work
 
 1. The publication events (#6918) follow the defensive facts (#6908).
-2. The close rules and the "breaks no goal" claim (#6919).
 
 ## Requirement Text the Work Adds
 
@@ -156,12 +155,3 @@ IDs are proposals; each Task takes the next free ID in the named group.
 
 The measures' text is in CEH-13 of `specs/case-event-history.yaml`. #6918 adds
 the publication events to `VENDOR_OWN_COMPLETION_EVENTS` and `ROLE_COMPLETION`.
-
-### The action rules (case-shadow, SHD-05)
-
-- An authored action rule MAY claim that its action breaks a named desideratum
-  nowhere it matches, in place of claiming that the action serves it.
-- The expectation check MUST judge a "breaks no goal" claim on the option's move
-  on the named desideratum: it holds where the option neither breaks the
-  desideratum nor raises the risk to it, and fails where it does.
-- The carried-over close-case rules MUST make that claim for the completion goal.

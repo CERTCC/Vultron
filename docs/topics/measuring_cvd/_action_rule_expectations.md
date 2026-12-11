@@ -87,7 +87,11 @@ Do not edit by hand: change the case advice and the authored action rules, then 
 | Rule 66 | any | Publish fix | $\evP \prec \evX$, $\evP \prec \evA$ | not checked: not measured: this step happens anyway | `.FdpX.` |
 | Rule 68 | any | Publish vulnerability | $\evP \prec \evX$, $\evP \prec \evA$ | met or improved odds | `..Dpx.` |
 | Rule 68 | any | Publish vulnerability | $\evP \prec \evX$, $\evP \prec \evA$ | not checked: not measured: this step happens anyway | `..DpX.` |
-| Rule 70 | any | Close case (rm.close) | — | not checked: the rule names no desideratum | `..DPXA` · RM DEFERRED, ACCEPTED |
-| Rule 71 | any | Close case (rm.close) | — | not checked: the rule names no desideratum | `..DPxa` · RM DEFERRED, ACCEPTED |
-| Rule 72 | any | Close case (rm.close) | — | not checked: the rule names no desideratum | `..DPXa` · RM DEFERRED, ACCEPTED |
-| Rule 73 | any | Close case (rm.close) | — | not checked: the rule names no desideratum | `..DPxA` · RM DEFERRED, ACCEPTED |
+| Rule 70 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | by history: broke no goal; not checked: every desideratum it names is already settled here | `..DPXA` · RM DEFERRED, ACCEPTED · EM NONE |
+| Rule 70 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | not checked: every desideratum it names is already settled here | `..DPXA` · RM DEFERRED, ACCEPTED · EM EXITED |
+| Rule 71 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | by history: broke no goal; not checked: every desideratum it names is already settled here | `..DPxa` · RM DEFERRED, ACCEPTED · EM NONE |
+| Rule 71 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | not checked: every desideratum it names is already settled here | `..DPxa` · RM DEFERRED, ACCEPTED · EM EXITED |
+| Rule 72 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | by history: broke no goal; not checked: every desideratum it names is already settled here | `..DPXa` · RM DEFERRED, ACCEPTED · EM NONE |
+| Rule 72 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | not checked: every desideratum it names is already settled here | `..DPXa` · RM DEFERRED, ACCEPTED · EM EXITED |
+| Rule 73 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | by history: broke no goal; not checked: every desideratum it names is already settled here | `..DPxA` · RM DEFERRED, ACCEPTED · EM NONE |
+| Rule 73 | any | Close case (rm.close) | breaks no goal: $\evF_i \prec \evC_i$, $\evP, \evEx \prec \evC_i$ | not checked: every desideratum it names is already settled here | `..DPxA` · RM DEFERRED, ACCEPTED · EM EXITED |

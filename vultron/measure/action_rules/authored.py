@@ -33,8 +33,11 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   state where an ephemeral state forces another event (``pX``) is split so
   it matches only positions where its option exists.
 * Closing the case is ``rm.close`` for a participant whose RM state is not
-  Closed, matched only where ``rm.close`` exists (``RM_CLOSABLE``) (D5); it
-  is housekeeping, with no desideratum (D16).
+  Closed, matched only where ``rm.close`` exists (``RM_CLOSABLE``) (D5).
+  Its reason stays housekeeping (D16), and it claims that it breaks the
+  vendor's completion goal nowhere it matches
+  (:data:`~.close_rules.COMPLETION_GOAL`, ADR-0229): a close once the work
+  is done moves no desideratum, so it claims no desideratum it serves.
 * Every rule has a reason; it names desiderata only where its reason is one
   (D10, D11).  The reasons quote the legacy table where it has one.
 * Ending the embargo once the public knows, an exploit is public or attacks
@@ -63,10 +66,10 @@ from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
 )
-from vultron.core.states.rm import RM_CLOSABLE
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.blind_spots import EMBARGO_BLIND_SPOT
 from vultron.measure.action_rules.carry import carry, carry_defense, split_at_p
+from vultron.measure.action_rules.close_rules import close_rule
 from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.model import AuthoredRule
 from vultron.measure.action_rules.reasons import (
@@ -102,7 +105,6 @@ VENDOR_ROLE: frozenset[CVDRole] = frozenset({CVDRole.VENDOR})
 _IN_FORCE = frozenset(EM_EMBARGO_ACTIVE)
 _NOT_STARTED = frozenset({EM.NONE, EM.PROPOSED})
 _NO_ACTIVE_EMBARGO = frozenset({EM.NONE, EM.EXITED})
-_CLOSABLE = frozenset(RM_CLOSABLE)
 _INVITED = frozenset({EmbargoConsentState.INVITED})
 
 
@@ -228,19 +230,6 @@ def _embargo_options(em: EM) -> list[AuthoredRule]:
             reason=decline_reason(what),
         ),
     ]
-
-
-def _close(source: str, unless: str | None) -> AuthoredRule:
-    reason = "Housekeeping: no action required"
-    if unless is not None:
-        reason = f"{reason} (unless monitoring for {unless})"
-    return carry(
-        source,
-        Actions.CLOSE_CASE,
-        action="rm.close",
-        rm=_CLOSABLE,
-        reason=reason,
-    )
 
 
 @cache
@@ -538,9 +527,10 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             desiderata=("F≺X", "D≺X"),
         ),
         # R34 vfdpx. INITIATE_VEP_USGOV: not carried over (D3)
-        # R35 to R38: housekeeping (D5, D16)
-        _close("VFDPXA", None),
-        _close("VFDPxa", "X or A"),
-        _close("VFDPXa", "A"),
-        _close("VFDPxA", "X"),
+        # R35 to R38: housekeeping that breaks no completion goal (D5, D16,
+        # ADR-0229)
+        close_rule("VFDPXA", None),
+        close_rule("VFDPxa", "X or A"),
+        close_rule("VFDPXa", "A"),
+        close_rule("VFDPxA", "X"),
     )

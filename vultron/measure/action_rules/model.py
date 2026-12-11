@@ -23,7 +23,9 @@ the desiderata it serves (ADR-0235).
 * :class:`AuthoredRule` holds one pattern, its roles, one action, its reason,
   and the desiderata from the case-advice list that its reason is, if any
   (SHD-05-004), or the path preference it names in their place
-  (SHD-05-033).  A carried-over rule records the ``CS_ACTION_RULES`` pair it
+  (SHD-05-033).  It makes one :class:`~.desiderata.Claim` for each desideratum it names:
+  that its action serves it, or that its action breaks it nowhere the rule
+  matches (ADR-0229).  A carried-over rule records the ``CS_ACTION_RULES`` pair it
   came from and stays inside it (SHD-05-022, SHD-05-023).
 
 Options are named as :mod:`.options` names them.
@@ -31,10 +33,8 @@ Options are named as :mod:`.options` names them.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
 from enum import StrEnum
 from functools import cache
-from types import MappingProxyType
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -61,19 +61,17 @@ from vultron.core.states.rm import (
 )
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.blind_spots import OpenBlindSpot
+from vultron.measure.action_rules.desiderata import (
+    Claim,
+    case_advice_desiderata,
+)
 from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
 from vultron.measure.action_rules.options import (
-    DEFENSE_OPTION_EVENTS,
     Machine,
     OptionName,
     machine_of,
     trigger_of,
 )
-from vultron.measure.baselines import (
-    Desideratum,
-    scope_desiderata,
-)
-from vultron.measure.baselines.defenses import AVAILABILITIES
 from vultron.measure.preferences import TermsDecision
 from vultron.measure.standing.model import ActionName
 from vultron.measure.standing.options import CSName
@@ -89,53 +87,6 @@ ANY_ROLE: Literal["any"] = "any"
 
 type Roles = frozenset[CVDRole] | Literal["any"]
 """A rule's roles: a non-empty set of CVD roles, or :data:`ANY_ROLE`."""
-
-
-def desideratum_name(desideratum: Desideratum) -> str:
-    """*desideratum*'s notation without LaTeX: ``F_i≺ExOwn``, ``(F∨M)≺P``."""
-    return (
-        desideratum.notation.strip("$")
-        .replace(r"\ev", "")
-        .replace(r" \prec ", "≺")
-        .replace(r" \lor ", "∨")
-    )
-
-
-@cache
-def case_advice_desiderata() -> Mapping[str, Desideratum]:
-    """The case-advice desiderata list, by plain name, in catalog order.
-
-    The desiderata each vendor's scope sums
-    (:func:`~vultron.measure.baselines.scope_desiderata`): ``E≺P``
-    stands for the three ``E`` desiderata and ``ExOwn≺P`` for the three
-    ``ExOwn`` ones.  Computed on first use, as that list is.
-    """
-    return MappingProxyType(
-        {desideratum_name(d): d for d in scope_desiderata()}
-    )
-
-
-def defense_goals(option: str) -> tuple[str, ...]:
-    """The case-advice desiderata the defense option *option* serves, by
-    plain name, in catalog order: each whose left side holds the fact it
-    publishes, or the available fact it makes true with it (CEH-12-008).
-
-    Raises:
-        KeyError: *option* is not a defense option.
-    """
-    published = DEFENSE_OPTION_EVENTS[option]
-    caused = {published} | {
-        a.available for a in AVAILABILITIES if a.published is published
-    }
-    return tuple(
-        name
-        for name, desideratum in case_advice_desiderata().items()
-        if any(
-            event.kind in caused
-            for ordering in desideratum.query.orderings
-            for event in ordering.firsts
-        )
-    )
 
 
 class MatchStatus(StrEnum):
@@ -396,10 +347,13 @@ class AuthoredRule(BaseModel):
 
     Every rule has a reason.  Where the reason is a desideratum, the rule
     names it, and the rule claims that its action serves it; a reason such
-    as situation awareness or housekeeping orders no events, so a rule with
-    only that reason names no desideratum and is not checked.  A defense or
-    detection rule whose action causes a defensive fact names the
-    desiderata that fact serves (ADR-0228).
+    as situation awareness orders no events, so a rule with only that
+    reason names no desideratum and is not checked.  A defense or detection
+    rule whose action causes a defensive fact names the desiderata that
+    fact serves (ADR-0228).  A rule whose action, done at the right time,
+    moves no desideratum, as a close once the work is done, claims instead
+    that it breaks the desideratum nowhere it matches (ADR-0229): it names
+    it in *breaks_none*.  A rule makes one claim for each desideratum.
 
     Fields:
         pattern: The positions it matches.
@@ -413,6 +367,10 @@ class AuthoredRule(BaseModel):
         desiderata: The desiderata the action serves, by plain name, from
             the case-advice list (:func:`case_advice_desiderata`); empty when
             the reason is not a desideratum.
+        breaks_none: The desiderata the action breaks nowhere the rule
+            matches, by plain name, from the same list: it neither breaks
+            them nor raises the risk to them.  None is also in
+            *desiderata*.
         preference: The path preference the reason names in place of
             desiderata (SHD-05-033); the terms goal suits only an option the
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
@@ -430,6 +388,7 @@ class AuthoredRule(BaseModel):
     action: ActionName | OptionName
     reason: NonEmptyString
     desiderata: tuple[NonEmptyString, ...] = ()
+    breaks_none: tuple[NonEmptyString, ...] = ()
     preference: PathPreference | None = None
     source: SourcePair | None
     blind_spot: OpenBlindSpot | None = None
@@ -444,7 +403,7 @@ class AuthoredRule(BaseModel):
             )
         return roles
 
-    @field_validator("desiderata", mode="after")
+    @field_validator("desiderata", "breaks_none", mode="after")
     @classmethod
     def _from_the_case_advice_list(
         cls, desiderata: tuple[str, ...]
@@ -463,7 +422,13 @@ class AuthoredRule(BaseModel):
     @model_validator(mode="after")
     def _fits_its_source_and_its_option(self) -> AuthoredRule:
         problems = self._outside_source()
-        if self.preference is not None and self.desiderata:
+        both = [d for d in self.breaks_none if d in self.desiderata]
+        if both:
+            problems.append(
+                f"a rule makes one claim per desideratum: {', '.join(both)}"
+                " is named as served and as broken nowhere"
+            )
+        if self.preference is not None and self.claims:
             problems.append("a rule names a path preference or desiderata")
         if self.preference is not None and self.pattern.reads_consent:
             problems.append("a path-preference rule has no PEC part")
@@ -528,9 +493,18 @@ class AuthoredRule(BaseModel):
         return []
 
     @property
+    def claims(self) -> tuple[tuple[str, Claim], ...]:
+        """Each desideratum the rule names, by plain name, with its claim:
+        those it serves, then those it breaks nowhere, each in the order
+        named."""
+        return tuple((d, Claim.SERVES) for d in self.desiderata) + tuple(
+            (d, Claim.BREAKS_NONE) for d in self.breaks_none
+        )
+
+    @property
     def measured(self) -> bool:
         """Whether the rule names a desideratum the chance model checks."""
-        return bool(self.desiderata)
+        return bool(self.claims)
 
     @property
     def terms_decision(self) -> TermsDecision | None:

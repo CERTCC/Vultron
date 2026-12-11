@@ -22,12 +22,15 @@ where the vendor is invited to answer the embargo's terms
 judges its option with :func:`~vultron.measure.advice.judge_option` on
 every desideratum of the case, and reads each desideratum the rule names:
 
-* a named desideratum still **in play** where the case stands is checked: the
-  option passes it when it meets it or moves it to a higher zone
-  (:attr:`~vultron.measure.advice.GoalJudgment.move`, never a premise case
-  advice takes as given, ADR-0240), so the check reads
-  zones, as *beats* ranks them and the no-harm test reads a fall: a ``+``
-  inside a zone keeps its mark but does not pass;
+* a named desideratum still **in play** where the case stands is checked
+  on the rule's claim for it (:class:`~.desiderata.Claim`).  A desideratum the
+  rule claims to serve passes when the option meets it or moves it to a
+  higher zone (:attr:`~vultron.measure.advice.GoalJudgment.move`, never a
+  premise case advice takes as given, ADR-0240), so the check reads zones,
+  as *beats* ranks them and the no-harm test reads a fall: a ``+`` inside a
+  zone keeps its mark but does not pass.  A desideratum the rule claims to
+  break nowhere passes unless the option breaks it or raises the risk to it
+  (ADR-0229): a ``−`` inside a zone keeps its mark but does not fail;
 * a named desideratum already met, broken or no longer applying there is
   **settled**: no option can move it, so it is shown and not checked.
 
@@ -59,10 +62,12 @@ from vultron.measure.action_rules.kinds import (
 )
 from vultron.measure.action_rules.model import (
     AuthoredRule,
+    Claim,
     MatchStatus,
     Position,
     case_advice_desiderata,
 )
+from vultron.measure.action_rules.named_goals import NamedGoal, named_goal
 from vultron.measure.action_rules.options import (
     DEFENSE_OPTION_EVENTS,
 )
@@ -78,10 +83,6 @@ from vultron.measure.action_rules.walk import (
     walk_prefixes,
 )
 from vultron.measure.advice import (
-    GAINING_MOVES,
-    GoalJudgment,
-    Mark,
-    Move,
     OptionJudgment,
     case_desiderata,
     judge_option,
@@ -90,7 +91,6 @@ from vultron.measure.advice.judgment import Option
 from vultron.measure.baselines import VendorDesideratum, defense_events
 from vultron.measure.standing import (
     CaseConsent,
-    DesideratumStatus,
     PECOption,
 )
 from vultron.measure.standing.joint import (
@@ -146,59 +146,6 @@ class Outcome(StrEnum):
 _EXPLAINED = frozenset({Outcome.NOT_CHECKED, Outcome.UNDECIDED})
 
 
-class NamedGoal(BaseModel):
-    """One desideratum an expectation names, after its option.
-
-    Fields:
-        desideratum: The desideratum, by plain name.
-        before: Its state where the case stands.
-        state: Its state after the option.
-        mark: Its move mark; ``None`` unless it is in play after the option.
-        move: Whether the option meets, improves the odds of, raises the
-            risk to or breaks it; ``None`` for a move inside a zone.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    desideratum: NonEmptyString
-    before: DesideratumStatus
-    state: DesideratumStatus
-    mark: Mark | None = None
-    move: Move | None = None
-
-    @property
-    def checked(self) -> bool:
-        """Whether the check reads it: it is in play where the case stands."""
-        return self.before is DesideratumStatus.IN_PLAY
-
-    @property
-    def passes(self) -> bool:
-        """Whether the option meets it or moves it to a higher zone: a ``+``
-        inside a zone does not pass."""
-        return self.move in GAINING_MOVES
-
-    @property
-    def label(self) -> str:
-        """It as text: ``D≺P in play =``, ``P≺X met (meets)``, ``P≺A broken
-        (settled)``."""
-        if not self.checked:
-            return f"{self.desideratum} {self.before} (settled)"
-        mark = f" {self.mark}" if self.mark is not None else ""
-        move = f" ({self.move})" if self.move is not None else ""
-        return f"{self.desideratum} {self.state}{mark}{move}"
-
-
-def named_goal(name: str, goal: GoalJudgment) -> NamedGoal:
-    """*goal*, the judgement of the desideratum named *name*."""
-    return NamedGoal(
-        desideratum=name,
-        before=goal.before,
-        state=goal.state,
-        mark=goal.mark,
-        move=goal.move,
-    )
-
-
 class ExpectationResult(BaseModel):
     """One expectation, checked at one position.
 
@@ -243,49 +190,76 @@ class ExpectationResult(BaseModel):
 
     @property
     def failing(self) -> tuple[NamedGoal, ...]:
-        """The checked desiderata the option neither meets nor moves to a
-        higher zone."""
+        """The checked desiderata the option does not do what the rule
+        claims for: a served one it neither meets nor moves to a higher
+        zone, or one it breaks or moves to a lower zone where the rule
+        claims it breaks none."""
         return tuple(g for g in self.goals if g.checked and not g.passes)
 
     @property
     def label(self) -> str:
-        """The outcome as text, with the issue a blind spot cites and the
-        desiderata it fails, or the reason: ``failed at a blind spot
-        (#7245): D≺P not met or improved odds``."""
+        """The outcome as text: a met result by the claims it held (``met
+        or improved odds``, ``broke no goal``); otherwise with the issue a
+        blind spot cites and the desiderata it fails, or the reason:
+        ``failed at a blind spot (#7245): D≺P not met or improved odds``,
+        ``failed: P, Ex≺C_i broken or at higher risk``."""
         if self.reason is not None:
             return f"{self.outcome}: {self.reason}"
+        if self.outcome is Outcome.MET:
+            claims = {g.claim for g in self.goals if g.checked}
+            held = [_HELD_CLAIM[c] for c in Claim if c in claims]
+            return "; ".join(held) or str(self.outcome)
         text = str(self.outcome)
         if self.outcome is Outcome.BLIND_SPOT:
             text = f"{text} (#{self.rule.blind_spot})"
-        if self.failing:
-            names = ", ".join(g.desideratum for g in self.failing)
-            text = f"{text}: {names} not met or improved odds"
+        failures = [
+            f"{', '.join(names)} {_FAILED_CLAIM[claim]}"
+            for claim in Claim
+            if (
+                names := [
+                    g.desideratum for g in self.failing if g.claim is claim
+                ]
+            )
+        ]
+        if failures:
+            text = f"{text}: {'; '.join(failures)}"
         return text
 
 
-def _goal_keys(rule: AuthoredRule) -> list[tuple[str, VendorDesideratum]]:
-    listed = case_advice_desiderata()
-    return [
-        (n, VendorDesideratum(listed[n], _NUMBER)) for n in rule.desiderata
-    ]
+_HELD_CLAIM: dict[Claim, str] = {
+    Claim.SERVES: str(Outcome.MET),
+    Claim.BREAKS_NONE: "broke no goal",
+}
+"""How a held claim reads on the expectations page."""
+
+_FAILED_CLAIM: dict[Claim, str] = {
+    Claim.SERVES: "not met or improved odds",
+    Claim.BREAKS_NONE: "broken or at higher risk",
+}
+"""How a failed claim reads on the expectations page."""
 
 
 def judged_goals(
     rule: AuthoredRule, judgment: OptionJudgment
 ) -> tuple[NamedGoal, ...]:
-    """Each desideratum *rule* names, from *judgment* of its option, for the
-    one vendor.
+    """Each desideratum *rule* names, with its claim, from *judgment* of its
+    option, for the one vendor.
 
     Raises:
         KeyError: *judgment* does not judge a desideratum the rule names.
     """
+    listed = case_advice_desiderata()
     goals = {g.key: g for g in judgment.goals}
-    return tuple(named_goal(n, goals[key]) for n, key in _goal_keys(rule))
+    return tuple(
+        named_goal(n, goals[VendorDesideratum(listed[n], _NUMBER)], claim)
+        for n, claim in rule.claims
+    )
 
 
 def verdict(rule: AuthoredRule, goals: Sequence[NamedGoal]) -> Outcome:
     """The outcome *goals*, the desiderata *rule* names, give it: met when
-    every checked one passes, a blind spot or failed when one does not.
+    every checked one passes its claim, a blind spot or failed when one
+    does not.
 
     Raises:
         ValueError: none of *goals* is checked.
@@ -374,7 +348,7 @@ def check_expectation(
         return unjudged(Outcome.NOT_CHECKED, why)
     if rule.preference is not None:
         return unjudged(Outcome.NOT_CHECKED, TERMS_GOAL_CHECK, option=option)
-    if not rule.desiderata:
+    if not rule.measured:
         return unjudged(Outcome.NOT_CHECKED, NO_DESIDERATUM, option=option)
     try:
         step = walk_step(prefix, option, consent)

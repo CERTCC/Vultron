@@ -47,11 +47,11 @@ from vultron.core.states.participant_embargo_consent import (
 )
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
+from vultron.measure.action_rules.desiderata import case_advice_desiderata
 from vultron.measure.action_rules.model import (
     ConsentReading,
     Position,
     ProposalConsent,
-    case_advice_desiderata,
 )
 from vultron.measure.baselines import ONE_VENDOR_CORE_MODEL, WalkPrefix
 from vultron.measure.baselines.answers import HOLDING_EM

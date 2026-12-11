@@ -54,9 +54,14 @@ from vultron.measure.action_rules.covered import (
     covered_rules,
     is_covered,
 )
+from vultron.measure.action_rules.desiderata import (
+    Claim,
+    case_advice_desiderata,
+    defense_goals,
+    desideratum_name,
+)
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
-    NamedGoal,
     Outcome,
     check_expectation,
     check_expectations,
@@ -95,11 +100,9 @@ from vultron.measure.action_rules.model import (
     ProposalConsent,
     RulePattern,
     SourcePair,
-    case_advice_desiderata,
     cs_action_pairs,
-    defense_goals,
-    desideratum_name,
 )
+from vultron.measure.action_rules.named_goals import NamedGoal
 from vultron.measure.action_rules.numbering import (
     RuleNumbers,
     rule_label,
@@ -165,6 +168,7 @@ __all__ = [
     "VENDOR",
     "WALK_NUMBERS",
     "AuthoredRule",
+    "Claim",
     "ConsentReading",
     "CoveredRule",
     "ExpectationResult",
