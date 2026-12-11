@@ -107,6 +107,15 @@ still be one of the EM state machine's transitions. Computing EM from the regist
 a layer under the EM state machine; it does not replace the machine.
 *Avoid*: "EM has no transition table", "EM is just a view"
 
+**Attributed claim**:
+One author's statement about a case fact, kept with its author: "X said Foo." The
+record is always true as a record of what X said, whether or not Foo is. A case keeps
+every author's claim side by side, a later claim superseding only its own author's
+earlier one, and the CASE_MANAGER admits a claim on checks alone, never judging
+whether it is true. A reader decides whose word to use, and may show which author is
+the vendor of the product a claim is about. A product status is one kind (ADR-0220).
+*Avoid*: fact (for a claim), verified status, mediated claim
+
 ---
 
 ## Documents
@@ -271,7 +280,8 @@ source behind them, and can follow a live Vultron case as its ledger grows. It a
 this version does not act in the case, write to the source, or send to participants.
 It holds a case in memory, writes it to no persistent storage, and leaves none of it
 on the host after its process exits; a transient working file is allowed only if it is
-gone by then (ADR-0190).
+gone by then (ADR-0190). It is the prototype of a CVD measurement tool: what it shows
+is how Vultron measures a case.
 *Avoid*: case shadow (without "tool"), VINCE shadow (the case shadow tool is not tied
 to one source), shadow mode as a server setting (the case shadow tool hosts no actor),
 VINCE observer (Observer is a CVD role), VINCE mirror (the case shadow tool analyses;

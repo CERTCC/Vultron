@@ -6,12 +6,14 @@ description: >
   How quarterly objectives become milestones, which Project #24 tiers need a
   current-quarter milestone, the relevance test that sorts work into an objective
   or Health, the 70/20/10 attention budget, and the staggering rule that picks the
-  next Epic for a free Focus slot. The current quarter's objectives live in the
-  matching roadmap plan note, which ends with its quarter.
+  next Epic for a free Focus slot, plus how far ahead to plan, the mid-quarter
+  review and where size claims come from. The current quarter's objectives live in
+  the matching roadmap plan note, which ends with its quarter.
 related_notes:
   - notes/parallel-development.md
   - notes/epic-themes.md
   - notes/roadmap-2026q4.md
+  - notes/roadmap-2027q1.md
 ---
 
 # Planning Rules — Objectives, Milestones and the Focus Order
@@ -69,6 +71,18 @@ Before you demote an Epic for failing the test, check it against current
 stakeholder demand. An objective list set at the start of a quarter misses demand
 that arrives later. Add an objective at the next review instead of pushing that
 work to Later.
+
+## Planning Horizon
+
+- **Plan only a move or two ahead.** Vultron is a research project: what one step
+  teaches shapes the steps after it, so a plan names only the steps visible from
+  here, not a fixed number of steps (`notes/roadmap-2027q1.md`).
+- **Hold a mid-quarter review**, around week 6. It re-plans objectives that have
+  finished and takes in demand that arrived since the quarter began, so neither
+  waits for the next quarter's plan.
+- **Size and timing claims come from measured throughput**, such as the
+  `velocity-report` skill's issue and PR rates, never from a guess. An unmeasured
+  size is stated as unmeasured.
 
 ## The Attention Budget
 

@@ -55,6 +55,7 @@ description: >
   milestones have closed; the stretch milestones run to the quarter's end.
 related_notes:
   - notes/planning-rules.md
+  - notes/roadmap-2027q1.md
 ---
 
 # Roadmap 2026Q4 — Year Goal and This Quarter's Objectives
