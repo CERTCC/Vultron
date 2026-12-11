@@ -20,12 +20,12 @@ cycle is a small linear system solved with :class:`fractions.Fraction`.
 Everything here is private to the walk package.
 """
 
-from collections.abc import Callable, Hashable
+from collections.abc import Callable, Hashable, Sequence
 from fractions import Fraction
 from typing import NamedTuple
 
 from vultron.measure.baselines.walk.model import ChanceModel, Step, WalkPrefix
-from vultron.measure.baselines.walk.query import OrderingQuery
+from vultron.measure.baselines.walk.query import Ordering, OrderingQuery
 
 
 class WalkNeverEndsError(ValueError):
@@ -41,6 +41,8 @@ class _Node[S: Hashable, E: Hashable](NamedTuple):
 
     An ordering ``a ≺ b`` is broken once ``b`` occurs while ``a`` has not
     (ADR-0227), and stays broken; every ordering not broken at an end is met.
+    ``broken`` indexes the query's tracked orderings
+    (:attr:`~.OrderingQuery.tracked`), its scope's included.
     """
 
     state: S
@@ -60,7 +62,7 @@ def _advance[E: Hashable](
         return seen, broken
     newly_broken = {
         index
-        for index, ordering in enumerate(query.orderings)
+        for index, ordering in enumerate(query.tracked)
         if ordering.broken_by(seen, watched_now)
     }
     return seen | watched_now, broken | newly_broken
@@ -171,8 +173,9 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
         )
 
     def met(self, node: _Node[S, E]) -> frozenset[int]:
-        """The orderings not broken at *node*: at an end, the orderings met."""
-        return self._query.every - node.broken
+        """The tracked orderings not broken at *node*: at an end, those met."""
+        tracked = frozenset(range(len(self._query.tracked)))
+        return tracked - node.broken
 
     def node(self, prefix: WalkPrefix[S, E]) -> _Node[S, E]:
         """The augmented node a walk is at after *prefix*."""
@@ -196,20 +199,52 @@ class _AugmentedWalk[S: Hashable, E: Hashable]:
         return found
 
 
+def _decisions[E: Hashable](
+    orderings: Sequence[Ordering[E]],
+    decided: frozenset[int],
+    armed: frozenset[int],
+    emitted: frozenset[E],
+) -> tuple[list[tuple[int, bool]], frozenset[int]]:
+    """The orderings a step emitting *emitted* decides, each with whether it
+    is met, and the orderings armed after it.
+
+    An undecided ordering is decided by the first step that emits an event
+    of it (:meth:`~.Ordering.decided_by`), and nothing later changes it.
+    The one exception is an :attr:`~.Ordering.if_before_occurs` ordering
+    whose ``after`` comes first: that step decides nothing, but arms it, and
+    its left side later breaks it.  *armed* holds those, and a decided
+    ordering leaves it.
+    """
+    found: list[tuple[int, bool]] = []
+    now_armed = set(armed)
+    for index, ordering in enumerate(orderings):
+        if index in decided:
+            continue
+        met = ordering.decided_by(emitted, index in armed)
+        if met is not None:
+            found.append((index, met))
+            now_armed.discard(index)
+        elif ordering.if_before_occurs and ordering.after in emitted:
+            now_armed.add(index)
+    return found, frozenset(now_armed)
+
+
 class _OutcomeNode[S: Hashable, E: Hashable](NamedTuple):
     """A model state, with only what decides a query's outcome at an end.
 
     An ordering is decided once an event of its left side or its ``after``
     has occurred, and no later event changes it, so an undecided ordering
-    has seen none of its events.  The node keeps the ``given`` events seen,
-    the orderings decided and those of them broken, and forgets every
-    other event: two walks that differ only there end alike.
+    has seen none of its events, unless it is armed (:func:`_decisions`).
+    The node keeps the ``given`` events seen, the tracked orderings decided,
+    armed and broken, and forgets every other event: two walks that differ
+    only there end alike.
     """
 
     state: S
     given_seen: frozenset[E]
     decided: frozenset[int]
     broken: frozenset[int]
+    armed: frozenset[int] = frozenset()
 
 
 class _OutcomeWalk[S: Hashable, E: Hashable]:
@@ -217,7 +252,8 @@ class _OutcomeWalk[S: Hashable, E: Hashable]:
 
     The same ends as :class:`_AugmentedWalk`, met and scoped alike, over far
     fewer nodes when the query holds many orderings, because a decided
-    ordering's events are not remembered.
+    ordering's events are not remembered.  It tracks the scope's orderings
+    too (:attr:`~.OrderingQuery.tracked`).
     """
 
     def __init__(
@@ -242,26 +278,20 @@ class _OutcomeWalk[S: Hashable, E: Hashable]:
         self, node: _OutcomeNode[S, E], state: S, emitted: frozenset[E]
     ) -> _OutcomeNode[S, E]:
         query = self._query
-        decided, broken = set(node.decided), set(node.broken)
-        for index, ordering in enumerate(query.orderings):
-            if index in node.decided:
-                continue
-            met = ordering.decided_by(emitted)
-            if met is None:
-                continue
-            decided.add(index)
-            if not met:
-                broken.add(index)
+        found, armed = _decisions(
+            query.tracked, node.decided, node.armed, emitted
+        )
         return _OutcomeNode(
             state,
             node.given_seen | (emitted & query.given),
-            frozenset(decided),
-            frozenset(broken),
+            node.decided | {index for index, _ in found},
+            node.broken | {index for index, met in found if not met},
+            armed,
         )
 
     def met(self, node: _OutcomeNode[S, E]) -> frozenset[int]:
-        """The orderings not broken at *node*: at an end, the orderings met."""
-        return self._query.every - node.broken
+        """The tracked orderings not broken at *node*: at an end, those met."""
+        return frozenset(range(len(self._query.tracked))) - node.broken
 
     def successors(self, node: _OutcomeNode[S, E]) -> list[_OutcomeNode[S, E]]:
         known = self._successors.get(node)

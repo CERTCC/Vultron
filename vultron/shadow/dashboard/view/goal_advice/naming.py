@@ -58,27 +58,28 @@ def is_shared(desideratum: Desideratum) -> bool:
     """Whether *desideratum* orders and scopes only shared events, such as
     public awareness before an exploit: it concerns every vendor."""
     query = desideratum.query
-    events = [e for o in query.orderings for e in (*o.firsts, o.after)]
+    events = [e for o in query.tracked for e in (*o.firsts, o.after)]
     return all(e.vendor is None for e in (*events, *query.given))
 
 
 def goal_label(desideratum: Desideratum) -> str:
     """*desideratum* in words: ``Fix Ready before Public Awareness``."""
-    before, after = sides(desideratum)
-    return ordering_label([e.kind for e in before], after.kind)
+    before, after, each = sides(desideratum)
+    return ordering_label([e.kind for e in before], after.kind, each=each)
 
 
 def goal_code(desideratum: Desideratum) -> str:
-    """*desideratum* in event letters: ``F ≺ P``, or ``(F ∨ M) ≺ P``."""
-    before, after = sides(desideratum)
-    return ordering_code([e.kind for e in before], after.kind)
+    """*desideratum* in event letters: ``F ≺ P``, ``(F ∨ M) ≺ P``, or
+    ``F, D ≺ C``."""
+    before, after, each = sides(desideratum)
+    return ordering_code([e.kind for e in before], after.kind, each=each)
 
 
 def key_label(key: GoalKey) -> str:
     """*key*'s goal in words (:func:`goal_label`): an Invite goal names
     its embargo, ``Invite Answered before Invite Timed Out: embargo-1``."""
     if isinstance(key, InviteGoal):
-        words = ordering_label([INVITE_ANSWERED], INVITE_TIMED_OUT)
+        words = ordering_label([INVITE_ANSWERED], INVITE_TIMED_OUT, each=False)
         return f"{words}: {key.embargo_id}"
     return goal_label(key.desideratum)
 

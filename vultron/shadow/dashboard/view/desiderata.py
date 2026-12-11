@@ -243,21 +243,26 @@ def event_kind_label(kind: GoalEventKind) -> str:
 
 
 def ordering_label(
-    before: Sequence[GoalEventKind], after: GoalEventKind
+    before: Sequence[GoalEventKind], after: GoalEventKind, *, each: bool
 ) -> str:
     """A goal over *before* and *after*, in words: ``Fix Ready before
-    Public Awareness``, or, for a group, ``Fix Ready or Mitigation Available
-    before Public Awareness``; an Invite goal is ``Invite Answered before
+    Public Awareness``; for a group, ``Fix Ready or Mitigation Available
+    before Public Awareness``; with *each*, every event of *before* ahead
+    of *after*, as the completion goal orders them: ``Fix Ready, Deployment
+    before Report Closure``; and an Invite goal is ``Invite Answered before
     Invite Timed Out``."""
-    first = " or ".join(event_kind_label(kind) for kind in before)
+    joiner = ", " if each else " or "
+    first = joiner.join(event_kind_label(kind) for kind in before)
     return f"{first} before {event_kind_label(after)}"
 
 
 def ordering_code(
-    before: Sequence[GoalEventKind], after: GoalEventKind
+    before: Sequence[GoalEventKind], after: GoalEventKind, *, each: bool
 ) -> str:
-    """An ordering in event letters: ``F ≺ P``, or ``(F ∨ M) ≺ P`` for a
-    group."""
+    """An ordering in event letters: ``F ≺ P``; ``(F ∨ M) ≺ P`` for a
+    group; and ``F, D ≺ C`` with *each*."""
+    if each:
+        return f"{', '.join(kind.value for kind in before)} ≺ {after.value}"
     first = " ∨ ".join(kind.value for kind in before)
     if len(before) > 1:
         first = f"({first})"
@@ -266,12 +271,16 @@ def ordering_code(
 
 def desideratum_label(desideratum: DesideratumStanding) -> str:
     """The desideratum in words: ``Fix Ready before Public Awareness``."""
-    return ordering_label(desideratum.before, desideratum.after)
+    return ordering_label(
+        desideratum.before, desideratum.after, each=desideratum.each
+    )
 
 
 def desideratum_code(desideratum: DesideratumStanding) -> str:
     """The desideratum in event letters: ``F ≺ P``."""
-    return ordering_code(desideratum.before, desideratum.after)
+    return ordering_code(
+        desideratum.before, desideratum.after, each=desideratum.each
+    )
 
 
 def _margin_column(column: str) -> str:

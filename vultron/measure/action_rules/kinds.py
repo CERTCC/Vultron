@@ -25,7 +25,7 @@ SHD-05-040).
 The chance model holds each vendor's RM state and fix path, the case's
 ``pxa`` public state and its EM state (ADR-0182), and, for case advice, the
 Case Owner's consent row for a proposal (#6677;
-:data:`~.model.SCORED_MACHINES`): a PEC option changes state only at EM
+:data:`~.options.SCORED_MACHINES`): a PEC option changes state only at EM
 ``PROPOSED``.
 An EM option that keeps the EM state, such as a counter-proposal while one
 is open, changes nothing it holds.
@@ -54,13 +54,15 @@ from vultron.core.states.em import EM, EM_TRANSITIONS, EM_Trigger
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.authored import authored_rules
 from vultron.measure.action_rules.model import (
+    AuthoredRule,
+    MatchStatus,
+    Position,
+)
+from vultron.measure.action_rules.options import (
     ACTION_OPTIONS,
     CS_OPTION_EVENTS,
     SCORED_MACHINES,
-    AuthoredRule,
     Machine,
-    MatchStatus,
-    Position,
     machine_of,
     trigger_of,
 )
@@ -78,7 +80,7 @@ SHD-05-030)."""
 
 def action_option(rule: AuthoredRule) -> str | None:
     """The option *rule*'s action is where its event has not happened: the
-    option it names, or the one :data:`~.model.ACTION_OPTIONS` gives its
+    option it names, or the one :data:`~.options.ACTION_OPTIONS` gives its
     ``Actions`` member; ``None`` for an action that never changes state."""
     if isinstance(rule.action, str):
         return rule.action
@@ -92,13 +94,18 @@ def resolve_action(
     changes no state there.
 
     A rule that names an option is that option.  An action of ``Actions`` is the
-    option :data:`~.model.ACTION_OPTIONS` gives it, except where the CS event it
+    option :data:`~.options.ACTION_OPTIONS` gives it, except where the CS event it
     causes has already happened (SHD-05-024).  Either is joined to no option
     where the state model forces its CS event next, whatever anyone does: the
     step happens anyway, so no judgement can say whether the rule's action
     serves it (#6676, D19; SHD-05-030).  At ``vfdP..`` the vendor becomes
     aware next, notified or not; beside a public exploit the public learns
     of the vul from the exploit, not from a publication.
+
+    A defense option is never forced, and a position holds no defensive
+    fact, so it is the option at every position; where the case already
+    holds its fact, the expectation check reads that from the walk prefix
+    and reports no state change (:mod:`.expectations`).
     """
     option = action_option(rule)
     if option is None:
@@ -128,7 +135,9 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
     A CS option changes state where its event has not happened, forced next
     or not: the event moves the chance model's state either way.  An EM
     option changes state where one of its transitions from *em* leaves *em*;
-    an RM option always does.  A PEC option changes state only at EM
+    an RM option always does, and so does a defense option: no pattern reads
+    a defensive fact, and a position the walk reaches holds none
+    (:func:`~.walk.walk_prefixes`).  A PEC option changes state only at EM
     ``PROPOSED``, where the chance model holds the Case Owner's row
     (:data:`~vultron.measure.baselines.answers.HOLDING_EM`, SHD-03-027).  An
     action of ``Actions`` that is no option never does.
@@ -142,7 +151,7 @@ def changes_state(rule: AuthoredRule, cs: CS, em: EM) -> bool:
     if machine is Machine.EM:
         moves = EM_TRANSITIONS[EM_Trigger(trigger_of(option))]
         return any(source is em and dest is not em for source, dest in moves)
-    if machine is Machine.RM:
+    if machine in (Machine.RM, Machine.DEFENSE):
         return True
     if machine is Machine.PEC:
         return em is HOLDING_EM

@@ -30,6 +30,7 @@ from vultron.measure.baselines.walk.query import (
 )
 from vultron.measure.baselines.walk.solver import (
     _Absorption,
+    _advance,
     _AugmentedWalk,
     _OutcomeWalk,
     _reachable,
@@ -48,8 +49,9 @@ class ChanceReading(NamedTuple):
     meeting the query (:func:`expected_outcome`).  ``settled`` is what the
     history to that point has already decided (:func:`_settled_by_history`):
     ``True`` once it meets every ordering, ``False`` once it breaks one, and
-    ``None`` while it has decided neither.  Events cannot be undone, so a
-    settled ordering stays settled at every point after it.
+    ``None`` while it has decided neither, or once it has left a scope of
+    orderings (:attr:`.OrderingQuery.given_orderings`).  Events cannot be
+    undone, so a settled ordering stays settled at every point after it.
     """
 
     value: Fraction | None
@@ -64,17 +66,62 @@ def _settled_by_history[E: Hashable](
     """What a history with *seen* watched events and *broken* orderings has
     already decided about *query*.
 
-    ``False`` once it breaks some ordering: the ordering's ``after`` came
-    while no event of its left side had (ADR-0227).  ``True`` once every
-    ordering's left side has occurred, so none can break any more.
+    ``None`` once it breaks a scope ordering
+    (:attr:`.OrderingQuery.given_orderings`): the history has left the
+    scope, so it neither meets nor breaks the query.  ``False`` once it
+    breaks some ordering while every scope ordering's left side has
+    occurred (``None`` while a later step may still leave the scope):
+    the ordering's ``after`` came while no event of its left side had
+    (ADR-0227), or, for an ordering
+    scoped to histories holding its left side, the left side came after
+    ``after`` (ADR-0229).  ``True`` once every ordering's left side, and
+    every scope ordering's, has occurred, so none can break any more.
     ``None`` otherwise.  It reads the orderings as the walk does
     (:func:`.reachable_ends`), so it agrees with the score.
     """
+    if broken & query.scope_indices:
+        return None
     if broken:
-        return False
-    if all(ordering.firsts & seen for ordering in query.orderings):
+        # Broken only once in scope: until every scope ordering's left side
+        # has occurred, a later step may still take the history out of it.
+        in_scope = all(o.firsts & seen for o in query.given_orderings)
+        return False if in_scope else None
+    if all(ordering.firsts & seen for ordering in query.tracked):
         return True
     return None
+
+
+def settled_by_history[E: Hashable](
+    query: OrderingQuery[E], history: Iterable[frozenset[E]]
+) -> bool | None:
+    """What *history*, the events of each step in order, has already
+    decided about *query*: ``True`` met, ``False`` broken, ``None`` neither.
+
+    The same reading as :attr:`ChanceReading.settled`, without solving any
+    value, for a caller that needs only what the history settles.
+    """
+    return _settled_by_history(query, *_replay(query, history))
+
+
+def left_scope[E: Hashable](
+    query: OrderingQuery[E], history: Iterable[frozenset[E]]
+) -> bool:
+    """Whether *history* has broken one of *query*'s scope orderings
+    (:attr:`.OrderingQuery.given_orderings`), so no later step can bring
+    it into the scope."""
+    broken = _replay(query, history)[1]
+    return bool(broken & query.scope_indices)
+
+
+def _replay[E: Hashable](
+    query: OrderingQuery[E], history: Iterable[frozenset[E]]
+) -> tuple[frozenset[E], frozenset[int]]:
+    """The watched events seen and tracked orderings broken after *history*."""
+    seen: frozenset[E] = frozenset()
+    broken: frozenset[int] = frozenset()
+    for emitted in history:
+        seen, broken = _advance(query, seen, broken, emitted)
+    return seen, broken
 
 
 def expected_outcome(entered: Fraction, value: Fraction | None) -> Fraction:
@@ -119,11 +166,9 @@ class ChanceValues[S: Hashable, E: Hashable]:
     ) -> None:
         self._model = model
         self._query = query
-        every = query.every
 
         def scores(seen: frozenset[E], met: frozenset[int]) -> tuple[int, int]:
-            scoped = query.given <= seen
-            return int(scoped and met == every), int(scoped)
+            return int(query.held(seen, met)), int(query.entered(seen, met))
 
         self._absorption = _Absorption(model, query, scores)
 
@@ -203,8 +248,8 @@ def frequency[S: Hashable, E: Hashable](
 ) -> Fraction:
     """The exact chance frequency of *query* under the indifference walk on *model*.
 
-    The probability that every ordering holds, divided by the probability
-    that every ``given`` event occurs.
+    The probability that every ordering holds in the scope, divided by the
+    probability that the walk enters the scope.
 
     Raises:
         WalkNeverEndsError: the model lets the walk circulate forever.
@@ -234,10 +279,10 @@ def reachable_ends[S: Hashable, E: Hashable](
     """What *query* remembers at each end the walk can still reach.
 
     Each member is one reachable end's watched events seen and indices into
-    ``query.orderings`` met, the walk taken from *prefix*, or from the
-    model's start when it is ``None``.  ``given`` is not applied: an end at
-    which some ``given`` event did not occur is listed too, so a caller can
-    tell a scope never entered from an ordering broken.  Every finite
+    ``query.tracked`` met, the walk taken from *prefix*, or from the
+    model's start when it is ``None``.  The scope is not applied: an end
+    outside it is listed too (:meth:`.OrderingQuery.entered` tells), so a
+    caller can tell a scope never entered from an ordering broken.  Every finite
     history of the walk has positive probability, so an end is reachable
     exactly when some history reaches it, and the search needs no
     probabilities.
@@ -259,10 +304,12 @@ def reachable_outcomes[S: Hashable, E: Hashable](
     """What decides *query* at each end the walk can still reach.
 
     As :func:`reachable_ends`, but each end names only the ``given`` events
-    it saw, beside the orderings it met.  A query of many orderings has far
-    fewer such outcomes than ends that each remember every watched event,
-    so a caller that reads only the scope and the orderings met searches
-    over far fewer states.
+    it saw, beside the tracked orderings it met (the scope's included,
+    :attr:`.OrderingQuery.tracked`), so :meth:`.OrderingQuery.entered`
+    reads it as it reads an end of :func:`reachable_ends`.  A query of
+    many orderings has far fewer such outcomes than ends that each
+    remember every watched event, so a caller that reads only the scope
+    and the orderings met searches over far fewer states.
     """
     walk = _OutcomeWalk(model, query)
     start = (
@@ -284,15 +331,32 @@ def implies[S: Hashable, E: Hashable](
 ) -> bool:
     """Whether every walk on *model* that meets *stronger* also meets *weaker*.
 
-    Both are judged among walks in which every ``given`` event of either
-    occurs.  This is a search for one reachable end that meets *stronger*
-    and fails *weaker* (:func:`reachable_outcomes`); it holds exactly when the
-    chance frequency of *stronger* and of the two together are equal.
+    Both are judged among walks in the scope of both.  This is a search
+    for one reachable end that meets *stronger* and fails *weaker*
+    (:func:`reachable_outcomes`); it holds exactly when the chance frequency
+    of *stronger* and of the two together are equal.
     """
-    joined = OrderingQuery(
-        stronger.orderings + weaker.orderings, stronger.given | weaker.given
-    )
+    joined = join_queries((stronger, weaker))
     return not any(
-        joined.given <= seen and stronger.every <= met and met != joined.every
+        joined.entered(seen, met)
+        and stronger.every <= met
+        and not joined.every <= met
         for seen, met in reachable_outcomes(model, joined)
+    )
+
+
+def join_queries[E: Hashable](
+    queries: Iterable[OrderingQuery[E]],
+) -> OrderingQuery[E]:
+    """Every ordering and every scope of *queries*, as one query.
+
+    The orderings keep the order of *queries*, so the first query's are the
+    first indices of the joined one, the second's follow, and so on; the
+    scope orderings come after them all (:attr:`.OrderingQuery.tracked`).
+    """
+    listed = tuple(queries)
+    return OrderingQuery(
+        tuple(o for q in listed for o in q.orderings),
+        frozenset().union(*(q.given for q in listed)),
+        tuple(o for q in listed for o in q.given_orderings),
     )

@@ -59,6 +59,8 @@ from vultron.measure.advice.judgment import (
     judge_options,
 )
 from vultron.measure.baselines import (
+    PUBLIC_COMPLETION,
+    PUBLIC_COMPLETION_EVENTS,
     Event,
     EventKind,
     FirstOf,
@@ -132,7 +134,9 @@ def test_a_step_no_open_option_beats_is_not_beaten_in_every_case() -> None:
 @pytest.mark.spec("SHD-09-025")
 def test_a_beaten_step_names_each_option_that_beats_it_and_where() -> None:
     """A deferral beside a ready fix: each option that beats it is named,
-    with its own state change on each desideratum it does better on."""
+    with its own state change on each desideratum it does better on.  A
+    published mitigation or detection meets a defensive desideratum and
+    breaks none, so it beats the deferral too (ADR-0228)."""
     judgment = judge_options(_NO_EMBARGO.prefix)
     defer = _NO_EMBARGO.option(EventKind.DEFERRED, 1)
     goals = step_goals(judgment, defer, _VENDOR_NAMES)
@@ -141,7 +145,12 @@ def test_a_beaten_step_names_each_option_that_beats_it_and_where() -> None:
     assert [b.event for b in goals.beaten_by] == [
         str(step_of(b.option).event) for b in advised.beaten_by
     ]
-    assert [b.event for b in goals.beaten_by] == ["D_1", "F_2"]
+    assert [b.event for b in goals.beaten_by] == [
+        "D_1",
+        "F_2",
+        "Mpub",
+        "Dtpub",
+    ]
     for beating, by in zip(goals.beaten_by, advised.beaten_by, strict=True):
         winner = judgment.of(by.option).judgment
         expected = [
@@ -317,6 +326,7 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
         "desideratum": "D ≺ P",
         "first": (EventKind.D,),
         "second": EventKind.P,
+        "each": False,
         "participant": _VENDOR,
         "before": _S.IN_PLAY,
     }
@@ -331,6 +341,7 @@ def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
         desideratum="D ≺ P",
         first=(EventKind.D,),
         second=EventKind.P,
+        each=False,
         participant=_VENDOR,
         before=_S.IN_PLAY,
         after=_S.MET,
@@ -454,3 +465,13 @@ def test_a_case_point_holds_the_record_its_standing_reads(
     assert isinstance(point, CasePoint)
     assert point.record == case_standing(ledger)
     assert set(point.numbers) == set(point.record.vendors)
+
+
+def test_a_goal_change_of_several_orderings_holds_each_first_event() -> None:
+    goal = GoalJudgment(
+        VendorDesideratum(PUBLIC_COMPLETION, 1), _S.MET, _S.IN_PLAY
+    )
+    change = GoalChange.of(goal, _VENDOR_NAMES)
+    assert change.first == tuple(e.kind for e in PUBLIC_COMPLETION_EVENTS)
+    assert change.second is EventKind.CLOSED
+    assert change.participant == "vendor-1"

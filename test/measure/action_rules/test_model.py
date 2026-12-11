@@ -15,6 +15,7 @@
 """The action-rule model and the authored table (ADR-0235, SHD-05-001 to SHD-05-006;
 the carry-over of each source pair is in test_covered.py)."""
 
+from types import SimpleNamespace
 from typing import Any
 
 import pytest
@@ -38,8 +39,12 @@ from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
     ACTION_OPTIONS,
     ANY_ROLE,
+    DEFENSE_OPTION_EVENTS,
+    DETECTION_PUBLICATIONS,
+    MITIGATION_PUBLICATIONS,
     NO_STATE_ACTIONS,
     AuthoredRule,
+    Claim,
     ConsentReading,
     Machine,
     MatchStatus,
@@ -51,12 +56,17 @@ from vultron.measure.action_rules import (
     authored_rules,
     case_advice_desiderata,
     cs_action_pairs,
+    defense_goals,
+    desiderata,
     machine_of,
     rule_label,
     rule_number,
     trigger_of,
 )
+from vultron.measure.action_rules.carry import split_at_p
+from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.walk import case_positions
+from vultron.measure.baselines import EventKind
 from vultron.measure.standing import case_standing
 
 pytestmark = ACTION_RULES_GROUP
@@ -263,8 +273,57 @@ def test_every_authored_rule_has_a_reason_and_listed_desiderata() -> None:
     for rule in authored_rules():
         assert rule.reason
         assert set(rule.desiderata) <= set(listed)
+        assert set(rule.breaks_none) <= set(listed)
     assert any(not r.measured for r in authored_rules())
     assert any(r.measured for r in authored_rules())
+
+
+@pytest.mark.spec("SHD-05-046")
+def test_a_rule_claims_it_breaks_a_desideratum_nowhere_in_place_of_serving_it() -> (
+    None
+):
+    rule = _rule(desiderata=("D≺P",), breaks_none=("F_i≺C_i",))
+    assert rule.claims == (
+        ("D≺P", Claim.SERVES),
+        ("F_i≺C_i", Claim.BREAKS_NONE),
+    )
+    only = _rule(desiderata=(), breaks_none=("P, Ex≺C_i",))
+    assert only.claims == (("P, Ex≺C_i", Claim.BREAKS_NONE),)
+    assert only.measured
+
+
+@pytest.mark.spec("SHD-05-046")
+@pytest.mark.parametrize(
+    ("fields", "message"),
+    [
+        (
+            {"desiderata": ("F_i≺C_i",), "breaks_none": ("F_i≺C_i",)},
+            "one claim per desideratum: F_i≺C_i",
+        ),
+        ({"breaks_none": ("C≺F",)}, "C≺F is not in the case-advice"),
+        (
+            {"breaks_none": ("F_i≺C_i", "F_i≺C_i")},
+            "named more than once",
+        ),
+    ],
+    ids=["both-claims", "unlisted", "repeated"],
+)
+def test_a_rule_makes_one_claim_per_desideratum(
+    fields: dict[str, Any], message: str
+) -> None:
+    with pytest.raises(ValidationError, match=message):
+        _rule(**fields)
+
+
+def test_a_path_preference_rule_claims_no_desideratum_broken() -> None:
+    with pytest.raises(ValidationError, match="path preference or"):
+        _rule(
+            desiderata=(),
+            breaks_none=("F_i≺C_i",),
+            preference=PathPreference.TERMS,
+            action="em.propose",
+            pattern=RulePattern(em=frozenset({EM.PROPOSED})),
+        )
 
 
 def _sourced(action: Actions) -> list[AuthoredRule]:
@@ -278,20 +337,19 @@ def _sourced(action: Actions) -> list[AuthoredRule]:
 @pytest.mark.parametrize(
     "action",
     [
-        Actions.CLOSE_CASE,
         Actions.TERMINATE_ANY_EXISTING_EMBARGO,
         Actions.INITIATE_EMBARGO_TERMINATION,
         Actions.MONITOR_FOR_ADDITIONAL_ATTACKS,
-        Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
-        Actions.PUBLISH_DETECTION_FOR_ATTACKS,
-        Actions.PUBLICIZE_MITIGATION,
     ],
     ids=lambda a: a.name,
 )
 def test_a_rule_whose_reason_orders_no_events_names_no_desideratum(
     action: Actions,
 ) -> None:
-    """The user's review of #6676 (D8, D10 to D13, D16)."""
+    """The user's review of #6676 (D8, D10 to D13).  The close rules'
+    housekeeping reason (D16) names no desideratum served either, but they
+    claim the completion goal broken nowhere (SHD-05-048,
+    ``test_close_rules.py``)."""
     rules = _sourced(action)
     assert rules
     assert all(not r.measured for r in rules)
@@ -328,15 +386,16 @@ def test_each_authored_action_is_an_option_name_or_an_actions_member() -> None:
 @pytest.mark.spec("SHD-05-019")
 def test_each_mapped_name_is_an_option_and_the_publications_map_to_p() -> None:
     for option in ACTION_OPTIONS.values():
-        assert machine_of(option) in (Machine.RM, Machine.CS, Machine.EM)
+        assert machine_of(option) in (
+            Machine.RM,
+            Machine.CS,
+            Machine.EM,
+            Machine.DEFENSE,
+        )
     publications = [
         Actions.PUBLISH_VULNERABILITY,
         Actions.PUBLISH_FIX,
-        Actions.PUBLISH_MITIGATION,
-        Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
-        Actions.PUBLISH_DETECTION_FOR_ATTACKS,
         Actions.PUBLICIZE_PUBLISHED_EXPLOITS,
-        Actions.PUBLICIZE_MITIGATION,
     ]
     for action in publications:
         assert ACTION_OPTIONS[action] == "cs.public_becomes_aware"
@@ -344,6 +403,82 @@ def test_each_mapped_name_is_an_option_and_the_publications_map_to_p() -> None:
         "cs.exploit_made_public"
     )
     assert ACTION_OPTIONS[Actions.CLOSE_CASE] == "rm.close"
+
+
+@pytest.mark.spec("SHD-05-019")
+def test_each_defensive_publication_maps_to_the_option_causing_its_fact() -> (
+    None
+):
+    """Publishing a mitigation or a detection causes its own fact, never P
+    (ADR-0228, CEH-12-009)."""
+    for action in MITIGATION_PUBLICATIONS:
+        option = ACTION_OPTIONS[action]
+        assert option == "defense.publish_mitigation"
+        assert DEFENSE_OPTION_EVENTS[option] is EventKind.MITIGATION_PUBLISHED
+    for action in DETECTION_PUBLICATIONS:
+        option = ACTION_OPTIONS[action]
+        assert option == "defense.publish_detection"
+        assert DEFENSE_OPTION_EVENTS[option] is EventKind.DETECTION_PUBLISHED
+    for option in DEFENSE_OPTION_EVENTS:
+        assert machine_of(option) is Machine.DEFENSE
+        assert trigger_of(option) in {
+            "publish_mitigation",
+            "publish_detection",
+        }
+
+
+def test_a_defense_option_serves_each_desideratum_its_facts_are_left_of() -> (
+    None
+):
+    """A published mitigation makes a mitigation available with it
+    (CEH-12-008), so it serves both fallbacks; the fix-first desiderata
+    are in no scope (CEH-12-013)."""
+    assert defense_goals("defense.publish_mitigation") == (
+        "(F∨M)≺P",
+        "(F∨M)≺X",
+        "(F∨M)≺A",
+        "(Fpub∨Mpub)≺X",
+        "(Fpub∨Mpub)≺A",
+    )
+    assert defense_goals("defense.publish_detection") == ("Dtpub≺A",)
+    with pytest.raises(KeyError):
+        defense_goals("cs.public_becomes_aware")
+
+
+def test_a_desideratum_a_defense_fact_leads_twice_is_named_once(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """A desideratum with two orderings that each put the option's fact on
+    the left is one desideratum the option serves, named once, since a rule
+    refuses a desideratum named twice."""
+    first = SimpleNamespace(kind=EventKind.MITIGATION_PUBLISHED)
+    ordering = SimpleNamespace(firsts=(first,))
+    twice = SimpleNamespace(
+        query=SimpleNamespace(orderings=(ordering, ordering))
+    )
+    monkeypatch.setattr(
+        desiderata, "case_advice_desiderata", lambda: {"Mpub≺X": twice}
+    )
+    assert defense_goals("defense.publish_mitigation") == ("Mpub≺X",)
+
+
+@pytest.mark.spec("SHD-05-004")
+def test_each_defensive_publication_rule_names_what_its_fact_serves() -> None:
+    """The carried rules whose action publishes a mitigation or a detection,
+    reason Defense or Detection, name the desiderata its fact serves
+    (ADR-0228)."""
+    rules = [
+        r
+        for r in authored_rules()
+        if r.carried_action
+        in (*MITIGATION_PUBLICATIONS, *DETECTION_PUBLICATIONS)
+    ]
+    assert len(rules) == 9
+    for rule in rules:
+        assert rule.reason.startswith(("Defense", "Detection")), rule
+        assert rule.carried_action is not None
+        served = defense_goals(ACTION_OPTIONS[rule.carried_action])
+        assert rule.desiderata == served, rule
 
 
 @pytest.mark.spec("SHD-05-019")
@@ -656,6 +791,19 @@ def test_a_coordinator_rule_matches_once_naming_the_matching_vendor() -> None:
         if rule.pattern.match(p).status is MatchStatus.MATCHED
     ]
     assert matched == [VENDOR]
+
+
+def test_a_split_at_p_names_its_desiderata_only_before_p() -> None:
+    """Once P has happened the publication changes no state, so only the
+    rule before P names what it serves (SHD-05-040)."""
+    before, after = split_at_p(
+        ".....A",
+        Actions.PUBLISH_VULNERABILITY,
+        reason="Defense",
+        desiderata=("P≺X",),
+    )
+    assert (before.pattern.cs, before.desiderata) == ("...p.A", ("P≺X",))
+    assert (after.pattern.cs, after.desiderata) == ("...P.A", ())
 
 
 def test_equal_rules_hash_alike_and_a_changed_rule_differs() -> None:

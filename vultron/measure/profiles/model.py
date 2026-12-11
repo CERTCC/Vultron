@@ -188,12 +188,13 @@ def _ordered_ends(desideratum: Desideratum) -> tuple[Event, Event]:
     """*desideratum*'s two ordered events, first then second.
 
     Raises:
-        ValueError: Its left side is a group, which no entry judges.
+        ValueError: Its left side is a group, or it orders several events
+            first, which no entry judges.
     """
-    before, after = sides(desideratum)
+    before, after, _ = sides(desideratum)
     if len(before) != 1:
         raise ValueError(
-            f"{desideratum.notation} orders the first of a group, not one event"
+            f"{desideratum.notation} orders {len(before)} events first, not one"
         )
     return before[0], after
 

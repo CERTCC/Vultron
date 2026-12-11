@@ -67,7 +67,7 @@ EXACT = {
 
 
 def _key(desideratum: Desideratum) -> str:
-    (before,), after = sides(desideratum)
+    (before,), after, _ = sides(desideratum)
     return f"{before.kind.value}{after.kind.value}"
 
 

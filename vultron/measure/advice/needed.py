@@ -251,8 +251,11 @@ def needed_events(goal: GoalKey, after: CasePrefix) -> tuple[NeededEvent, ...]:
     ahead of its second.  A desideratum whose first event has happened is
     in play only until its scope is settled, and needs nothing.  A group on
     the left (ADR-0227) needs any one of its members, so each member is
-    listed as an alternative until one has happened.  An Invite goal needs
-    its invitee's answer (:func:`invite_needed`).
+    listed as an alternative until one has happened.  An ordering scoped
+    to the histories holding its first event (ADR-0229) needs nothing once
+    its second has happened: the first can then only break it, and its
+    never occurring meets it.  An Invite goal needs its invitee's answer
+    (:func:`invite_needed`).
     """
     if isinstance(goal, InviteGoal):
         return (invite_needed(goal),)
@@ -265,6 +268,8 @@ def needed_events(goal: GoalKey, after: CasePrefix) -> tuple[NeededEvent, ...]:
         if any(first in seen for first in firsts):
             continue
         second = _for_vendor(ordering.after, goal.vendor)
+        if ordering.if_before_occurs and second in seen:
+            continue
         found.extend(
             NeededEvent(goal, first, second, controller(first))
             for first in firsts

@@ -145,6 +145,7 @@ def _change(
         desideratum=r"$\evF \prec \evP$",
         first=(EventKind.F,),
         second=EventKind.P,
+        each=False,
         participant=VENDOR,
         before=DesideratumStatus.IN_PLAY,
         after=after,
@@ -177,6 +178,7 @@ _EXPOSED = GoalChange(
     desideratum=r"$\evP \prec \evX$",
     first=(EventKind.P,),
     second=EventKind.X,
+    each=False,
     participant=VENDOR,
     before=DesideratumStatus.IN_PLAY,
     after=DesideratumStatus.BROKEN,
@@ -282,6 +284,26 @@ def test_a_beaten_line_names_each_option_that_beat_it_and_where() -> None:
         " Fix Ready before Public Awareness for Vendor (improves odds: in"
         " play, unlikely → in play, likely, ++). gained: nothing. lost: nothing"
     )
+
+
+@pytest.mark.spec("SHD-09-025")
+@pytest.mark.parametrize(
+    ("event", "words"),
+    [("Mpub", "Mitigation Published"), ("P", "Public Awareness")],
+)
+def test_a_beating_shared_event_no_listed_option_makes_reads_in_words(
+    event: str, words: str
+) -> None:
+    """A shared event that beat a step, which no listed option makes, such
+    as a published mitigation (ADR-0228), reads as its fact in words, not
+    its code."""
+    goals = StepGoals(
+        verdict=Verdict.BEATEN,
+        beaten_by=(BeatingOption(event=event, better_on=(_MET,)),),
+    )
+    mark = _marked(mark=HindsightMark.BEATEN, option=_RM_ACCEPT, goals=goals)
+    note = view.goals_note(mark, NAMES)
+    assert note.startswith(f"beaten by {words}, better on")
 
 
 def test_a_line_with_no_goal_by_goal_grade_shows_none() -> None:

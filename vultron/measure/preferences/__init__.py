@@ -41,9 +41,23 @@ the extension threshold (:data:`EMBARGO_EXTENSION_THRESHOLD`).  While some
 vendor's fix is not ready it marks a reasonable extension, small or agreed
 by a quorum of participants, by the shares :class:`ExtensionShares` holds
 (:data:`SMALL_EXTENSION_SHARE`, :data:`EXTENSION_QUORUM_SHARE`).
+
+One is a judgment of each report closure (ADR-0229,
+:mod:`~vultron.measure.preferences.completion`): whether a completion event
+of the closer came after its close, and which.  The vendor's close is also a
+desideratum of the case-advice list.
 """
 
 from vultron.measure.preferences.breach import BREACH_SIGNALS, EmbargoBreach
+from vultron.measure.preferences.completion import (
+    ROLE_COMPLETION,
+    CloseCompletion,
+    CompletionBreak,
+    CompletionEventKind,
+    Whose,
+    close_completions,
+    completion_kinds,
+)
 from vultron.measure.preferences.count import path_preferences
 from vultron.measure.preferences.invites import (
     EmbargoInvite,
@@ -75,6 +89,13 @@ from vultron.measure.preferences.terms_model import (
 
 __all__ = [
     "BREACH_SIGNALS",
+    "ROLE_COMPLETION",
+    "CloseCompletion",
+    "CompletionBreak",
+    "CompletionEventKind",
+    "Whose",
+    "close_completions",
+    "completion_kinds",
     "EMBARGO_EXTENSION_THRESHOLD",
     "EMBARGO_OUTLIVE_ALLOWANCE",
     "EXTENSION_QUORUM_SHARE",

@@ -1073,8 +1073,6 @@ groups:
     relationships:
     - rel_type: refines
       spec_id: TB-14-012
-    lint_suppress:
-    - phantom_path_ref
     adr:
     - ADR-0233
 - id: TB-15

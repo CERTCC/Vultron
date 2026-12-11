@@ -96,16 +96,17 @@ Thus a measure can count the cases that ended at a claimed quorum, but it cannot
 
 In the chance model, $\evExOwn \prec \evP$ holds whenever $\evExOwn$ occurs, so $\evF_i \prec \evExOwn$ alone implies $\evF_i \prec \evP$.
 
-### A rule that this theme does not hold
+### A rule that this theme does not hold alone
 
 A participant SHOULD NOT close its report while an embargo is active, unless it first tells the others that it is closing and whether its Embargo Consent continues (RMB-14-003).
-The theme does not make $\evEx \prec \evC_i$ a desideratum.
-The desideratum would reward a bad pattern: a participant publishes early, the embargo ends, and then the participant closes its report.
+The theme does not make $\evEx \prec \evC_i$ a desideratum on its own.
+Alone, it would reward a bad pattern: a participant publishes early, the embargo ends, and then the participant closes its report.
 
-The other desiderata already cover the purpose of the rule.
-A participant that publishes early makes the case fail $\evExOwn \prec \evP$.
-A vendor that closes its report without a fix fails $\evF_i \prec \evExOwn$.
-Also, a closed participant that agreed to the embargo is still bound by the embargo.
+The embargo exit is instead one of the closer's completion events ([A close after the work is done](handling_and_completion.md#a-close-after-the-work-is-done)).
+For a vendor, it is part of $\evP, \evEx \prec \evC_i$, which applies only when the vendor learned of the vul before the public did.
+A close after the exit earns nothing in itself; it only avoids a break.
+A participant that publishes early still makes the case fail $\evExOwn \prec \evP$.
+A close while the embargo is active breaks the completion goal, even when the participant announced it, because the participant is out of the loop if the terms change.
 
 The Case Owner cannot close the case while an embargo is active, because the CASE_MANAGER refuses the close (CM-23-011).
 Thus the rule that the Case Owner does not close the case while an embargo is active is a [conformance ordering](what_makes_a_case_go_well.md#conformance-orderings), not a desideratum.

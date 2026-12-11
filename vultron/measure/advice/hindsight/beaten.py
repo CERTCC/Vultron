@@ -104,8 +104,12 @@ class GoalChange(BaseModel):
     Fields:
         desideratum: The goal's notation.
         first: The event the goal wants first, or each member of the
-            group it wants first (CEH-10-002), in event-kind order.
+            group it wants first (CEH-10-002), in event-kind order; or, when
+            *each* is set, every event it wants before *second*, as the
+            completion goal orders them (ADR-0229).
         second: The event it wants after *first*.
+        each: Whether every event of *first* must come before *second*,
+            not only the first of them.
         participant: The participant it is judged for: its vendor, or the
             Invite's invitee.
         before: Its state where the case stood, before the step.
@@ -129,6 +133,7 @@ class GoalChange(BaseModel):
     desideratum: NonEmptyString
     first: tuple[GoalEventKind, ...] = Field(min_length=1)
     second: GoalEventKind
+    each: bool
     participant: NonEmptyString
     before: DesideratumStatus
     after: DesideratumStatus
@@ -173,18 +178,18 @@ class GoalChange(BaseModel):
 
         Raises:
             KeyError: *vendors* names no participant for *goal*'s vendor.
-            ValueError: *goal*'s desideratum orders more than one pair of
-                events, which no scope desideratum does.
+            ValueError: as for :func:`~vultron.measure.baselines.sides`.
         """
         key = goal.key
         if isinstance(key, InviteGoal):
             notation = INVITE_GOAL_NOTATION
             kinds: tuple[GoalEventKind, ...] = (INVITE_ANSWERED,)
             last: GoalEventKind = INVITE_TIMED_OUT
+            each = False
             participant = key.participant
             embargo: str | None = key.embargo_id
         else:
-            first, second = sides(key.desideratum)
+            first, second, each = sides(key.desideratum)
             notation = key.desideratum.notation
             kinds = tuple(event.kind for event in first)
             last = second.kind
@@ -194,6 +199,7 @@ class GoalChange(BaseModel):
             desideratum=notation,
             first=kinds,
             second=last,
+            each=each,
             participant=participant,
             before=goal.before,
             after=goal.state,

@@ -36,7 +36,7 @@ from functools import cache
 from pathlib import Path
 
 from vultron.measure import fragments
-from vultron.measure.baselines.desiderata import Desideratum, Theme
+from vultron.measure.baselines.catalog import Desideratum, Theme
 from vultron.measure.baselines.render import (
     by_theme,
     markdown_table,

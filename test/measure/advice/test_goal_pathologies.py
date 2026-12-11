@@ -34,8 +34,9 @@ from test.measure.advice.cases import ALL_CASES, CASES
 from test.measure.advice.goal_pathologies import (
     GOAL_PATHOLOGIES,
     GoalPathology,
+    judged,
 )
-from vultron.measure.advice.goals import GoalJudgment
+from vultron.measure.advice.goals import LOSING_MOVES, GoalJudgment
 from vultron.measure.advice.judgment import (
     Group,
     OptionJudgment,
@@ -43,7 +44,15 @@ from vultron.measure.advice.judgment import (
     beats,
     is_no_harm,
 )
-from vultron.measure.baselines import VendorDesideratum, scope_desiderata
+from vultron.measure.baselines import (
+    DEPLOYER_OWN_COMPLETION,
+    PUBLIC_COMPLETION,
+    VENDOR_OWN_COMPLETION,
+    EventKind,
+    Step,
+    VendorDesideratum,
+    scope_desiderata,
+)
 from vultron.measure.standing import DesideratumStatus
 
 _WITH_EMBARGO = frozenset(
@@ -53,6 +62,15 @@ _WITH_EMBARGO = frozenset(
         "ready-unready-unaware embargo",
         "deployed-ready-unready-unaware embargo",
         "ready-unready embargo, three coordinator options",
+    }
+)
+
+_WITH_UNAWARE = frozenset(
+    {
+        "ready-unready-unaware embargo",
+        "ready-unready-unaware no-embargo",
+        "deployed-ready-unready-unaware embargo",
+        "deployed-ready-unready-unaware no-embargo",
     }
 )
 
@@ -175,3 +193,37 @@ def test_p4_holds_in_a_case_built_for_it() -> None:
     }
     assert placed[improves] is Group.BEATEN
     assert placed[meets_and_falls_in_zone] is Group.NO_HARM
+
+
+_COMPLETION = frozenset(
+    {VENDOR_OWN_COMPLETION, DEPLOYER_OWN_COMPLETION, PUBLIC_COMPLETION}
+)
+
+
+@pytest.mark.spec("CEH-13-004")
+@pytest.mark.parametrize("name", sorted(_WITH_UNAWARE))
+def test_a_notice_is_neutral_or_better_on_both_completion_parts(
+    name: str,
+) -> None:
+    """Telling an unaware vendor of the vul is a prerequisite of all the
+    rest, so it costs neither part of the vendor's completion goal
+    anything (ADR-0229): the case's part is scoped to the vendor learning
+    first, and the vendor's own part needs its awareness anyway."""
+    (case,) = [c for c in ALL_CASES if c.name == name]
+    notices = [
+        (a, a.option)
+        for a in judged(case).options
+        if isinstance(a.option, Step) and a.option.event.kind is EventKind.V
+    ]
+    assert notices
+    for advised, notice in notices:
+        vendor = notice.event.vendor
+        parts = [
+            g
+            for g in advised.judgment.goals
+            if isinstance(g.key, VendorDesideratum)
+            and g.key.vendor == vendor
+            and g.key.desideratum in _COMPLETION
+        ]
+        assert len(parts) == 2
+        assert not [g for g in parts if g.move in LOSING_MOVES]

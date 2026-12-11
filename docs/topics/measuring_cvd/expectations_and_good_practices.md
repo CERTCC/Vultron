@@ -4,7 +4,7 @@ level: 500
 page_type: explanation
 subject: neutral
 description: >
-  How an authored action rule becomes a good practice or an expectation, how case advice checks each expectation at every position of one vendor, what a failed expectation means, and the result of each expectation.
+  How an authored action rule becomes a good practice or an expectation, the two claims an expectation can make, how case advice checks each expectation at every position of one vendor, what a failed expectation means, and the result of each expectation.
 ---
 
 # Expectations and Good Practices
@@ -28,6 +28,7 @@ Read these pages first:
 
 The kind of a rule depends on what its action changes.
 The chance model holds the vendor's report management (RM) state, its fix path, the public state of the case, and the case's embargo management (EM) state.
+It also holds the case's defensive facts: whether a mitigation or a detection is available or published, and whether a fix is published.
 At a proposal, it also holds the Case Owner's consent to that proposal, because the CASE_MANAGER does not start an embargo that the Case Owner declined.
 
 - A **good practice** is a rule whose action changes no state that the chance model holds, at every position that its pattern matches.
@@ -48,8 +49,7 @@ A good practice is an action that the model cannot see, because it changes nothi
 Good practices include:
 
 - monitoring for attacks;
-- a publication after the public is aware, because only the first publication makes the case public;
-- a detection published after the vul is public;
+- a publication of the vul after the public is aware, because only the first publication makes the case public;
 - an answer to an embargo revision, because the embargo in force stays whatever the Case Owner answers;
 - a proposal of shorter terms while a proposal is open, because it keeps the EM state.
 
@@ -65,8 +65,25 @@ A good practice never removes an option from the list, and an expectation never 
 
 ## Expectations
 
-An expectation claims that, at the positions its pattern matches, its option meets or improves the odds of each desideratum that the rule names.
-Proposing an embargo, publishing before the public is aware, and closing the case are expectations.
+An expectation makes one claim for each desideratum that the rule names, at the positions its pattern matches.
+A rule makes one of two claims for a desideratum:
+
+- **Serves**: its option meets the desideratum or improves its odds.
+  Most expectations make this claim.
+- **Breaks no goal**: its option neither breaks the desideratum nor raises the risk to it.
+  A rule makes this claim for an action that earns nothing when it is taken at the right time and only avoids a break ([ADR-0229](../../adr/0229-a-close-is-judged-against-the-closers-completion-events.md)).
+
+The rules that close the case make the second claim for the vendor's completion goal.
+That goal is two desiderata.
+$\evF_i \prec \evC_i$ puts the vendor's own fix before its close.
+$\evP, \evEx \prec \evC_i$ puts public awareness and the embargo's exit before the close, in the cases where the vendor learned of the vul before the public did.
+A close after both are met moves no desideratum, so a "serves" claim would fail wherever the work is done.
+A close that comes before the vendor's fix, before public awareness, or before the exit of an active embargo breaks the goal, and the check fails where the option does that.
+In a case where the public learned of the vul before the vendor did (P before V), the second desideratum no longer applies, so the check does not read it.
+Proposing an embargo, publishing before the public is aware, publishing a mitigation or a detection, and closing the case are expectations.
+A published mitigation or detection is a fact of its own, not public awareness.
+A pattern does not read a defensive fact, and the check reads each position where the case holds none.
+So the check judges each publication by the fact it causes: a mitigation by the desiderata that put a fix or a mitigation before an exposure, and a detection by $\evDtpub \prec \evA$.
 An expectation that only repeats a desideratum is not in the authored table: [Rules the desiderata already state](../other_uses/action_rules.md#rules-the-desiderata-already-state) lists each one, and the same check runs on it.
 
 A test checks the claim at every valid position of one vendor that the pattern matches.
@@ -75,8 +92,10 @@ The check uses the goal-by-goal judgment of case advice:
 - It checks only the named desiderata that are in play at the position.
   A named desideratum that is not in play there is settled: met, broken, no longer applies, unknown or not scored.
   An option cannot change a settled desideratum, so the check shows it as settled and does not check it.
-- The check passes when the option meets each such desideratum, or puts it in a higher likelihood zone than the zone of its chance value.
+- For a "serves" claim, the check passes when the option meets the desideratum, or puts it in a higher likelihood zone than the zone of its chance value.
   A rise inside one zone shows only as its `+` mark, and it does not count.
+- For a "breaks no goal" claim, the check passes unless the option breaks the desideratum, or puts it in a lower likelihood zone than the zone of its chance value.
+  A fall inside one zone shows only as its `−` mark, and it does not fail the claim.
 
 The check uses no summed score.
 
@@ -96,7 +115,9 @@ The vendor is then the Case Owner too, so its answer decides whether the embargo
 
 ## What a failed expectation means
 
-An expectation fails at a position when its option does not meet a named desideratum that is in play, and does not put it in a higher zone than the zone of its chance value.
+An expectation fails at a position when its option does not do what the rule claims for a named desideratum that is in play.
+For a "serves" claim, the option neither meets the desideratum nor puts it in a higher zone than the zone of its chance value.
+For a "breaks no goal" claim, the option breaks the desideratum or puts it in a lower zone.
 A failure marks one of two things:
 
 - a wrong expectation, which the person who wrote the rule corrects;
@@ -125,12 +146,16 @@ The claim of these rules is still sound, for this reason:
 
 At each position that its pattern matches, an expectation has one of these results:
 
-- **Met or improved odds**: the option meets, or puts in a higher zone, each named desideratum that is in play at the position.
-- **Failed**: the option does not meet a named desideratum that is in play, or put it in a higher zone.
+- **Met or improved odds**: the option meets, or puts in a higher zone, each desideratum in play at the position that the rule claims to serve.
+- **Broke no goal**: the option neither breaks nor puts in a lower zone each desideratum in play at the position that the rule claims to break nowhere.
+  A rule that makes both claims and holds both shows both labels on one result.
+- **Failed**: the option does not do what the rule claims for a named desideratum that is in play.
+  The result names each such desideratum, as "not met or improved odds" or as "broken or at higher risk".
   A failure fails the test suite.
 - **Failed at a blind spot**: the same, but the rule cites an open issue for a blind spot of the chance model.
   The test suite passes, and the failure stays on this page.
 - **Not checked**: the step happens anyway, the action changes no state here, the state machines allow no such option here, the chance model holds no step for the option, the rule names no desideratum, the rule names the terms goal, or each named desideratum is already settled.
+  The chance model holds no step for a publication of a mitigation or a detection where the state requires one event next, as beside a public exploit with an unaware public, or where the case has no other step.
 - **Undecided**: the pattern reads a state that the position does not hold.
 - **No valid position of one vendor matches it**: the pattern matches no position of the one-vendor model, so nothing is checked.
 

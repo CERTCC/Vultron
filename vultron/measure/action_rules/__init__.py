@@ -54,9 +54,14 @@ from vultron.measure.action_rules.covered import (
     covered_rules,
     is_covered,
 )
+from vultron.measure.action_rules.desiderata import (
+    Claim,
+    case_advice_desiderata,
+    defense_goals,
+    desideratum_name,
+)
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
-    NamedGoal,
     Outcome,
     check_expectation,
     check_expectations,
@@ -86,30 +91,34 @@ from vultron.measure.action_rules.kinds import (
     rule_kind,
 )
 from vultron.measure.action_rules.model import (
-    ACTION_OPTIONS,
     ANY_ROLE,
-    NO_STATE_ACTIONS,
-    SCORED_MACHINES,
     AuthoredRule,
     ConsentReading,
-    Machine,
     MatchStatus,
     PatternMatch,
     Position,
     ProposalConsent,
     RulePattern,
     SourcePair,
-    case_advice_desiderata,
     cs_action_pairs,
-    desideratum_name,
-    machine_of,
-    option_names,
-    trigger_of,
 )
+from vultron.measure.action_rules.named_goals import NamedGoal
 from vultron.measure.action_rules.numbering import (
     RuleNumbers,
     rule_label,
     rule_number,
+)
+from vultron.measure.action_rules.options import (
+    ACTION_OPTIONS,
+    DEFENSE_OPTION_EVENTS,
+    DETECTION_PUBLICATIONS,
+    MITIGATION_PUBLICATIONS,
+    NO_STATE_ACTIONS,
+    SCORED_MACHINES,
+    Machine,
+    machine_of,
+    option_names,
+    trigger_of,
 )
 from vultron.measure.action_rules.results import (
     CONSENT_UNDECIDED,
@@ -139,6 +148,9 @@ from vultron.measure.action_rules.walk import (
 
 __all__ = [
     "ACTION_OPTIONS",
+    "DEFENSE_OPTION_EVENTS",
+    "DETECTION_PUBLICATIONS",
+    "MITIGATION_PUBLICATIONS",
     "ANY_ROLE",
     "CONSENT_UNDECIDED",
     "FLAGGED",
@@ -156,6 +168,7 @@ __all__ = [
     "VENDOR",
     "WALK_NUMBERS",
     "AuthoredRule",
+    "Claim",
     "ConsentReading",
     "CoveredRule",
     "ExpectationResult",
@@ -187,6 +200,7 @@ __all__ = [
     "covered_results",
     "covered_rules",
     "cs_action_pairs",
+    "defense_goals",
     "desideratum_name",
     "distinct_keys",
     "expectation_results",

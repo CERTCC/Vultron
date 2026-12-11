@@ -44,6 +44,9 @@ So case advice gives each option a reading for each desideratum, and it compares
 
 An **open option** is a step that a participant chooses in the case's joint model.
 An event that no participant chooses, such as a public exploit, is not an open option.
+Publishing a mitigation and publishing a detection are open options: each causes its own published fact, and the fact that it is available in the same step when it was not, and neither makes the case public ([ADR-0228](../../adr/0228-mitigations-detections-and-published-fixes-are-case-facts-read-from-tagged-case-references.md)).
+Once a mitigation is published, a later publication of a mitigation changes no state, so it is no longer an open option; the same holds for a detection.
+The other defensive facts are not open options: a mitigation or a detection that becomes available only to the participants, and a published fix, which a public patch makes once a fix is ready and the public is aware.
 A participant's answer to an embargo Invite that it has not answered is also an open option: it can agree or decline.
 The answer changes a desideratum only through the embargo.
 The CASE_MANAGER does not start an embargo that the Case Owner declined, so the Case Owner's answer to a proposal changes the chance that the embargo starts.
@@ -362,7 +365,8 @@ Some lines grade no option:
 ## One list of next actions
 
 The case shadow tool shows, for each participant, one list of what it could do next.
-The list holds the participant's open options, then the good practices that apply to it.
+The list holds the options that the participant's state machines allow it, then the good practices that apply to it.
+Publishing a mitigation or a detection is an open option of the goal-by-goal advice, but no state machine holds it, so this list does not show it.
 A good practice is an action that changes no state that the chance model holds, such as monitoring for attacks.
 A good practice never removes an option from the list.
 

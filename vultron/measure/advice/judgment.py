@@ -45,7 +45,7 @@ SHD-03-030).  It writes nothing.
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Sequence
+from collections.abc import Iterable, Sequence, Set as AbstractSet
 from enum import StrEnum
 from typing import NamedTuple
 
@@ -86,7 +86,7 @@ from vultron.measure.baselines import (
     ordered_cs_events,
     scope_desiderata,
 )
-from vultron.measure.baselines.values import CasePrefix
+from vultron.measure.baselines.values import CasePrefix, deployers
 from vultron.measure.standing.consent import CaseConsent
 
 
@@ -342,39 +342,44 @@ def advise_judgments(
     )
 
 
-def case_desiderata(vendor_count: int) -> tuple[VendorDesideratum, ...]:
+def case_desiderata(
+    vendor_count: int, deployers: AbstractSet[int] = frozenset()
+) -> tuple[VendorDesideratum, ...]:
     """Every desideratum the case is judged on: each scope desideratum of
-    each vendor, vendor 1 first
-    (:func:`~vultron.measure.baselines.scope_desiderata`).
-
-    Every view judges the whole case's desiderata; a view picks only whose
+    each vendor, vendor 1 first, *deployers* numbering those that also
+    deploy (:func:`~vultron.measure.baselines.scope_desiderata`).  Every
+    view judges the whole case's desiderata; a view picks only whose
     options are listed.
 
     Raises:
         ValueError: *vendor_count* is less than one.
     """
     if vendor_count < 1:
-        raise ValueError(
-            f"a case needs at least one vendor, not {vendor_count}"
-        )
+        raise ValueError(f"a case needs at least one vendor: {vendor_count}")
     return tuple(
         VendorDesideratum(d, number)
         for number in range(1, vendor_count + 1)
-        for d in scope_desiderata()
+        for d in scope_desiderata(number in deployers)
     )
 
 
 def case_goal_keys(
-    vendor_count: int, consent: CaseConsent | None = None
+    vendor_count: int,
+    consent: CaseConsent | None = None,
+    deployers: AbstractSet[int] = frozenset(),
 ) -> tuple[GoalKey, ...]:
     """Every goal the case is judged on: each vendor's desiderata
-    (:func:`case_desiderata`), then the goal of each embargo Invite in
-    *consent*, for its invitee (:func:`~.invite_goals.invite_goals`).
+    (:func:`case_desiderata`, *deployers* numbering those that also
+    deploy), then the goal of each embargo Invite in *consent*, for its
+    invitee (:func:`~.invite_goals.invite_goals`).
 
     Raises:
         ValueError: *vendor_count* is less than one.
     """
-    return (*case_desiderata(vendor_count), *invite_goals(consent))
+    return (
+        *case_desiderata(vendor_count, deployers),
+        *invite_goals(consent),
+    )
 
 
 def judge_option(
@@ -491,7 +496,8 @@ def judge_each(
     Raises:
         ValueError: an option is not open from ``prefix.state``.
     """
-    desiderata = case_goal_keys(len(prefix.state.vendors), consent)
+    state = prefix.state
+    desiderata = case_goal_keys(len(state.vendors), consent, deployers(state))
     return desiderata, tuple(
         judge_option(prefix, m, desiderata, unobservable, consent)
         for m in options

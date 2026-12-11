@@ -64,6 +64,7 @@ def _with_blank_nodes(names: list[str]) -> Graph:
     return graph
 
 
+@pytest.mark.spec("VM-11-012")
 def test_render_does_not_depend_on_insertion_order() -> None:
     """Learning ISSUE-5776: a check that compares bytes needs text that is
     insertion-stable, not only deterministic within one order."""
@@ -72,6 +73,7 @@ def test_render_does_not_depend_on_insertion_order() -> None:
     assert forward == backward
 
 
+@pytest.mark.spec("VM-11-012")
 def test_render_does_not_depend_on_blank_node_labels() -> None:
     first = render_turtle(_with_blank_nodes(["b", "a", "c"]), header=[])
     second = render_turtle(_with_blank_nodes(["c", "b", "a"]), header=[])
@@ -89,6 +91,7 @@ def _twins(order: list[int]) -> Graph:
     return graph
 
 
+@pytest.mark.spec("VM-11-012")
 def test_blank_nodes_with_the_same_content_stay_apart_and_stable() -> None:
     first = render_turtle(_twins([0, 1, 2]), header=[])
     assert first == render_turtle(_twins([2, 0, 1]), header=[])
@@ -111,6 +114,7 @@ def _cycle(reverse: bool) -> Graph:
     return graph
 
 
+@pytest.mark.spec("VM-11-012")
 def test_a_blank_node_cycle_renders_stably() -> None:
     first = render_turtle(_cycle(reverse=False), header=[])
     assert first == render_turtle(_cycle(reverse=True), header=[])
@@ -202,6 +206,7 @@ def test_a_layer_may_not_build_its_own_ontology() -> None:
         layer.graph()
 
 
+@pytest.mark.spec("VM-11-009")
 def test_declared_terms_are_the_typed_vultron_subjects() -> None:
     graph = _graph(_TRIPLES)
     graph.add((AS.Note, RDF.type, OWL.Class))
@@ -210,6 +215,7 @@ def test_declared_terms_are_the_typed_vultron_subjects() -> None:
     assert declared_terms(graph) == {VULTRON.Alpha, VULTRON.Beta}
 
 
+@pytest.mark.spec("VM-11-009")
 def test_two_layers_may_not_declare_one_term() -> None:
     """Every shared term is reported, not only the first (EH-07-001)."""
     first = _layer("first", _TRIPLES)
@@ -240,6 +246,7 @@ def _held_cycle(reverse: bool) -> Graph:
     return graph
 
 
+@pytest.mark.spec("VM-11-012")
 def test_a_cycle_no_iri_holds_renders_stably() -> None:
     first = render_turtle(_held_cycle(reverse=False), header=[])
     assert first == render_turtle(_held_cycle(reverse=True), header=[])
@@ -259,6 +266,7 @@ def _many_trees(order: list[int]) -> Graph:
     return graph
 
 
+@pytest.mark.spec("VM-11-012")
 def test_alike_trees_under_different_holders_stay_apart_and_stable() -> None:
     """The one-pass labelling keys a tree on its holder, so content alike
     under different subjects is neither merged nor ordered at random."""
@@ -298,6 +306,7 @@ def _cycle_below(reverse: bool) -> Graph:
     return graph
 
 
+@pytest.mark.spec("VM-11-012")
 def test_a_cycle_below_a_tree_renders_stably() -> None:
     first = render_turtle(_cycle_below(reverse=False), header=[])
     assert first == render_turtle(_cycle_below(reverse=True), header=[])
@@ -336,6 +345,7 @@ def test_a_list_deeper_than_the_recursion_limit_is_labelled(
     ) == len(graph)
 
 
+@pytest.mark.spec("VM-11-012")
 def test_a_long_list_beside_siblings_renders_the_same_every_build() -> None:
     """Whatever order the nodes come in, the same triples give the same
     text: no path depends on which blank node is reached first."""

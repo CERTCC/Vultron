@@ -1051,6 +1051,7 @@ groups:
     kind: project
     adr:
     - ADR-0235
+    - ADR-0228
     statement: >-
       Each action rule MUST name its roles, one action and its reason, and the
       desiderata the action serves where its reason is one. Its roles are a set
@@ -1058,11 +1059,15 @@ groups:
       desiderata list.
     rationale: >-
       A rule always has a reason, but not every reason is a desideratum:
-      situation awareness, detection, defense and housekeeping are reasons that
-      order no events (user decision on #6676, D10 and D11). A reason that
+      situation awareness and housekeeping are reasons that order no events
+      (user decision on #6676, D10 and D11). A defense or detection rule whose
+      action publishes a mitigation or a detection causes a defensive fact
+      that desiderata order, so it names them (ADR-0228, #6910). A reason that
       names desiderata lets the expectation check test the rule against the
       goal-by-goal judgement (SHD-05-041). A rule whose reason names none is
-      still a suggestion, and the check does not check it. Any role constrains
+      still a suggestion, and the check does not check it, unless the rule
+      claims a desideratum it breaks nowhere (SHD-05-046), as the close rules
+      do with their housekeeping reason (SHD-05-048). Any role constrains
       no role, as the EM trigger roles table's empty entry does.
     verification: >-
       A test constructs a rule with no role and no any-role mark, with an empty
@@ -1070,7 +1075,9 @@ groups:
       reason, with a desideratum outside the case-advice desiderata list, and
       with a desideratum named twice, and asserts each is refused; a second
       test asserts that a rule with a reason and no desideratum is accepted,
-      and that every desideratum each authored rule names is in that list.
+      and that every desideratum each authored rule names is in that list; a
+      third asserts that each rule publishing a mitigation or a detection names
+      the desiderata its published fact serves.
     stories:
     - story_2026_106
   - id: SHD-05-005
@@ -1211,8 +1218,11 @@ groups:
       advice uses, so a second copy cannot drift from it.
     verification: >-
       A test asserts that each mapped name is an option that case advice can list,
-      that each publication member maps to `cs.public_becomes_aware`,
-      `PUBLISH_EXPLOIT_CODE` to `cs.exploit_made_public` and `CLOSE_CASE` to
+      that each publication of the vul, a fix or an exploit maps to
+      `cs.public_becomes_aware`, each publication of a mitigation to
+      `defense.publish_mitigation` and of a detection to
+      `defense.publish_detection`, `PUBLISH_EXPLOIT_CODE` to
+      `cs.exploit_made_public` and `CLOSE_CASE` to
       `rm.close`, and that no member of `Actions` used by a carried-over rule
       is missing from both the mapping and the list of actions that change no
       state.
@@ -1276,21 +1286,30 @@ groups:
     kind: project
     adr:
     - ADR-0235
+    - ADR-0228
     statement: >-
       The case shadow tool MUST treat an action at a position where the CS
-      event it causes has already happened as an action that changes no
-      state.
+      event or the defensive fact it causes has already happened as an action
+      that changes no state.
     rationale: >-
       Publication is any publication, such as an advisory, exploit details, a
       detection or a mitigation, and it is always a valid action. Only the
-      first publication causes P, and the same holds for X and A, so a later
-      publication is valid and changes no state. Calling it a misplaced rule
-      would read a valid action as an authoring error.
+      first publication of the vul causes P, and the same holds for X and A,
+      so a later publication is valid and changes no state. A published
+      mitigation or detection is a fact of its own, not P (ADR-0228): the
+      first publication of each kind causes it, whether P has happened or not,
+      and a later one of the same kind changes no state. Calling a later
+      publication a misplaced rule would read a valid action as an authoring
+      error.
     verification: >-
       A test resolves a publish-vulnerability rule at a position where P has
       happened and asserts it changes no state, not a misplaced rule, and at a
       position where P has not happened asserts that it is the
-      `cs.public_becomes_aware` option.
+      `cs.public_becomes_aware` option. Another resolves a publish-mitigation
+      rule after P to the `defense.publish_mitigation` option, and asserts
+      that once a mitigation is published the joint model holds no step for a
+      second one, the expectation check reports it as changing no state, and
+      a first detection is still a step.
     stories:
     - story_2026_106
   - id: SHD-05-026
@@ -1551,8 +1570,8 @@ groups:
     statement: >-
       Each expectation MUST be checked at every valid position of one vendor that
       its pattern matches. The check passes where the expectation's option meets,
-      or moves to a higher zone, each desideratum the rule names that is in play
-      before the option.
+      or moves to a higher zone, each desideratum the rule claims it serves that
+      is in play before the option.
     rationale: >-
       The check reads the goal-by-goal judgement by zones, as the no-harm test
       does (SHD-03-011): a "+" inside a zone improves no odds. No option can move a
@@ -1672,6 +1691,89 @@ groups:
       matches, and
       `test/measure/action_rules/test_expectations.py::test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row`
       asserts every such position is at EM `PROPOSED` and none is elsewhere.
+  - id: SHD-05-046
+    priority: MAY
+    kind: project
+    adr:
+    - ADR-0229
+    - ADR-0235
+    statement: >-
+      An authored action rule MAY claim that its action breaks a named
+      desideratum nowhere it matches, in place of claiming that the action
+      serves it. A rule makes one claim for each desideratum it names.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-05-004
+    rationale: >-
+      Some actions, taken at the right time, move no desideratum: a close once
+      the work is done earns nothing, it only avoids a break. A "serves" claim
+      for such an action fails wherever the work is done, so the rule needs a
+      claim that says what it is for: that it does no harm. One claim for each
+      desideratum keeps a result readable: a desideratum cannot pass one claim
+      and fail the other.
+    verification: >-
+      `test/measure/action_rules/test_model.py::test_a_rule_claims_it_breaks_a_desideratum_nowhere_in_place_of_serving_it`
+      asserts a rule naming a desideratum it breaks nowhere is accepted, and
+      `test/measure/action_rules/test_model.py::test_a_rule_makes_one_claim_per_desideratum`
+      asserts a desideratum named as served and as broken nowhere is refused,
+      as is one outside the case-advice desiderata list, and
+      `test/measure/action_rules/test_pages.py::test_the_rules_table_shows_what_each_rule_claims`
+      asserts the rules table shows each claim.
+  - id: SHD-05-047
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    - ADR-0235
+    statement: >-
+      The expectation check MUST judge a "breaks no goal" claim on the option's
+      move on the named desideratum. The claim holds where the option neither
+      breaks the desideratum nor moves it to a lower zone, and fails where it
+      does.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-05-041
+    rationale: >-
+      The claim is that the action does no harm, so it is judged as the no-harm
+      test judges a fall (SHD-03-011): a "−" inside a zone raises no risk and
+      does not fail it. A desideratum already met, broken or no longer applying
+      is settled, and is shown and not checked, as for a "serves" claim.
+    verification: >-
+      `test/measure/action_rules/test_close_rules.py::test_a_close_before_a_completion_event_breaks_its_goal`
+      asserts a close before each completion event fails the claim on the
+      desideratum that orders that event,
+      `test/measure/action_rules/test_close_rules.py::test_a_close_after_every_completion_event_breaks_no_goal`
+      asserts a close after them holds it,
+      `test/measure/action_rules/test_expectations.py::test_a_fall_inside_a_zone_does_not_fail_a_breaks_no_goal_claim`
+      asserts how each move is read, and
+      `test/measure/action_rules/test_expectations.py::test_a_result_reads_each_claim_it_held_or_failed`
+      asserts a result names each claim it held or failed.
+  - id: SHD-05-048
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      The carried-over close-case rules MUST claim that they break each
+      desideratum of the vendor's completion goal nowhere they match.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-046
+    - rel_type: depends_on
+      spec_id: CEH-13-004
+    rationale: >-
+      A close is judged against the closer's completion events (CEH-13-001),
+      and the close-case rules match only once the vendor's fix is ready and
+      the public is aware. The rules name each of the goal's two desiderata,
+      so the expectations page shows which one a close breaks. A condition
+      such as "unless monitoring for X or A" stays reason text (SHD-05-027).
+    verification: >-
+      `test/measure/action_rules/test_close_rules.py::test_each_close_rule_claims_it_breaks_the_completion_goal_nowhere`
+      asserts each carried-over close-case rule names both desiderata of the
+      goal as broken nowhere, names none it serves, and keeps its condition in
+      its reason, and
+      `test/measure/action_rules/test_close_rules.py::test_no_close_rule_breaks_the_completion_goal`
+      asserts the check of each holds wherever a desideratum is in play.
 - id: SHD-06
   title: Action Rules on the Page
   specs:
@@ -2970,3 +3072,24 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: CEH-08-009
+  - id: SHD-11-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      The scoreboard MUST show each judged report closure: the closer, its roles
+      at the close, whether the close broke the completion goal, and each
+      completion event that came after it, with its entry and whose it is.
+    rationale: >-
+      A broken close says only that something came too late; the analyst needs the
+      events that broke it to see what was left undone (CEH-13-005).
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
+      asserts the page draws the closures table the view builds, and
+      `test/shadow/dashboard/view/test_preferences.py::test_each_judged_close_reads_its_goal_and_what_broke_it`
+      asserts a broken close names each event, its entry and whose it is, and a
+      met close names none.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-13-005

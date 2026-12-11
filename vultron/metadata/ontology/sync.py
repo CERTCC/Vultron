@@ -112,7 +112,7 @@ def build_layer_graphs(
             for term, names in sorted(shared.items())
         )
         raise ValueError(
-            f"a Vultron term is declared by one layer only (ADR-0238): {listed}"
+            f"a Vultron term is declared by one layer only (VM-11-009): {listed}"
         )
     return graphs
 
