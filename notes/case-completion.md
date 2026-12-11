@@ -9,14 +9,13 @@ tracks:
   - "#6969"   # epic: the measures tell a close too early from one after the work
   - "#7293"   # epic: how the measures credit an event that never occurs
   - "#7326"   # the vendor's walk goal takes its published fix, under #7293
-  - "#7331"   # a public reference states its publisher; replaces the offerer
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
   completion events, a Coordinator's against every participant's, and the Case
   Owner's close is a conformance ordering; the goal's scope is the events the
   history contains; the end of an active embargo counts
   for every participant; a published fix counts for every vendor, and a
-  published mitigation or detection for the participant that offered it; a
+  published mitigation or detection for the publisher its reference states; a
   public exploit, observed attacks and global deployment do not, and the
   measures record no attacks after a close. Close rules claim that they
   break no goal (SHD-05-048). Holds each ruling with its reason, the
@@ -148,18 +147,16 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
   deployment, `D ≺ A` would be enforced by logic and would measure no skill. The
   desiderata page says so.
 - **A published fix counts for every vendor.** Reason: the history emits one
-  fix published per case (CEH-04-031); its `offered_by` names who offered the
-  patch reference, which need not be the vendor whose fix it is.
+  fix published per case (CEH-04-031), and its patch reference names no vendor
+  whose fix it is (CM-05-031).
 - **Only the case's first published mitigation and detection count.** Reason:
   the history emits only the first of each (CEH-04-030), so a later one
   another participant publishes is not seen.
-- **A mitigation or detection's publisher is the participant that offered its
-  reference** (CEH-04-035): the sender of the accepted offer, or the reporter
-  of the status whose evidence was lifted. Reason: the ledger records who
-  brought a reference to the case, not who wrote the resource; a reference the
-  CASE_MANAGER added itself has no publisher, and only a Coordinator waits for it.
-  The offerer stands in for the publisher until #7331 makes a public reference
-  state its publisher.
+- **A mitigation or detection's publisher is the actor its reference states**
+  in `attributedTo` (CEH-04-035, CM-05-030), never the participant that offered
+  the reference. Reason: the one passing a link along is often not its
+  publisher, and a reference is declarative (ADR-0228); a public one must state
+  it (CM-05-031), so the measures infer none.
 - **The walk's goal holds no publication yet.** `Fpub` is optional and never
   keeps a walk going, so most walks never reach it; scoped to its occurrence,
   `Fpub ≺ C_i` lowers the vendor's baseline from 13/16 to about 0.776 and so
@@ -171,7 +168,6 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 ## Order of the Work
 
 1. The walk's goal takes the published fix, after Epic #7293 (#7326).
-2. A public reference states its publisher, replacing the offerer (#7331).
 
 ## Requirement Text the Work Adds
 

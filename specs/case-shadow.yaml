@@ -2607,18 +2607,25 @@ groups:
     statement: >-
       An entry recording the case's first published mitigation or detection
       MUST be graded against the options open before it, by the option that
-      publishes it.
+      publishes it, credited to the publisher its reference states (CEH-04-035).
+      An entry whose reference states no publisher MUST be marked not graded,
+      saying so.
     relationships:
     - rel_type: refines
       spec_id: SHD-09-002
     - rel_type: depends_on
       spec_id: SHD-06-012
+    - rel_type: depends_on
+      spec_id: CEH-04-035
     rationale: >-
       Case advice offers the publication as an option, so the review of the
       case grades the same act the same way. The publication never makes the
-      vul public (CEH-12-009), so it is never a public-state change. The option
-      is credited to the coordinator (SHD-06-012) as a stopgap until a
-      reference states its publisher (#7331).
+      vul public (CEH-12-009), so it is never a public-state change. A
+      published defense is one joint step whoever makes it, so the step is
+      scored as the standing's option is and named for the publisher, which
+      need not hold the coordinator's roles that list the option (SHD-06-012).
+      The admitting CASE_MANAGER is not the publisher, and none is inferred
+      (CM-05-031).
     verification: >-
       `test/measure/advice/test_hindsight_defense.py::test_a_first_publication_is_graded_against_the_options_before_it`
       asserts each kind is graded by the option that publishes it and leaves
@@ -2627,7 +2634,13 @@ groups:
       asserts a publication from available is graded by that option, and
       `test/measure/advice/test_hindsight_defense.py::test_a_defensive_change_no_one_option_makes_is_not_graded`
       asserts a private mitigation and two publications in one entry are not
-      graded.
+      graded;
+      `test/measure/advice/test_hindsight_defense.py::test_a_first_publication_is_credited_to_its_stated_publisher`
+      asserts a vendor's publication is named for the vendor,
+      `test/measure/advice/test_hindsight_defense.py::test_a_publishers_credit_scores_as_the_coordinators_option`
+      that the credit changes no goal, and
+      `test/measure/advice/test_hindsight_defense.py::test_a_publication_stating_no_publisher_is_not_graded`
+      that a publication stating none is not graded.
     stories:
     - story_2026_105
   - id: SHD-09-017

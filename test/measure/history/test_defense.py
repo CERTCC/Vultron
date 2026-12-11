@@ -575,222 +575,155 @@ def test_p_and_x_raised_together_release_the_patch_as_public_awareness() -> (
 
 
 # ---------------------------------------------------------------------------
-# Who offered the reference (CEH-04-035)
+# The publisher the reference states (CEH-04-035)
 # ---------------------------------------------------------------------------
 
 
 @pytest.mark.spec("CEH-04-035")
-def test_a_defensive_fact_names_the_sender_of_the_accepted_offer() -> None:
+def test_a_defensive_fact_names_the_stated_publisher_not_the_offerer() -> None:
+    """A reporter offers a workaround its vendor published: the facts name
+    the vendor, whoever offered the reference."""
     ledger = _ledger()
     reference = case_reference(
-        "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
-    )
-    accepted = offer_reference(ledger, REPORTER, reference)
-    answer_reference_offer(ledger, accepted, admit=True)
-    declined = offer_reference(ledger, VENDOR, reference)
-    answer_reference_offer(ledger, declined, admit=False)
-    add_reference(ledger, reference)
-
-    history = ledger.history()
-
-    assert [e.offered_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
-        REPORTER,
-        REPORTER,
-    ]
-
-
-@pytest.mark.spec("CEH-04-035")
-def test_a_reference_the_case_manager_adds_itself_names_no_offerer() -> None:
-    ledger = _ledger()
-    add_reference(
-        ledger,
-        case_reference(
-            "urn:uuid:ref-d", "signature", visibility="public_not_disclosing"
-        ),
-    )
-
-    history = ledger.history()
-
-    assert [e.offered_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
-        None,
-        None,
-    ]
-
-
-@pytest.mark.spec("CEH-04-035")
-def test_a_lifted_evidence_reference_names_the_status_reporter() -> None:
-    """The CASE_MANAGER lifts a status's evidence as its own ``Add``
-    (CM-34-013); the reporter of that status brought the reference."""
-    ledger = _ledger()
-    reference = case_reference(
-        "urn:uuid:ref-lifted", "mitigation", visibility="public_disclosing"
-    )
-    reported = {
-        "signal": "P",
-        "madePublicBy": "SENDER",
-        "evidence": [reference],
-    }
-    ledger.add_status(
-        VENDOR,
-        status(
-            "vendor-P",
-            VENDOR,
-            "ACCEPTED",
-            vf="Vf",
-            roles=("VENDOR",),
-            case_status=case_status("vendor-cs-P", "Pxa", bases=[reported]),
-        ),
-    )
-    add_reference(ledger, reference)
-
-    (published,) = ledger.history().of_kind(EventKind.MITIGATION_PUBLISHED)
-
-    assert published.offered_by == VENDOR
-
-
-@pytest.mark.spec("CEH-04-035")
-def test_a_fix_published_at_public_awareness_names_the_patchs_offerer() -> (
-    None
-):
-    ledger = _ledger()
-    reference = case_reference(
-        "urn:uuid:ref-patch", "patch", visibility="public_not_disclosing"
-    )
-    offer = offer_reference(ledger, VENDOR, reference)
-    answer_reference_offer(ledger, offer, admit=True)
-    add_reference(ledger, reference)
-    publish(ledger, "Pxa")
-
-    (fix,) = ledger.history().of_kind(EventKind.FIX_PUBLISHED)
-
-    assert fix.offered_by == VENDOR
-
-
-@pytest.mark.spec("CEH-04-035")
-def test_only_a_defensive_fact_names_who_offered_its_reference() -> None:
-    with pytest.raises(ValueError, match="who offered its reference"):
-        CaseEvent(
-            kind=CSEvent.P,
-            semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
-            log_index=3,
-            committed_at=datetime.fromisoformat(stamp(7)),
-            offered_by=VENDOR,
-        )
-
-
-@pytest.mark.spec("CEH-04-035")
-def test_an_accept_carrying_no_offer_names_no_offerer() -> None:
-    """An ``Accept`` whose object is a bare id, or an offer naming no
-    reference, leaves the admitted reference with no offerer."""
-    ledger = _ledger()
-    reference = case_reference(
-        "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
-    )
-    ledger.add("accept_case_reference_offer", "Accept", CM, "urn:uuid:o-1")
-    ledger.add(
-        "accept_case_reference_offer",
-        "Accept",
-        CM,
-        {"id": "urn:uuid:o-2", "type": "Offer", "actor": VENDOR},
-    )
-    add_reference(ledger, reference)
-
-    history = ledger.history()
-
-    assert [e.offered_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
-        None,
-        None,
-    ]
-
-
-@pytest.mark.spec("CEH-04-035")
-def test_evidence_the_case_manager_relays_names_no_offerer() -> None:
-    """A case status is the CASE_MANAGER's, so its evidence names no
-    participant that brought it."""
-    ledger = _ledger()
-    reference = case_reference(
-        "urn:uuid:ref-relayed", "signature", visibility="public_disclosing"
-    )
-    publish(
-        ledger,
-        "Pxa",
-        bases=[
-            {"signal": "P", "madePublicBy": "SENDER", "evidence": [reference]}
-        ],
-    )
-    add_reference(ledger, reference)
-
-    (published,) = ledger.history().of_kind(EventKind.DETECTION_PUBLISHED)
-
-    assert published.offered_by is None
-
-
-@pytest.mark.spec("CEH-04-035")
-def test_an_accepted_offer_outranks_the_status_that_held_its_reference() -> (
-    None
-):
-    """A participant's status evidence held the reference, but another
-    participant's offer of it was accepted: the offer's sender brought it."""
-    ledger = _ledger()
-    reference = case_reference(
-        "urn:uuid:ref-both", "mitigation", visibility="public_disclosing"
-    )
-    reported = {
-        "signal": "P",
-        "madePublicBy": "SENDER",
-        "evidence": [reference],
-    }
-    ledger.add_status(
-        VENDOR,
-        status(
-            "vendor-P",
-            VENDOR,
-            "ACCEPTED",
-            vf="Vf",
-            roles=("VENDOR",),
-            case_status=case_status("vendor-cs-P", "Pxa", bases=[reported]),
-        ),
+        "urn:uuid:ref-m",
+        "mitigation",
+        visibility="public_not_disclosing",
+        publisher=VENDOR,
     )
     offer = offer_reference(ledger, REPORTER, reference)
     answer_reference_offer(ledger, offer, admit=True)
     add_reference(ledger, reference)
 
-    (published,) = ledger.history().of_kind(EventKind.MITIGATION_PUBLISHED)
+    history = ledger.history()
 
-    assert published.offered_by == REPORTER
+    assert [e.published_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
+        VENDOR,
+        VENDOR,
+    ]
+    assert history.unreadable_entries == []
 
 
 @pytest.mark.spec("CEH-04-035")
-def test_the_latest_accepted_offer_of_a_reference_names_its_offerer() -> None:
+def test_a_lifted_evidence_reference_names_its_stated_publisher() -> None:
+    """The CASE_MANAGER lifts a status's evidence as its own ``Add``
+    (CM-34-013); the fact names the publisher the reference states, not
+    the reporter of the status."""
     ledger = _ledger()
     reference = case_reference(
-        "urn:uuid:ref-twice", "mitigation", visibility="public_not_disclosing"
+        "urn:uuid:ref-lifted",
+        "signature",
+        visibility="public_disclosing",
+        publisher=OWNER,
     )
-    first = offer_reference(ledger, REPORTER, reference)
-    answer_reference_offer(ledger, first, admit=True)
-    second = offer_reference(ledger, VENDOR, reference)
-    answer_reference_offer(ledger, second, admit=True)
+    reported = {
+        "signal": "P",
+        "madePublicBy": "SENDER",
+        "evidence": [reference],
+    }
+    ledger.add_status(
+        VENDOR,
+        status(
+            "vendor-P",
+            VENDOR,
+            "ACCEPTED",
+            vf="Vf",
+            roles=("VENDOR",),
+            case_status=case_status("vendor-cs-P", "Pxa", bases=[reported]),
+        ),
+    )
     add_reference(ledger, reference)
 
-    (published,) = ledger.history().of_kind(EventKind.MITIGATION_PUBLISHED)
+    (published,) = ledger.history().of_kind(EventKind.DETECTION_PUBLISHED)
 
-    assert published.offered_by == VENDOR
+    assert published.published_by == OWNER
 
 
 @pytest.mark.spec("CEH-04-035")
-def test_a_patch_added_once_the_case_is_public_names_its_offerer() -> None:
-    """The fix published is emitted at the patch's own ``Add`` when the case
-    is already public, and names that patch's offerer."""
+def test_a_private_reference_stating_no_publisher_names_none() -> None:
+    """A private mitigation needs no publisher (CM-05-031), so its
+    available fact names none and nothing is reported."""
     ledger = _ledger()
-    publish(ledger, "Pxa")
+    add_reference(ledger, case_reference("urn:uuid:ref-p", "mitigation"))
+
+    history = ledger.history()
+
+    (available,) = history.of_kind(*DEFENSIVE_KINDS)
+    assert available.kind is EventKind.MITIGATION_AVAILABLE
+    assert available.published_by is None
+    assert history.unreadable_entries == []
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_public_defense_stating_no_publisher_is_reported() -> None:
+    """Only a malformed ledger holds one (CM-05-031): its facts name no
+    publisher, none is inferred, and the entry is reported unreadable."""
+    ledger = _ledger()
     reference = case_reference(
-        "urn:uuid:ref-late-patch", "patch", visibility="public_not_disclosing"
+        "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
     )
-    offer = offer_reference(ledger, VENDOR, reference)
+    offer = offer_reference(ledger, REPORTER, reference)
     answer_reference_offer(ledger, offer, admit=True)
+    added = add_reference(ledger, reference)
+
+    history = ledger.history()
+
+    assert [e.published_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
+        None,
+        None,
+    ]
+    (problem,) = history.unreadable_entries
+    assert problem.log_index == added
+    assert "states no publisher" in problem.reason
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_fix_published_at_public_awareness_names_the_patchs_publisher() -> (
+    None
+):
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-patch",
+        "patch",
+        visibility="public_not_disclosing",
+        publisher=VENDOR,
+    )
     add_reference(ledger, reference)
+    publish(ledger, "Pxa")
 
     (fix,) = ledger.history().of_kind(EventKind.FIX_PUBLISHED)
 
-    assert fix.offered_by == VENDOR
-    assert fix.reference_id == "urn:uuid:ref-late-patch"
+    assert fix.published_by == VENDOR
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_public_patch_stating_no_publisher_is_not_reported() -> None:
+    """A patch needs no publisher (CM-05-031): its fix published counts for
+    every vendor."""
+    ledger = _ledger()
+    publish(ledger, "Pxa")
+    add_reference(
+        ledger,
+        case_reference(
+            "urn:uuid:ref-late-patch",
+            "patch",
+            visibility="public_not_disclosing",
+        ),
+    )
+
+    history = ledger.history()
+
+    (fix,) = history.of_kind(EventKind.FIX_PUBLISHED)
+    assert fix.published_by is None
+    assert history.unreadable_entries == []
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_only_a_defensive_fact_names_a_publisher() -> None:
+    with pytest.raises(ValueError, match="names its reference's publisher"):
+        CaseEvent(
+            kind=CSEvent.P,
+            semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
+            log_index=3,
+            committed_at=datetime.fromisoformat(stamp(7)),
+            published_by=VENDOR,
+        )

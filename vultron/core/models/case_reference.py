@@ -24,9 +24,11 @@ CVE JSON schema reference tags written as RFC 8288 link relation types
 
 The reference also states, in ``visibility``, whether its resource is private,
 public without disclosing the vul, or public and disclosing it, as the
-participant that offers it judges it (ADR-0228, CM-05-022).  A Link may name a
-case Note by its id, so a mitigation or detection written as a Note becomes a
-tagged, not-public reference (CM-05-027).
+participant that offers it judges it (ADR-0228, CM-05-022).  Its
+``attributedTo`` names the actor that published the resource, as its sender
+states it, and a public mitigation or detection must state one (CM-05-030, CM-05-031).
+A Link may name a case Note by its id, so a mitigation or detection written
+as a Note becomes a tagged, not-public reference (CM-05-027).
 """
 
 from datetime import datetime
@@ -270,6 +272,13 @@ class CaseReference(CoreObject):
         visibility: Required: whether the referenced resource is private,
             public without disclosing the vul, or public and disclosing it
             (:class:`CaseReferenceVisibility`; CM-05-022, CM-05-023).
+        attributed_to: The actor that published the referenced resource,
+            as the reference's sender states it, not the actor that offers
+            the reference (CM-05-030).  Required (CM-05-031) on a public reference
+            tagged ``mitigation`` or ``signature``
+            (:data:`PUBLISHER_STATING_TAGS`), whose defensive fact credits
+            that publisher (CEH-04-035); optional, and read by nothing,
+            elsewhere.  Nothing reads a publisher into an unstated one.
     """
 
     # Every author states it (ADR-0176), and a receiver refuses a received
@@ -305,13 +314,67 @@ class CaseReference(CoreObject):
     )
 
     @model_validator(mode="after")
-    def _states_one_claim(self) -> CaseReference:
+    def _states_its_claim(self) -> CaseReference:
         """Refuse a reference whose tags and visibility state no single
-        claim (CM-34-015): its sender states which claim it means, and no
-        receiver interprets it.  Reads only, never assigns (ARCH-21-004)."""
-        if (reason := ambiguity_of(self)) is not None:
+        claim (CM-34-015), or a public mitigation or detection that states
+        no publisher (CM-05-031): its sender states what it means, and no
+        receiver interprets it.  Every violation is named (EH-07-001).
+        Reads only, never assigns (ARCH-21-004)."""
+        if (reason := invalidity_of(self)) is not None:
             raise ValueError(reason)
         return self
+
+
+#: The CVE reference tags whose public reference states its publisher in
+#: ``attributedTo`` (CM-05-031): the defenses whose published fact credits
+#: that publisher (CEH-04-035, CEH-13-002).
+PUBLISHER_STATING_TAGS: frozenset[str] = frozenset({"mitigation", "signature"})
+
+
+def invalidity_of(reference: CaseReference) -> str | None:
+    """Every reason *reference* is invalid, or ``None`` when it is valid.
+
+    The one source of the reason :class:`CaseReference` raises at
+    construction, so a sender's trigger, the parse edge and any other
+    builder refuse it with the same words (CM-34-015, CM-34-016,
+    CM-05-031).
+    """
+    reasons = [
+        reason
+        for reason in (ambiguity_of(reference), publisher_gap_of(reference))
+        if reason is not None
+    ]
+    return "; ".join(reasons) if reasons else None
+
+
+def publisher_gap_of(reference: CaseReference) -> str | None:
+    """Why *reference* must state a publisher it does not, or ``None``.
+
+    A public reference tagged ``mitigation`` or ``signature``
+    (:data:`PUBLISHER_STATING_TAGS`) states, in ``attributedTo``, the actor
+    that published its resource: the measures credit and hold back that
+    publisher, and no receiver infers one (CM-05-031, ADR-0228).  A
+    ``private`` reference publishes nothing, so it needs none (CM-05-029).
+    """
+    if (
+        reference.attributed_to is not None
+        or not reference.visibility.is_public
+    ):
+        return None
+    tags = sorted(
+        tag
+        for tag in PUBLISHER_STATING_TAGS
+        if CVE_REFERENCE_TAG_RELS[tag] in reference.url.rel
+    )
+    if not tags:
+        return None
+    return (
+        f"case reference '{reference.id_}' is tagged"
+        f" {' and '.join(repr(t) for t in tags)} and marked"
+        f" '{reference.visibility.value}' but states no publisher; state the"
+        " actor that published the resource in 'attributedTo', or mark it"
+        " 'private' if it is not public (CM-05-031, ADR-0228)"
+    )
 
 
 def ambiguity_of(reference: CaseReference) -> str | None:
@@ -323,7 +386,7 @@ def ambiguity_of(reference: CaseReference) -> str | None:
     names the two explicit forms its sender may state instead (CM-34-015).
     A ``mitigation``, ``signature`` or ``patch`` tag means one thing at every
     visibility, so only the ``exploit`` tag is checked.  The one source of
-    the reason :class:`CaseReference` raises at construction.
+    the ambiguity reason :func:`invalidity_of` gives.
     """
     if (
         reference.visibility is CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
@@ -371,6 +434,9 @@ __all__ = [
     "CaseReference",
     "CaseReferenceVisibility",
     "CaseReferenceLink",
+    "PUBLISHER_STATING_TAGS",
     "ambiguity_of",
     "case_reference_from_link",
+    "invalidity_of",
+    "publisher_gap_of",
 ]

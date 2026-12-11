@@ -24,10 +24,11 @@ CASE_MANAGER admits, each as its own ``Add(CaseReference)`` entry
 * fix published, at the later of the first public reference tagged
   ``patch`` and public awareness (CEH-04-031).
 
-Each fact names the participant that brought its reference to the case,
-when the ledger says (CEH-04-035): the sender of the offer the
-CASE_MANAGER accepted, or the reporter of the status whose evidence it
-lifted.  That is the fact's publisher as the completion goal reads it.
+Each fact names the publisher its reference states in ``attributedTo``
+(CEH-04-035, CM-05-030), which a public ``mitigation`` or ``signature``
+reference must state (CM-05-031).  That is the fact's publisher as the
+completion goal and the hindsight marks read it; who offered the
+reference is not read in its place.
 
 A published fact makes its available fact true, at the same entry and just
 before it, when none came before (CEH-04-032).  Only the first of each
@@ -57,6 +58,7 @@ from vultron.measure.history.kinds import EventKind
 from vultron.measure.history.model import CaseEvent, GapLabel
 from vultron.measure.history.snapshot import member_of
 from vultron.measure.ledger import actor_uri
+from vultron.measure.ledger.fields import first_present
 
 #: The CVE reference tag each ``rel`` value a case reference may carry
 #: spells (ADR-0187).
@@ -118,9 +120,9 @@ class DefensiveFacts:
     emitted: set[EventKind] = field(default_factory=set)
     #: The first public ``patch`` reference, while the case is not public.
     waiting_patch: str | None = None
-    #: Who offered :attr:`waiting_patch`, carried to the fix published
-    #: that the case's first P or X releases.
-    waiting_offerer: str | None = None
+    #: The publisher :attr:`waiting_patch` states, carried to the fix
+    #: published that the case's first P or X releases.
+    waiting_publisher: str | None = None
     #: Whether the case status has made the case public (P, or X).
     public: bool = False
 
@@ -128,11 +130,11 @@ class DefensiveFacts:
         self,
         context: LedgerEntryContext,
         reference: object,
-        offered_by: str | None = None,
     ) -> tuple[list[CaseEvent], list[str]]:
         """The facts an admitted ``Add(CaseReference)`` entry records, each
-        naming *offered_by*, the participant that brought the reference to
-        the case (CEH-04-035)."""
+        naming the publisher the reference states (CEH-04-035).  A public
+        mitigation or detection that states none is reported: it cannot be
+        built (CM-05-031), so only a malformed ledger holds one."""
         if not isinstance(reference, Mapping):
             return [], ["an added case reference carries no reference object"]
         tags = reference_tags(reference) & DEFENSIVE_TAGS
@@ -150,15 +152,21 @@ class DefensiveFacts:
             else ["a tagged case reference states no known visibility"]
         )
         public = visibility is not None and visibility.is_public
+        publisher = actor_uri(
+            first_present(reference, "attributedTo", "attributed_to")
+        )
+        if public and publisher is None and tags - {_PATCH}:
+            problems.append(
+                "a public mitigation or detection reference states no"
+                " publisher (CM-05-031)"
+            )
         events: list[CaseEvent] = []
         for tag, available, published in _DEFENSES:
             if tag not in tags:
                 continue
-            self._emit(events, context, available, reference_id, offered_by)
+            self._emit(events, context, available, reference_id, publisher)
             if public:
-                self._emit(
-                    events, context, published, reference_id, offered_by
-                )
+                self._emit(events, context, published, reference_id, publisher)
         if _PATCH in tags and public and self._patch_open():
             if self.public:
                 self._emit(
@@ -166,11 +174,11 @@ class DefensiveFacts:
                     context,
                     EventKind.FIX_PUBLISHED,
                     reference_id,
-                    offered_by,
+                    publisher,
                 )
             else:
                 self.waiting_patch = reference_id
-                self.waiting_offerer = offered_by
+                self.waiting_publisher = publisher
         return events, problems
 
     def made_public(
@@ -196,11 +204,11 @@ class DefensiveFacts:
             context,
             EventKind.FIX_PUBLISHED,
             self.waiting_patch,
-            self.waiting_offerer,
+            self.waiting_publisher,
             gaps=gaps,
         )
         self.waiting_patch = None
-        self.waiting_offerer = None
+        self.waiting_publisher = None
         return events
 
     def _patch_open(self) -> bool:
@@ -216,7 +224,7 @@ class DefensiveFacts:
         context: LedgerEntryContext,
         kind: EventKind,
         reference_id: str,
-        offered_by: str | None,
+        published_by: str | None,
         *,
         gaps: list[GapLabel] | None = None,
     ) -> None:
@@ -227,7 +235,7 @@ class DefensiveFacts:
             context.event(
                 kind,
                 reference_id=reference_id,
-                offered_by=offered_by,
+                published_by=published_by,
                 gaps=gaps or (),
             )
         )

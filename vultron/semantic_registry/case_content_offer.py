@@ -127,8 +127,10 @@ ENTRIES: list[SemanticEntry] = [
                 heading="Offer case reference to case",
                 description=(
                     "Offers the act itself: an `Add` carrying the reference "
-                    "object, with its id, its `url` Link and its resource's "
-                    "`visibility`, and the case as the `Add`'s target."
+                    "object, with its id, its `url` Link, its resource's "
+                    "`visibility` and, in `attributedTo`, the actor that "
+                    "published the resource, and the case as the `Add`'s "
+                    "target."
                 ),
                 example="offer_case_reference_to_case",
                 notes=(
@@ -136,7 +138,9 @@ ENTRIES: list[SemanticEntry] = [
                     + " An admitted reference keeps its visibility as offered."
                     " Its Link may name a Note of the case."
                     " A `public_not_disclosing` reference tagged `exploit`"
-                    " is invalid and fails to parse. One that implies"
+                    " is invalid and fails to parse, as does a public one"
+                    " tagged `mitigation` or `signature` that states no"
+                    " publisher. One that implies"
                     " public awareness or a public exploit its sender's own"
                     " status does not report is refused whole, with a"
                     " refusal notice naming each missing state, and an"

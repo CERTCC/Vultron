@@ -150,14 +150,12 @@ class CaseEvent(BaseModel):
             was read from (CEH-04-033).  A fix published at the entry that
             makes the case public names the earlier ``patch`` reference.
             Required there and absent on every other kind.
-        offered_by: For a defensive fact, the participant that brought its
-            reference to the case: the sender of the offer the CASE_MANAGER
-            accepted, or the reporter of the status whose evidence the
-            CASE_MANAGER lifted (CEH-04-035, CM-34-004, CM-34-013).
-            ``None`` when the ledger names neither, as for a reference the
-            CASE_MANAGER added on its own.  Absent on every other kind.
-            The offerer stands in for the publisher until #7331 makes a
-            public reference state its publisher.
+        published_by: For a defensive fact, the actor that published the
+            resource its reference points at, as the reference states it in
+            ``attributedTo`` (CEH-04-035, CM-05-030).  A published mitigation
+            or detection always states one (CM-05-031); an available fact
+            or a fix published names one only when its reference states it.
+            Absent on every other kind.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -180,7 +178,7 @@ class CaseEvent(BaseModel):
     exit_cause: dict[str, JsonValue] | None = None
     bases: list[PublicStateBasis] = Field(default_factory=list)
     reference_id: NonEmptyString | None = None
-    offered_by: NonEmptyString | None = None
+    published_by: NonEmptyString | None = None
 
     #: Every time serializes in the one fixed form (CS-13-007, ADR-0167).
     _serialize_times = timestamp_serializer(
@@ -326,10 +324,10 @@ _KIND_FIELD_RULES: tuple[_FieldRule, ...] = (
         "only a defensive fact names a case reference",
     ),
     _FieldRule(
-        "offered_by",
+        "published_by",
         DEFENSIVE_KINDS,
         "",
-        "only a defensive fact names who offered its reference",
+        "only a defensive fact names its reference's publisher",
     ),
 )
 

@@ -58,9 +58,11 @@ from vultron.measure.advice import HindsightMark, NarrativeMark, case_goals
 from vultron.measure.advice.hindsight import (
     NO_ADVISED_OPTION,
     NO_STATE_CHANGE,
+    NO_STATED_PUBLISHER,
     VERDICT_MARKS,
     no_step,
     recorded_defense_facts,
+    recorded_defense_publishers,
 )
 from vultron.measure.advice.hindsight.taken import (
     Machine,
@@ -106,14 +108,21 @@ def _vendor_case() -> Ledger:
     return ledger
 
 
-def _publish(ledger: Ledger, trigger: DefenseTrigger, n: int = 1) -> int:
-    """The CASE_MANAGER admits a public reference of *trigger*'s defense."""
+def _publish(
+    ledger: Ledger,
+    trigger: DefenseTrigger,
+    n: int = 1,
+    publisher: str = CM,
+) -> int:
+    """The CASE_MANAGER admits a public reference of *trigger*'s defense,
+    which states *publisher* as its resource's publisher (CM-05-031)."""
     return add_reference(
         ledger,
         case_reference(
             f"urn:uuid:ref-{trigger}-{n}",
             _TAGS[trigger],
             visibility="public_not_disclosing",
+            publisher=publisher,
         ),
     )
 
@@ -242,8 +251,9 @@ def test_a_first_publication_is_graded_against_the_options_before_it(
     trigger: DefenseTrigger, tmp_path: Path
 ) -> None:
     """The entry that records the first published fact is graded goal by
-    goal, by the Case Manager's option that publishes it, and gains the
-    desiderata its fact serves; it never makes the case public."""
+    goal, by the option that publishes it, credited to the Case Manager its
+    reference states as the publisher, and gains the desiderata its fact
+    serves; it never makes the case public."""
     ledger = _vendor_case()
     at = _publish(ledger, trigger)
     line = _marks(ledger, tmp_path)[at]
@@ -294,7 +304,9 @@ def test_a_defensive_change_no_one_option_makes_is_not_graded(
     ledger = _vendor_case()
     at = add_reference(
         ledger,
-        case_reference("urn:uuid:ref-x", *tags, visibility=visibility),
+        case_reference(
+            "urn:uuid:ref-x", *tags, visibility=visibility, publisher=CM
+        ),
     )
     line = _marks(ledger, tmp_path)[at]
     assert (line.mark, line.note) == (
@@ -432,3 +444,80 @@ def test_a_fix_published_alone_changes_nothing_graded(tmp_path: Path) -> None:
     assert at not in recorded_defense_facts(history)
     line = _marks(ledger, tmp_path)[at]
     assert (line.mark, line.note) == (HindsightMark.NEUTRAL, NO_STATE_CHANGE)
+
+
+# -- the step is credited to the publisher its reference states --------
+
+
+@pytest.mark.spec("SHD-09-032")
+@pytest.mark.parametrize("trigger", [MITIGATION, DETECTION])
+def test_a_first_publication_is_credited_to_its_stated_publisher(
+    trigger: DefenseTrigger, tmp_path: Path
+) -> None:
+    """A vendor publishes a workaround and the CASE_MANAGER admits a
+    reference naming it: the step is graded as the coordinator's option is,
+    and named for the vendor, which case advice lists no such option for
+    (CEH-04-035, #7331)."""
+    ledger = _vendor_case()
+    at = _publish(ledger, trigger, publisher=VENDOR)
+    line = _marks(ledger, tmp_path)[at]
+
+    assert line.mark in set(VERDICT_MARKS.values())
+    assert line.option == DefenseOption(
+        participant=VENDOR, trigger=trigger, source=Availability.NONE
+    )
+    assert _defenses_of(_record(_vendor_case()), VENDOR) == set()
+
+
+@pytest.mark.spec("SHD-09-032")
+def test_a_publishers_credit_scores_as_the_coordinators_option(
+    tmp_path: Path,
+) -> None:
+    """A published defense is one joint step whoever makes it, so crediting
+    the publisher changes no goal the mark lists."""
+    by_cm, by_vendor = _vendor_case(), _vendor_case()
+    at = _publish(by_cm, MITIGATION, publisher=CM)
+    _publish(by_vendor, MITIGATION, publisher=VENDOR)
+
+    (tmp_path / "cm").mkdir()
+    (tmp_path / "vendor").mkdir()
+    cm_line = _marks(by_cm, tmp_path / "cm")[at]
+    vendor_line = _marks(by_vendor, tmp_path / "vendor")[at]
+
+    assert vendor_line.mark is cm_line.mark
+    assert vendor_line.goals == cm_line.goals
+
+
+@pytest.mark.spec("SHD-09-032")
+def test_a_publication_stating_no_publisher_is_not_graded(
+    tmp_path: Path,
+) -> None:
+    """Only a malformed ledger holds a public mitigation with no publisher
+    (CM-05-031); its step is not graded, and no publisher is inferred from
+    the CASE_MANAGER that admitted it."""
+    ledger = _vendor_case()
+    at = add_reference(
+        ledger,
+        case_reference(
+            "urn:uuid:ref-unstated",
+            "mitigation",
+            visibility="public_not_disclosing",
+        ),
+    )
+    assert recorded_defense_publishers(ledger.history()) == {}
+
+    line = _marks(ledger, tmp_path)[at]
+
+    assert (line.mark, line.note, line.option) == (
+        HindsightMark.NOT_GRADED,
+        NO_STATED_PUBLISHER,
+        None,
+    )
+
+
+def test_the_recorded_publisher_is_read_from_the_published_fact() -> None:
+    ledger = _vendor_case()
+    add_reference(ledger, case_reference("urn:uuid:ref-m", "mitigation"))
+    at = _publish(ledger, DETECTION, publisher=VENDOR)
+
+    assert recorded_defense_publishers(ledger.history()) == {at: VENDOR}

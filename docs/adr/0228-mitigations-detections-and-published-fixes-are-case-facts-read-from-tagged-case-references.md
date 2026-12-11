@@ -19,11 +19,15 @@ status_override: >-
   X"." (2026-12-10, PR #7275). Asked whether that combination is refused, the maintainer
   then answered: "i think the exploit + public and disclosing rule makes sense. but i'd
   also prefer that to be in the validation at the sender side too, so it's an error at
-  object creation not just on receipt." (2026-12-10, PR #7275).
+  object creation not just on receipt." (2026-12-10, PR #7275). Revision 5 edited in
+  place in epoch 2 for #7331, under the maintainer's standing answer that revisions to this
+  ADR are edited in place: asked who a published mitigation credits, the maintainer chose
+  option (b), "the reference states its publisher": "I think b holds for exactly the "be
+  declarative" reason" (2026-12-11, Issue #7331).
 date: 2026-12-03
 created: 2026-12-03
-updated: 2026-12-10
-revision: 4
+updated: 2026-12-11
+revision: 5
 deciders: Allen D. Householder
 consulted: >-
   Claude Opus 5.5; the planning interview of Issue #6714; ADR-0174; ADR-0182;
@@ -84,6 +88,9 @@ The decision has five parts.
    The participant that offers a reference states it, and the CASE_MANAGER records it as offered.
    A resource is `public_disclosing` when it is public and would let an adversary reproduce the vul in short order; knowing only that a product has a problem does not, by itself, disclose it.
    A private copy that is later published is a second reference to the public copy.
+   A reference also states, in `attributedTo`, the actor that published its resource, which need not be the participant that offers the reference.
+   A public reference tagged `mitigation` or `signature` must state it: creating one without it fails, at its sender and wherever it is parsed, so no receiver infers a publisher.
+   A `private` reference publishes nothing and needs none, and a `patch` reference needs none, since a published fix counts for every vendor.
 2. **A reference may point at a case Note.**
    A mitigation or detection written as text in a case Note is made a fact by a reference tagged `mitigation` or `signature`, `private`, whose link is the Note's id.
    The reference is the one structured claim; the Note holds the content.
@@ -92,6 +99,7 @@ The decision has five parts.
    Mitigation published and detection published come from the first admitted public reference tagged `mitigation` or `signature`, whether it discloses the vul or not, so either can come before public awareness.
    Fix published is a part of public awareness, the vul and its fix both public: it occurs at the later of the first admitted public reference tagged `patch` and public awareness, so a silent patch becomes fix published when the vul becomes public.
    A published fact also makes its available fact true, at the same entry when none came before.
+   Each fact names the publisher its reference states, and the measures credit and hold back that publisher, not the participant that offered the reference.
    Public awareness itself comes only from the case status the CASE_MANAGER adopts, never from a reference.
 4. **A reference states its claim explicitly, and one that implies a public state agrees with its sender's own status.**
    A `public_disclosing` reference implies public awareness, and a `public_disclosing` reference tagged `exploit` implies a public exploit too.
@@ -117,6 +125,7 @@ The decision has five parts.
 - Good, because an embargo ends on a published defense only through a public-state claim the Case Owner authorized, never on a reference alone.
 - Good, because a participant cannot offer a disclosing or exploit reference that contradicts its own status, and the sender and the receiver check the same rule.
 - Good, because no receiver interprets an ambiguous reference, so two actors cannot read the same reference two ways.
+- Good, because a published mitigation or detection credits the participant that published it, not the one that passed its link along.
 - Neutral, because a case whose participants offer no tagged references measures the same as today, with no defensive fact.
 - Bad, because a case reference gains a required field, which changes the stored model and the wire format.
 - Bad, because whether a publication would let an adversary reproduce the vul is a judgment the offerer makes, and two participants can judge the same resource differently.

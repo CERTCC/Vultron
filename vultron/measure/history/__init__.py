@@ -26,8 +26,6 @@ Read through :mod:`vultron.measure.ledger`, never beside it:
   :func:`derive_case_steps` for it with the states reached at each entry.
 * :mod:`~vultron.measure.history.reading` —
   :func:`read_case_event_histories` for the files a caller names.
-* :mod:`~vultron.measure.history.offerers` — who brought each case
-  reference to the case, which its defensive facts name (CEH-04-035).
 * :mod:`~vultron.measure.history.intervals` — the interval between two
   case events, done, open, cut off by a close or unknown
   (:func:`case_event_interval`, CEH-07).

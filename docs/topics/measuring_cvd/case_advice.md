@@ -329,7 +329,8 @@ The step is **not beaten** when no open option beat it.
 It is **beaten** when an open option beat it, and the mark names each such option, with that option's change on each desideratum on which it does better.
 The comparison is the one on this page, over every desideratum of the case and every open option of the case's joint model.
 A participant's own answer to an open embargo Invite is graded in the same way, against the options open before it.
-The first published mitigation or detection that the case records is graded in the same way, as the coordinator's option that publishes it.
+The first published mitigation or detection that the case records is graded in the same way, as the option that publishes it.
+The grade names the publisher that the reference states, not the participant that offered the reference.
 Publishing it never makes the case public.
 A later publication of the same kind records no new fact, so it changes no state and its line is neutral.
 
