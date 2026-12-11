@@ -27,7 +27,7 @@ can be read off the tree:
   them carries ``@pytest.mark.spec("<ID>")``. A clause naming no test file is
   left to the SR-05-005 marker guard.
 - **An implementer-kind clause names a test file, not only a directory**
-  (MS-10-009). A ``protocol`` or ``foundation`` clause such as "integration
+  (MS-10-043). A ``protocol`` or ``foundation`` clause such as "integration
   tests in ``test/demo/`` confirm ..." names no check a reader can find, and
   it slips past the marker check above, which reads only files.
 
@@ -37,7 +37,8 @@ The second has a backlog, so it is held back two ways instead: ``spec-lint
 :func:`changed_requirement_ids`), and a growth guard under
 ``test/architecture/`` fails each requirement a PR adds to the set.
 
-Requirements: specs/meta-specifications.yaml MS-10-009 through MS-10-011.
+Requirements: specs/meta-specifications.yaml MS-10-009 through MS-10-011 and
+MS-10-043.
 """
 
 from __future__ import annotations
@@ -362,7 +363,7 @@ def directory_only_problem(spec_id: str, spec: Spec) -> str | None:
         return None
     return (
         f"{spec_id}: kind={spec.kind.value} verification names no test "
-        f"file, only {', '.join(f'`{d}`' for d in dirs)} (MS-10-009). "
+        f"file, only {', '.join(f'`{d}`' for d in dirs)} (MS-10-043). "
         f"Name the test file that carries "
         f'@pytest.mark.spec("{spec_id}") and say what it asserts.'
     )

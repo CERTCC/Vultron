@@ -1136,9 +1136,8 @@ groups:
       it exists is MS-15-001's finding, so a spec written before its test still
       passes this check.
     verification: >-
-      `test/metadata/specs/test_verification_refs.py::TestDirectoryOnlyClauses`
-      checks that a clause naming only a test directory fails `lint()`, and that one
-      naming a test module passes.
+      The marked tests check that a clause naming only a test directory fails
+      `lint()`, and that one naming a test module passes.
     relationships:
     - rel_type: verifies
       spec_id: MS-10-009
