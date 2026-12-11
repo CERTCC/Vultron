@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Each embargo Invite as an order goal of its invitee: the answer comes
-before the timeout (#7043, SHD-03-030)."""
+before the timeout (#7043, SHD-03-030 to SHD-03-032)."""
 
 from __future__ import annotations
 
@@ -50,6 +50,8 @@ from vultron.measure.advice import (
     better_on,
     case_goal_keys,
     case_goals,
+    is_neutral,
+    is_no_harm,
     judge_invite,
     judge_option,
 )
@@ -69,7 +71,11 @@ from vultron.measure.baselines import (
     path_counts,
 )
 from vultron.measure.baselines.consent import ConsentKind
-from vultron.measure.baselines.values import CasePrefix, case_model
+from vultron.measure.baselines.values import (
+    CasePrefix,
+    case_model,
+    deployers,
+)
 from vultron.measure.baselines.walk import Step
 from vultron.measure.history import (
     CaseEvent,
@@ -152,9 +158,9 @@ def invited() -> CaseGoals:
 # --- the chance value ---
 
 
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-031")
 def test_the_invite_chance_is_both_invitee_models_answered_share() -> None:
-    """2/3, a toss-up with both ends included (ADR-0235 rule 2)."""
+    """2/3, a toss-up with both ends included (SHD-03-008)."""
     for model in (SEATED_INVITEE_MODEL, STUB_INVITEE_MODEL):
         assert path_counts(model).answered_share == INVITE_ANSWER_CHANCE
     assert Fraction(2, 3) == INVITE_ANSWER_CHANCE
@@ -182,7 +188,7 @@ def _row(kind: RecordKind, index: int, embargo: str = "e1") -> CaseEvent:
     return _event(kind, index, **fields)
 
 
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-032")
 def test_each_invite_ends_once_by_its_first_answer_or_timeout() -> None:
     """A late answer after a timeout ends nothing; an Invite after a
     timeout opens a new one, and one still waiting is open (EMB-17-003).
@@ -236,7 +242,7 @@ def _consent(*invites: EmbargoInvite, row: EmbargoConsentState) -> CaseConsent:
     ],
     ids=["answered", "timed-out", "closed-out", "open", "embargo-gone"],
 )
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-031")
 def test_an_invite_goal_takes_its_state_from_how_the_invite_ended(
     end: InviteEnd | None,
     row: EmbargoConsentState,
@@ -256,7 +262,7 @@ def test_an_invite_the_consent_does_not_hold_is_refused() -> None:
         invite_status(InviteGoal(REPORTER, "e1", 3), consent)
 
 
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-031")
 def test_only_the_invitees_answer_or_a_lost_embargo_moves_it(
     invited: CaseGoals,
 ) -> None:
@@ -290,7 +296,7 @@ def test_only_the_invitees_answer_or_a_lost_embargo_moves_it(
     assert _on(rejected[0], key).state is _S.NO_LONGER_APPLIES
 
 
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-031")
 def test_an_open_invite_is_in_play_at_two_thirds_marked_equal(
     invited: CaseGoals,
 ) -> None:
@@ -310,7 +316,7 @@ def test_an_open_invite_is_in_play_at_two_thirds_marked_equal(
     ("act", "expected"),
     [("answer", _S.MET), ("time_out", _S.BROKEN)],
 )
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-031")
 def test_an_invite_ended_in_the_history_reads_alike_after_every_option(
     act: str, expected: DesideratumStatus
 ) -> None:
@@ -327,7 +333,7 @@ def test_an_invite_ended_in_the_history_reads_alike_after_every_option(
         assert (goal.before, goal.state) == (expected, expected)
 
 
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-031")
 def test_an_invite_whose_proposal_was_rejected_no_longer_applies() -> None:
     ledger = _ledger()
     ledger.add(
@@ -395,13 +401,61 @@ def test_for_an_invitee_agree_beats_decline_and_any_answer_beats_none(
 
 
 @pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-011")
+def test_a_decline_is_no_harm_and_rejecting_the_proposal_ranks_lower(
+    invited: CaseGoals,
+) -> None:
+    """Two results of the comparison, which ranks broken and no longer
+    applies equal (SHD-03-010).  A non-owner's decline meets its own Invite goal and
+    moves nothing else, so it is a no-harm option, not a neutral one.
+    Rejecting the proposal makes every open Invite goal of it no longer
+    apply: no harm to any of them, but each ranks below an option that
+    leaves the Invite open."""
+    key = _key(invited, REPORTER)
+    decline = _answer(invited, REPORTER, PEC_Trigger.DECLINE)
+    assert [g.key for g in decline.gains] == [key]
+    assert is_no_harm(decline)
+    assert not is_neutral(decline)
+    first = invited.judgments[0]
+    open_keys = [
+        k
+        for k in invited.desiderata
+        if isinstance(k, InviteGoal) and _on(first, k).before is _S.IN_PLAY
+    ]
+    assert key in open_keys
+    rejected = [
+        j
+        for j in invited.judgments
+        if not isinstance(j.option, PECOption)
+        and j.option.event.kind is EventKind.EMBARGO_REJECTED
+    ]
+    kept = [
+        j
+        for j in invited.judgments
+        if all(_on(j, k).state is _S.IN_PLAY for k in open_keys)
+    ]
+    assert rejected
+    assert kept
+    for reject in rejected:
+        for k in open_keys:
+            goal = _on(reject, k)
+            assert goal.state is _S.NO_LONGER_APPLIES
+            assert goal.rank is GoalRank.LOST
+            assert not goal.harms
+        assert not any(isinstance(g.key, InviteGoal) for g in reject.gives_up)
+        for other in kept:
+            assert set(open_keys) <= set(better_on(other, reject))
+
+
+@pytest.mark.spec("SHD-03-030")
 def test_every_invite_of_the_case_is_a_goal_of_every_view(
     invited: CaseGoals,
 ) -> None:
     keys = [k for k in invited.desiderata if isinstance(k, InviteGoal)]
     assert {k.participant for k in keys} == {OWNER, VENDOR, REPORTER}
+    state = _prefix(_ledger()).state
     assert list(invited.desiderata) == list(
-        case_goal_keys(len(invited.vendors), invited.consent)
+        case_goal_keys(len(invited.vendors), invited.consent, deployers(state))
     )
     for judgment in invited.judgments:
         assert [g.key for g in judgment.goals] == list(invited.desiderata)
@@ -497,7 +551,7 @@ def _settled_revision() -> Step[JointState, Event]:
     raise AssertionError("the joint model settles no revision")
 
 
-@pytest.mark.spec("SHD-03-030")
+@pytest.mark.spec("SHD-03-031")
 def test_a_settled_revision_leaves_an_open_invite_in_play() -> None:
     """The joint model cannot tell an activated revision from a rejected
     one, so the Invite stays open; an exit ends it uncounted."""

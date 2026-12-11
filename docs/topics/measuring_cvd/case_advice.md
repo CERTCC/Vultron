@@ -62,6 +62,9 @@ An answer, agree or decline, meets it, and a timeout at the RSVP deadline breaks
 It no longer applies when the Invite ends uncounted: its embargo is rejected, canceled, replaced or ended before an answer, or the case's close times it out before its deadline.
 While the Invite is open, the goal is in play with the likelihood 2/3, a toss-up, from every point of the case ([Chance Values for Path Preferences](path_preference_chance.md#answered-invites-become-a-goal-for-each-invitee)).
 So both answers meet the goal, the agreement also advances the embargo goals, and for the invitee an agreement ranks above a decline, and a decline above leaving the Invite open.
+Thus a decline by a participant other than the Case Owner is a no-harm option: it meets its own Invite goal and moves nothing else.
+An option that ends a proposal before its Invites are answered, such as its rejection, makes each open Invite goal of it no longer apply.
+That is no harm, but [the comparison](#comparing-options-goal-by-goal) ranks "no longer applies" equal to "broken", so on each of those goals the option ranks below an option that leaves the Invite open.
 
 ---
 
