@@ -8893,8 +8893,7 @@ groups:
       The close-case emit's test asserts the act fails, sending nothing, when no holder
       is found:
       `test/core/behaviors/status/nodes/test_lifecycle.py::TestEmitCloseCaseNode::test_fails_when_case_manager_id_missing`.
-      Until the retirement lands that failure test is a strict `xfail` naming its
-      tracking issue. `test_delegated_trigger_fails_when_no_case_manager_holds_the_role`
+      `test_delegated_trigger_fails_when_no_case_manager_holds_the_role`
       in `test/core/use_cases/triggers/test_case_manager_never_unfilled.py` asserts a
       delegated trigger fails when no participant holds the role.
     adr:
@@ -8914,9 +8913,9 @@ groups:
       activity goes around it (CM-24-014), as MS-12-010 directs. Trees, helpers and
       resolvers are this codebase's structure.
     verification: >-
-      Until #3964 retires the success-with-a-warning arms, the strict `xfail`
       `test/core/behaviors/status/nodes/test_lifecycle.py::TestEmitCloseCaseNode::test_fails_when_case_manager_id_missing`
-      tracks the one that remains.
+      asserts the close-case emit fails, sending nothing, when no CASE_MANAGER
+      resolves.
     relationships:
     - rel_type: implements
       spec_id: CM-24-014

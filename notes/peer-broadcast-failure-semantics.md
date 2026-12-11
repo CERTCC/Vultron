@@ -9,6 +9,7 @@ description: >
   (BT-14-003).
 related_specs:
   - specs/behavior-tree-integration.yaml
+  - specs/case-management.yaml
   - specs/sync-ledger-replication.yaml
   - specs/case-ledger-processing.yaml
 related_notes:
@@ -37,16 +38,15 @@ Return `SUCCESS` with a `WARNING` instead when **all** of these hold:
   `Sequence`;
 - that `Sequence` is the non-fallback arm of a `Selector` whose fallback is
   `AlwaysSuccess` (or equivalent);
-- the missing prerequisite (activity factory, Case Manager recipient) is an
-  operational gap, not a data error.
+- the missing prerequisite (an activity factory) is an operational gap, not a
+  data error. A missing CASE_MANAGER recipient never is: a case always has one
+  (CM-02-014), so a node that resolves none fails (CM-24-008).
 
 **Why:** a FAILURE there makes the Selector fall through to its fallback, which
 reads as "the guard never matched" although the mutation is already written.
 Teardown must not be blocked by a notification gap.
 
-Example: `EmitCloseCaseNode` (`vultron/core/behaviors/status/nodes/lifecycle.py`).
-It still fails on hard data errors. A node directly in a `Sequence` with no such
-Selector parent fails fast.
+A node directly in a `Sequence` with no such Selector parent fails fast.
 
 ## Held-Back Catch-Up Exception (BT-14-003)
 

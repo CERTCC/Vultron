@@ -116,7 +116,6 @@ KNOWN_NODE_FEEDBACK_WARNINGS: frozenset[str] = frozenset(
         "vultron/core/behaviors/status/nodes/case_status_acceptance.py::CheckCaseStatusAcceptableNode.update",
         "vultron/core/behaviors/status/nodes/cs_invariant_guards.py::CheckCsEphemeralStateNode.update",
         "vultron/core/behaviors/status/nodes/cs_invariant_guards.py::CheckCsHistoryPrefixNode.update",
-        "vultron/core/behaviors/status/nodes/lifecycle.py::EmitCloseCaseNode.update",
         "vultron/core/behaviors/status/nodes/rm_declaration.py::AdjudicateRMDeclarationNode.update",
         "vultron/core/behaviors/status/nodes/rm_validation.py::ValidateRMTransitionNode.update",
         "vultron/core/behaviors/status/nodes/status_subject.py::CheckOnBehalfStatusShapeNode.update",

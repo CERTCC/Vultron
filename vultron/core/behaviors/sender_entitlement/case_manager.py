@@ -239,7 +239,7 @@ class SenderIsCaseManagerNode(SenderEntitlementConditionNode):
 
         if case_actor_id is None:
             self.logger.debug(
-                "%s: no CaseActor known for case '%s'"
+                "%s: no CASE_MANAGER known for case '%s'"
                 " — passing through for bootstrap handling",
                 self.name,
                 case_id,

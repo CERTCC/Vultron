@@ -213,13 +213,17 @@ class TestEmitCloseCaseNodePorts:
         with pytest.raises(NoDataAvailable):
             node.get_input("datalayer")
 
-    def test_success_when_factory_absent(
+    @pytest.mark.spec("CM-24-008")
+    def test_failure_when_no_case_manager_resolved(
         self, bt_scenario: BTTestScenario
     ) -> None:
+        """The optional ``case_actor_id`` port left unset fails the emit."""
         result = bt_scenario.run(
             EmitCloseCaseNode(case_id=CASE_ID), actor_id=ACTOR_ID
         )
-        bt_scenario.assert_success(result)
+        bt_scenario.assert_failure(result)
+        assert "case_actor_id not set" in (result.feedback_message or "")
+        assert bt_scenario.dl.outbox_list() == []
 
 
 # ---------------------------------------------------------------------------
