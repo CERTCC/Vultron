@@ -59,22 +59,21 @@ def _read_as_wire(
 ) -> _BM:
     """Read the record *record_id* and return it as *wire_cls*.
 
-    Uses ``wire_cls.from_core(...)`` so that a wire class that overrides
-    ``from_core`` applies its own conversion logic.  Reading and converting
-    in one step keeps the id at hand, so a miss names the record the store
-    lacks (EH-04-001, #7122).
+    Every class a caller passes is its own wire form (ARCH-25-003,
+    ADR-0211), so the stored record is returned unchanged; nothing is
+    converted.  Reading inside the helper keeps the id at hand, so a miss
+    names the record the store lacks (EH-04-001, #7122).
 
     Raises:
         VultronOwnRecordMissingError: when the store holds no record
-            *record_id*.  Every caller reads an id this actor's own state or
-            a trigger lookup resolved (#6922).
+            *record_id*, or holds one that is not a *wire_cls*.  Every caller
+            reads an id this actor's own state or a trigger lookup resolved
+            (#6922).
     """
-    core_obj = dl.read(record_id)
-    if core_obj is None:
+    record = dl.read(record_id)
+    if not isinstance(record, wire_cls):
         raise VultronOwnRecordMissingError(wire_cls.__name__, record_id)
-    if isinstance(core_obj, wire_cls):
-        return core_obj
-    return wire_cls.from_core(core_obj)  # type: ignore[attr-defined,return-value,no-any-return]
+    return record
 
 
 def _held_body(

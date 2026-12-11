@@ -30,7 +30,6 @@ from vultron.adapters.received_archive import (
 from vultron.core.models._helpers import _as_id
 from vultron.core.ports.case_outbox import CaseOutboxPersistence
 from vultron.errors import (
-    VultronOwnRecordMissingError,
     VultronValidationError,
     own_record_expected,
 )
@@ -59,6 +58,7 @@ from .._base import (
     _addressing,
     _already_sealed,
     _create_and_seal,
+    _read_as_wire,
 )
 from ._helpers import (
     _held_actor,
@@ -400,18 +400,9 @@ class _ParticipantsMixin:
     ) -> str:
         """Create and persist an ``Add(ParticipantStatus,
         target=<participant>/statuses)``."""
-        raw = self._dl.read(status_id)
-        if raw is None:
-            raise VultronOwnRecordMissingError("ParticipantStatus", status_id)
-        # No conversion step: ``as_ParticipantStatus`` *is* ``ParticipantStatus``
-        # (ARCH-25-003, ADR-0099), so the object read from the DataLayer is already the
-        # class the activity slot wants.  This previously called
-        # ``as_ParticipantStatus.from_core(raw)`` to make nested fields survive a
-        # boundary that no longer exists; once the pair collapsed, that call raised
-        # ``AttributeError: from_core`` and the use case reported "Activity
-        # construction failed".
+        status = _read_as_wire(self._dl, status_id, as_ParticipantStatus)
         activity = add_status_to_participant_activity(
-            status=cast(as_ParticipantStatus, raw),
+            status=status,
             participant=participant_id,
             actor=actor,
             to=to,
