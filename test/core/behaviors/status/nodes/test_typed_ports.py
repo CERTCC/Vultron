@@ -222,6 +222,7 @@ class TestEmitCloseCaseNodePorts:
             EmitCloseCaseNode(case_id=CASE_ID), actor_id=ACTOR_ID
         )
         bt_scenario.assert_failure(result)
+        assert "case_actor_id not set" in (result.feedback_message or "")
         assert bt_scenario.dl.outbox_list() == []
 
 

@@ -8914,8 +8914,8 @@ groups:
       resolvers are this codebase's structure.
     verification: >-
       `test/core/behaviors/status/nodes/test_lifecycle.py::TestEmitCloseCaseNode::test_fails_when_case_manager_id_missing`
-      asserts the close-case emit, the last node that carried a
-      success-with-a-warning arm for a case with no CASE_MANAGER, fails instead.
+      asserts the close-case emit fails, sending nothing, when no CASE_MANAGER
+      resolves.
     relationships:
     - rel_type: implements
       spec_id: CM-24-014

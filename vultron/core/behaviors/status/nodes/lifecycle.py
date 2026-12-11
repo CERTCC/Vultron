@@ -36,6 +36,7 @@ from vultron.core.behaviors.helpers import (
     executing_actor_id,
 )
 from vultron.core.behaviors.helpers.emit import _EmitSingleActivityBase
+from vultron.core.behaviors.node_logger import fail_with_fault
 from vultron.core.behaviors.status.nodes.threat_termination import (  # noqa: F401
     ThreatTerminationBranchNode,
     _ThreatTerminationSkipConditionNode,
@@ -109,12 +110,11 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
         if not case_manager_id:
             # A case always has a CASE_MANAGER (CM-02-014), so none resolved
             # is a fault, never a silent success (CM-24-008, CM-24-014).
-            self.feedback_message = (
+            return fail_with_fault(
+                self,
                 f"EmitCloseCase: case_actor_id not set on blackboard"
-                f" for case '{self.case_id}' — cannot emit"
+                f" for case '{self.case_id}' — cannot emit",
             )
-            self.logger.warning("%s", self.feedback_message)
-            return Status.FAILURE
 
         try:
             activity_id, _ = self.trigger_activity_factory.close_case(

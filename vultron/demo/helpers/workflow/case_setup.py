@@ -306,8 +306,9 @@ def setup_initialized_case(
     registers the vendor as a participant with
     ``[CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER]`` (CM-02-014, CM-02-015).
     Use :func:`setup_canonical_case` for any exchange that requires a separate
-    CaseActor service identity — ownership transfer among them — or the routing
-    silently degrades to the direct peer-to-peer path (a failure under CM-24-014).
+    CaseActor service identity — ownership transfer among them: in a
+    vendor-minted case the vendor is the CASE_MANAGER, so there is no separate
+    CaseActor to route through.
 
     Performs the standard setup shared by ``invite_actor_demo``,
     ``suggest_actor_demo``, and ``status_updates_demo``:

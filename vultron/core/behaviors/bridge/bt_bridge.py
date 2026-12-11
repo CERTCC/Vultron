@@ -428,8 +428,9 @@ class BTBridge(_BridgeSetup, _BridgeExecution):
                 # arms, BT-17-003).  Read by ``AnnounceCaseOnGenesisRejectNode``,
                 # ``SendMissingEntriesNode``, ``ConstructActivitiesNode`` and
                 # ``SendTerminateEmbargoActivityNode`` strictly, and by
-                # ``EmitCloseCaseNode`` if present.  Strict does not help
-                # against a stale value, which is present: a previous
+                # ``EmitCloseCaseNode``, which fails when it is unset.
+                # Strict does not help against a stale value, which is
+                # present: a previous
                 # execution's value, possibly another actor's, would address a
                 # genesis Announce, a replay or a trigger's activities to
                 # another case's manager (BT-09, BTND-03-009).

@@ -9,6 +9,7 @@ description: >
   (BT-14-003).
 related_specs:
   - specs/behavior-tree-integration.yaml
+  - specs/case-management.yaml
   - specs/sync-ledger-replication.yaml
   - specs/case-ledger-processing.yaml
 related_notes:
@@ -45,9 +46,7 @@ Return `SUCCESS` with a `WARNING` instead when **all** of these hold:
 reads as "the guard never matched" although the mutation is already written.
 Teardown must not be blocked by a notification gap.
 
-Example: `EmitCloseCaseNode` (`vultron/core/behaviors/status/nodes/lifecycle.py`)
-skips a missing factory, and fails when no CASE_MANAGER resolved or on a hard data
-error. A node directly in a `Sequence` with no such Selector parent fails fast.
+A node directly in a `Sequence` with no such Selector parent fails fast.
 
 ## Held-Back Catch-Up Exception (BT-14-003)
 
