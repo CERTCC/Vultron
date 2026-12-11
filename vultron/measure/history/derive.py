@@ -46,10 +46,9 @@ event, only its consent answer.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from vultron.core.models.embargo_termination import TerminationCauseKind
@@ -90,13 +89,13 @@ from vultron.measure.history.kinds import (
 )
 from vultron.measure.history.model import (
     CaseEvent,
-    CaseEventHistories,
     CaseEventHistory,
     ExcludedState,
     GapLabel,
     UnreadableEntry,
 )
 from vultron.measure.history.observing import ObservationKeeper, read_bases
+from vultron.measure.history.offerers import ReferenceOfferers
 from vultron.measure.history.reached import ReachedState
 from vultron.measure.history.register import RebuiltRegister
 from vultron.measure.history.reports import SignalReportKeeper
@@ -117,7 +116,6 @@ from vultron.measure.ledger import (
     dimension_state,
     first_present,
     payload_of,
-    read_case_ledgers,
 )
 
 logger = logging.getLogger(__name__)
@@ -166,9 +164,8 @@ class _Deriver:
     observed: ObservationKeeper = field(default_factory=ObservationKeeper)
     #: The defensive facts reached (ADR-0228).
     defense: DefensiveFacts = field(default_factory=DefensiveFacts)
-    #: The sender of each reference offer the CASE_MANAGER accepted, by
-    #: reference id (CEH-04-035).
-    accepted_offerers: dict[str, str] = field(default_factory=dict)
+    #: Who brought each case reference to the case (CEH-04-035).
+    offerers: ReferenceOfferers = field(default_factory=ReferenceOfferers)
 
     # -- one entry -----------------------------------------------------
 
@@ -409,55 +406,18 @@ class _Deriver:
 
     def _on_reference_added(self, context: _Entry, reference: object) -> None:
         """An admitted case reference: the defensive facts it records
-        (CEH-04-029 to CEH-04-032), each naming who offered it
-        (CEH-04-035)."""
-        reference_id = (
-            actor_uri(reference) if isinstance(reference, Mapping) else None
-        )
-        offerer = (
-            None if reference_id is None else self._offerer_of(reference_id)
+        (CEH-04-029 to CEH-04-032), each naming who offered it."""
+        offerer = self.offerers.of(
+            reference, self.observed.observations, self.case_managers
         )
         events, problems = self.defense.reference(context, reference, offerer)
         for problem in problems:
             self._unreadable(context.log_index, problem)
         self.events.extend(events)
 
-    def _on_reference_offer_accepted(
-        self, context: _Entry, offer: object
-    ) -> None:
-        """The CASE_MANAGER accepted a reference offer: keep its sender for
-        the reference it carries (CM-34-004, CEH-04-035)."""
-        if not isinstance(offer, Mapping):
-            return
-        offerer = actor_uri(offer.get("actor"))
-        add = offer.get("object")
-        reference = add.get("object") if isinstance(add, Mapping) else None
-        reference_id = actor_uri(reference)
-        if offerer is not None and reference_id is not None:
-            self.accepted_offerers[reference_id] = offerer
-
-    def _offerer_of(self, reference_id: str) -> str | None:
-        """The participant that brought *reference_id* to the case.
-
-        The sender of the latest offer of it the CASE_MANAGER accepted;
-        else the reporter of the first status whose public-state evidence
-        holds it, which the CASE_MANAGER lifts (CM-34-013); else ``None``.
-        A CASE_MANAGER relaying a status is no offerer.
-        """
-        offerer = self.accepted_offerers.get(reference_id)
-        if offerer is not None:
-            return offerer
-        for observation in self.observed.observations:
-            basis = observation.basis
-            reporter = observation.reporter
-            if (
-                basis is not None
-                and reporter is not None
-                and reporter not in self.case_managers
-                and any(e.id_ == reference_id for e in basis.evidence)
-            ):
-                return reporter
-        return None
+    def _on_offer_accepted(self, context: _Entry, offer: object) -> None:
+        """A reference offer accepted: keep its sender (CEH-04-035)."""
+        self.offerers.accept(offer)
 
     def _on_stub_accept(self, context: _Entry, invite: object) -> None:
         invitee = case_invitee(invite) or context.actor
@@ -1022,7 +982,7 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.CLOSE_CASE: _Deriver._on_close,
     MessageSemantics.ADD_CASE_REFERENCE_TO_CASE: _Deriver._on_reference_added,
-    MessageSemantics.ACCEPT_CASE_REFERENCE_OFFER: _Deriver._on_reference_offer_accepted,
+    MessageSemantics.ACCEPT_CASE_REFERENCE_OFFER: _Deriver._on_offer_accepted,
 }
 
 
@@ -1090,22 +1050,3 @@ def derive_case_steps(
         last_committed_at=deriver.last_committed_at,
     )
     return history, recorder.steps
-
-
-def read_case_event_histories(paths: Iterable[Path]) -> CaseEventHistories:
-    """Read the ledger files the caller names and derive each case's history.
-
-    The layer globs for nothing: *paths* is the whole input (CEH-02-003,
-    CEH-02-010).
-
-    Raises:
-        LedgerReadError: When a named file cannot be read at all.
-    """
-    read = read_case_ledgers(paths)
-    return CaseEventHistories(
-        histories={
-            case_id: case_event_history(ledger)
-            for case_id, ledger in read.cases.items()
-        },
-        unusable_rows=read.unusable_rows,
-    )
