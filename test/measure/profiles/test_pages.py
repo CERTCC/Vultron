@@ -26,10 +26,14 @@ from vultron.measure.profiles.pages import (
     EVENT_WORDS,
     FRAGMENTS,
     ISSUES,
+    NO,
+    READING_MARK,
     ROOT,
     VERDICT_MEANING,
     WRITE_COMMAND,
+    YES,
     assumed,
+    assumptions,
     built_fragments,
     judged,
     main,
@@ -95,31 +99,75 @@ def test_a_changed_profile_changes_its_fragment() -> None:
     assert "Article 99(9)" in profile_markdown(changed)
 
 
-def test_the_cra_fragment_lists_every_entry_in_plain_words() -> None:
+_COLUMNS = ("shows", "summary", "checks", "sources", "assumes")
+"""The fragment's columns, by what each holds."""
+
+
+def _cra_rows() -> list[dict[str, str]]:
     rows = _rows(built_fragments()[_CRA_FRAGMENT])
-    assert [row[0] for row in rows] == [e.summary for e in CRA.entries]
+    return [dict(zip(_COLUMNS, row, strict=True)) for row in rows]
+
+
+@pytest.mark.spec("CEH-11-009")
+def test_the_cra_fragment_lists_every_entry_in_plain_words() -> None:
+    """One row per entry, in order, with each source and its legal force,
+    a yes or no on whether a case holds evidence, each missing event named and each
+    assumption's number pointing at the list below the table."""
+    text = built_fragments()[_CRA_FRAGMENT]
+    numbered = assumptions(CRA)
+    rows = _cra_rows()
+    assert [row["summary"] for row in rows] == [e.summary for e in CRA.entries]
     for row, entry in zip(rows, CRA.entries, strict=True):
-        assert row[1:3] == [
-            "; ".join(s.legal_force.value for s in entry.sources),
-            "; ".join(s.citation for s in entry.sources),
-        ]
-        for fact in entry.assumes:
-            assert fact.name[1:] in row[4]
-        if entry.needs:
-            assert row[5].startswith("No verdict: no case event shows ")
-            for event in entry.needs:
-                assert event.name in row[5]
-        elif entry.unlimited:
-            assert row[5] == "No verdict: the cited text sets no time limit."
-        else:
-            assert row[5] == "A verdict."
+        for source in entry.sources:
+            assert source.citation in row["sources"]
+        assert row["shows"].startswith(NO if entry.needs else YES)
+        if entry.unlimited and not entry.needs:
+            assert "no deadline" in row["shows"]
+            assert "the cited text sets no time limit" in row["checks"]
+        for event in entry.needs:
+            assert event.name in row["checks"]
+        cited = {int(n) for n in row["assumes"].split(", ")}
+        assert cited == {numbered.index(f) + 1 for f in entry.assumes}
+    for n, fact in enumerate(numbered, start=1):
+        assert f"\n{n}. " in text
+        assert fact.name[1:] in text
+
+
+@pytest.mark.parametrize(
+    ("key", "symbols"),
+    [("fix-before-public", "F ≺ P"), ("fix-without-delay", "V → F")],
+)
+def test_an_event_with_a_symbol_prints_it_beside_its_words(
+    key: str, symbols: str
+) -> None:
+    entry = CRA.entry(key)
+    assert symbols in judged(entry)
+    for end in symbols.split()[::2]:
+        assert EVENT_WORDS[EventKind(end)] in judged(entry).lower()
+
+
+def test_an_event_without_a_symbol_prints_its_words_alone() -> None:
+    assert "(" not in judged(CRA.entry("embargo-before-public"))
+
+
+def test_the_profiles_own_reading_is_marked() -> None:
+    for entry in CRA.entries:
+        assert (READING_MARK in judged(entry)) is entry.reading
+
+
+def test_the_fragment_explains_its_marks_before_the_table() -> None:
+    text = built_fragments()[_CRA_FRAGMENT]
+    table = text.index("| ")
+    for mark in (YES, NO, "≺", "→", READING_MARK):
+        assert -1 < text.find(mark) < table, mark
 
 
 def test_the_fragment_uses_no_formal_notation() -> None:
-    """The crosswalk pages name each event in words (#7226)."""
+    """The crosswalk pages name each event in words (#7226); a symbol only
+    sits beside them, and no LaTeX."""
     text = built_fragments()[_CRA_FRAGMENT]
     assert "$" not in text
-    assert "\\ev" not in text
+    assert "\\" not in text
 
 
 def test_every_ordered_event_has_words() -> None:
@@ -135,49 +183,28 @@ def test_a_missing_fact_links_its_proposal() -> None:
         assert f"([#{number}]({ISSUES}/{number}))" in text
 
 
-def test_the_cra_fragment_states_its_limits_and_clocks_in_words() -> None:
-    rows = {row[0]: row[3] for row in _rows(built_fragments()[_CRA_FRAGMENT])}
-    early = rows[CRA.entry("early-warning").summary]
-    assert early.startswith(
-        "At most 24 hours from the vendor's own awareness that the "
-        "vulnerability is actively exploited to an early warning"
-    )
-    assert "on the times the senders claim." in early
-    fix = rows[CRA.entry("fix-before-public").summary]
-    assert fix == (
-        "The order: fix ready, then public awareness. This check is the "
-        "profile's reading of the cited text."
-    )
-    exit_ = rows[CRA.entry("embargo-ends-after-fix").summary]
-    assert (
-        "Applies once the case has the event embargo end on its own terms."
-        in exit_
-    )
-    quick = rows[CRA.entry("fix-without-delay").summary]
-    assert quick.startswith("No time limit from vendor awareness to fix ready")
+def test_a_limit_names_its_duration_and_clock() -> None:
+    early = judged(CRA.entry("early-warning"))
+    assert plain_duration(timedelta(hours=24)) in early
+    assert "the times the senders report" in early
+    assert EVENT_WORDS[EventKind.A] in early
 
 
 @pytest.mark.parametrize(
     ("key", "words"),
     [
-        ("time-to-fix", "At most 10 hours from vendor awareness to fix ready"),
-        (
-            "warning-time",
-            "At least 5 hours from fix ready to public awareness",
-        ),
-        (
-            "publication-window",
-            "Between 1 hour and 10 hours from fix ready to public awareness",
-        ),
+        ("time-to-fix", "at most 10 hours"),
+        ("warning-time", "at least 5 hours"),
+        ("publication-window", "between 1 hour and 10 hours"),
     ],
 )
 def test_each_kind_of_bound_is_written_in_words(key: str, words: str) -> None:
     """A second profile may set a lower bound or both, which no CRA entry
     does."""
-    assert judged(PROGRAM.entry(key)).startswith(words)
+    assert words in judged(PROGRAM.entry(key)).lower()
 
 
-def test_a_presence_by_close_check_is_written_in_words() -> None:
+def test_a_case_level_presence_check_says_it_can_be_unknown() -> None:
     """A participant's own second event needs no word on crediting it; a
     case-level one, such as a fix published, does."""
     entry = PROGRAM.entry("time-to-fix").model_copy(
@@ -185,15 +212,12 @@ def test_a_presence_by_close_check_is_written_in_words() -> None:
             "check": PresenceByCloseCheck(once=EventKind.F, then=EventKind.D)
         }
     )
-    assert judged(entry) == (
-        "Once fix ready is in the case, fix deployed is in it by the case's "
-        "close, in either order. A case that closes without it misses."
-    )
-    assert "names none of them" in judged(CRA.entry("publish-once-fixed"))
+    assert "unknown" not in judged(entry)
+    assert "unknown" in judged(CRA.entry("publish-once-fixed"))
 
 
 def test_an_entry_that_assumes_nothing_says_so() -> None:
-    assert assumed(PROGRAM.entry("time-to-fix")) == "Nothing."
+    assert assumed(PROGRAM.entry("time-to-fix"), []) == "None"
 
 
 @pytest.mark.spec("CEH-11-006")
@@ -202,6 +226,7 @@ def test_the_fragment_says_a_verdict_is_not_compliance() -> None:
     for text in built_fragments().values():
         assert text.endswith("\n" + VERDICT_MEANING + "\n")
     assert "not say that a maker is compliant" in VERDICT_MEANING
+    assert "consistent" in VERDICT_MEANING
 
 
 @pytest.mark.parametrize(

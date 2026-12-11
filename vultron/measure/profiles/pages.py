@@ -15,9 +15,10 @@
 
 ``uv run profile-docs --write`` rebuilds :data:`FRAGMENTS`: one table per
 profile, each entry in plain words with the legal force of each text it cites,
-what it judges, what it assumes and what a case shows of it, for that
-profile's crosswalk page to ``include-markdown``.  The table uses no formal
-notation.
+whether a case can show it, what Vultron checks, and the numbered facts it
+assumes, for that profile's crosswalk page to ``include-markdown``.  The
+table names each event in words, with an event's one-letter symbol beside
+them, and no LaTeX.
 
 ``--check`` exits 1 when a committed fragment differs from what the command
 builds, or when a profile fragment it no longer builds is left behind
@@ -45,6 +46,7 @@ from vultron.measure.profiles.cra import CRA
 from vultron.measure.profiles.model import (
     Assumption,
     End,
+    LegalForce,
     LimitCheck,
     OrderingCheck,
     PresenceByCloseCheck,
@@ -70,14 +72,15 @@ OWNED = "docs/reference/*/_profile_*.md"
 leftover, which ``--check`` names."""
 
 VERDICT_MEANING = (
-    "A verdict says whether a case's events are consistent with an entry.\n"
-    "It does not say that a maker is compliant with the source."
+    "A result says only whether a case's events are consistent with an "
+    "expectation.\n"
+    "Even a met result does not say that a maker is compliant with the source."
 )
 """What every profile's fragment says a verdict means (CEH-11-006)."""
 
 _CLOCKS: Mapping[IntervalClock, str] = {
-    IntervalClock.COMMITTED: "on the CASE_MANAGER's commit stamps",
-    IntervalClock.CLAIMED: "on the times the senders claim",
+    IntervalClock.COMMITTED: "the CASE_MANAGER's commit stamps",
+    IntervalClock.CLAIMED: "the times the senders report",
 }
 
 
@@ -165,6 +168,45 @@ def _proposed(fact: UnrecordedEvent | Assumption) -> str:
     return f"{fact.name} ([#{fact.proposal}]({ISSUES}/{fact.proposal}))"
 
 
+EVENT_SYMBOLS: Mapping[EventKind, str] = {
+    kind: kind.value
+    for kind in (
+        EventKind.V,
+        EventKind.F,
+        EventKind.D,
+        EventKind.P,
+        EventKind.X,
+        EventKind.A,
+    )
+}
+"""The events with a one-letter symbol on the case-state pages; a table
+prints the symbol beside the words, never in place of them."""
+
+YES = "✅ Yes"
+"""The first cell of an entry a case holds evidence for, before what kind."""
+
+NO = "❌ No"
+"""The first cell of an entry no case holds evidence for, before why."""
+
+READING_MARK = "†"
+"""Marks a check that is the profile's reading of the cited text."""
+
+_LEGAL_FORCE_WORDS: Mapping[LegalForce, str] = {
+    LegalForce.BINDING_PROVISION: "binding",
+    LegalForce.RECITAL: "recital, not binding",
+    LegalForce.COMMISSION_GUIDANCE: "guidance, not binding",
+}
+
+
+def _symbols(first: End, second: End, sign: str) -> str:
+    """`` (F ≺ P)`` when both ends have a symbol, else nothing."""
+    if not (isinstance(first, EventKind) and isinstance(second, EventKind)):
+        return ""
+    if first in EVENT_SYMBOLS and second in EVENT_SYMBOLS:
+        return f" ({EVENT_SYMBOLS[first]} {sign} {EVENT_SYMBOLS[second]})"
+    return ""
+
+
 def _bounds(limit: LimitCheck) -> str:
     """*limit*'s bounds in words."""
     low, high = limit.at_least, limit.at_most
@@ -177,31 +219,38 @@ def _bounds(limit: LimitCheck) -> str:
     return "no time limit"
 
 
+def _sentence(text: str) -> str:
+    return text[0].upper() + text[1:]
+
+
 def judged(entry: ProfileEntry) -> str:
-    """What *entry* judges, in words: its ordering or its limit, then its
-    conditions, then whether it is the profile's own reading."""
+    """What *entry* checks, in words: its ordering or its limit, then when
+    it applies, then a mark when it is the profile's own reading."""
     check = entry.check
     if isinstance(check, OrderingCheck):
         before, after = check.ends
         text = (
-            f"The order: {event_words(before.kind)}, then "
-            f"{event_words(after.kind)}."
+            f"{_sentence(event_words(before.kind))} comes before "
+            f"{event_words(after.kind)}"
+            f"{_symbols(before.kind, after.kind, '≺')}."
         )
     elif isinstance(check, LimitCheck):
-        text = (
-            f"{_bounds(check).capitalize()} from {event_words(check.start)} "
-            f"to {event_words(check.end)}, {_CLOCKS[check.clock]}."
-        )
+        start, end = event_words(check.start), event_words(check.end)
+        span = _symbols(check.start, check.end, "→")
+        if check.at_least is None and check.at_most is None:
+            text = f"The time from {start} to {end}{span}."
+        else:
+            text = f"{_sentence(_bounds(check))} from {start} to {end}{span}."
+        text += f" Uses {_CLOCKS[check.clock]}."
     elif isinstance(check, PresenceByCloseCheck):
         text = _presence_by_close_words(check)
     else:
-        text = "No ordering or limit over case events states it."
+        text = "No ordering or time limit over case events matches it."
     if entry.all_conditions:
         events = ", ".join(event_words(k) for k in entry.all_conditions)
-        noun = "event" if len(entry.all_conditions) == 1 else "events"
-        text += f" Applies once the case has the {noun} {events}."
+        text += f" Only in a case with {events}."
     if entry.reading:
-        text += " This check is the profile's reading of the cited text."
+        text += f" {READING_MARK}"
     return text
 
 
@@ -209,64 +258,123 @@ def _presence_by_close_words(check: PresenceByCloseCheck) -> str:
     """What *check* judges, in words."""
     once, then = event_words(check.once), event_words(check.then)
     text = (
-        f"Once {once} is in the case, {then} is in it by the case's close, "
-        "in either order. A case that closes without it misses."
+        f"Once {once} is in the case, {then} is in it by the time the case "
+        "closes, before or after. A case that closes without it misses."
     )
     if scope_of(history_kind(check.then)) is EventScope.CASE:
         text += (
-            f" Unknown in a case with several participants of its role, "
-            f"since {then} names none of them."
+            f" With several participants in the role, the answer is "
+            f"unknown, because {then} does not name which one."
         )
     return text
 
 
-def assumed(entry: ProfileEntry) -> str:
-    """What *entry* assumes that no case holds, in words."""
+def assumptions(profile: Profile) -> list[Assumption]:
+    """Each fact *profile*'s entries assume, once, in order of first use."""
+    seen: list[Assumption] = []
+    for entry in profile.entries:
+        seen += [fact for fact in entry.assumes if fact not in seen]
+    return seen
+
+
+def assumed(entry: ProfileEntry, numbered: list[Assumption]) -> str:
+    """The numbers of the facts *entry* assumes in *numbered*."""
     if not entry.assumes:
-        return "Nothing."
-    text = "; ".join(_proposed(fact) for fact in entry.assumes) + "."
-    return text[0].upper() + text[1:]
+        return "None"
+    return ", ".join(str(numbered.index(fact) + 1) for fact in entry.assumes)
 
 
 def shows(entry: ProfileEntry) -> str:
-    """Whether a case gives *entry* a verdict, or why not."""
-    reasons: list[str] = []
-    names = [_proposed(event) for event in entry.needs]
-    if len(names) == 1:
-        reasons.append(f"no case event shows {names[0]}")
-    elif names:
-        reasons.append(f"no case event shows any of these: {'; '.join(names)}")
+    """Whether a case holds evidence for or against *entry*, and what kind,
+    or why not, in a few words."""
+    if entry.needs:
+        return f"{NO}: not recorded"
     if entry.unlimited:
-        reasons.append("the cited text sets no time limit")
-    if not reasons:
-        return "A verdict."
-    return f"No verdict: {', and '.join(reasons)}."
+        return f"{YES}: time measured, no deadline"
+    return f"{YES}: met or missed"
+
+
+def why_not(entry: ProfileEntry) -> str:
+    """What *entry*'s evidence lacks, in sentences; empty when nothing."""
+    names = [_proposed(event) for event in entry.needs]
+    if names:
+        return f"**Not in any case:** {'; '.join(names)}."
+    if entry.unlimited:
+        return (
+            "**No deadline:** the cited text sets no time limit, so the case "
+            "shows how long it took and the reader judges whether that was "
+            "without delay."
+        )
+    return ""
+
+
+def sources(entry: ProfileEntry) -> str:
+    """*entry*'s sources, each with its legal force."""
+    return "; ".join(
+        f"{source.citation} *({_LEGAL_FORCE_WORDS[source.legal_force]})*"
+        for source in entry.sources
+    )
+
+
+def legend() -> str:
+    """How to read a profile's table."""
+    return f"""The table uses these marks:
+
+- {YES}: a Vultron case holds evidence for or against the expectation.
+  *Met or missed* means the case decides it.
+  *Time measured* means the case shows how long something took, and the
+  reader weighs it against words such as "without delay".
+- {NO}: no Vultron case holds that evidence, and the table says why.
+- *X* ≺ *Y* means event *X* comes before event *Y* in the case.
+  *X* → *Y* is the time from *X* to *Y*.
+- {READING_MARK} marks a check that is Vultron's reading of the cited text, \
+not the text's own words.
+- The **Assumes** column points to the numbered assumptions below the table.
+
+"""
+
+
+def _assumption_list(numbered: list[Assumption]) -> str:
+    """The numbered list the **Assumes** column points to."""
+    if not numbered:
+        return ""
+    items = "\n".join(
+        f"{n}. {_sentence(_proposed(fact))}."
+        for n, fact in enumerate(numbered, start=1)
+    )
+    return (
+        "\nAn expectation applies only when the assumptions that the "
+        "**Assumes** column points to hold.\n"
+        "No case records them yet, so a case is read as if they hold:\n\n"
+        f"{items}\n"
+    )
 
 
 def profile_markdown(profile: Profile) -> str:
     """*profile* as its crosswalk page's table."""
+    numbered = assumptions(profile)
     rows = (
         (
-            entry.summary,
-            "; ".join(source.legal_force.value for source in entry.sources),
-            "; ".join(source.citation for source in entry.sources),
-            judged(entry),
-            assumed(entry),
             shows(entry),
+            entry.summary,
+            " ".join(part for part in (judged(entry), why_not(entry)) if part),
+            sources(entry),
+            assumed(entry, numbered),
         )
         for entry in profile.entries
     )
     header = (
-        "Entry",
-        "Legal force",
+        "Evidence in a case?",
+        "Expectation",
+        "What Vultron checks",
         "Source",
-        "Judges",
         "Assumes",
-        "What a case shows",
     )
     return (
         _header(profile)
+        + legend()
         + markdown_table(header, rows)
+        + _assumption_list(numbered)
         + "\n"
         + VERDICT_MEANING
         + "\n"
@@ -300,6 +408,7 @@ def main(argv: list[str] | None = None) -> int:
 
 
 __all__ = [
+    "EVENT_SYMBOLS",
     "EVENT_WORDS",
     "FRAGMENTS",
     "ISSUES",
@@ -307,13 +416,20 @@ __all__ = [
     "ROOT",
     "VERDICT_MEANING",
     "WRITE_COMMAND",
+    "NO",
+    "READING_MARK",
+    "YES",
     "assumed",
+    "assumptions",
     "built_fragments",
     "event_words",
     "judged",
+    "legend",
     "main",
     "plain_duration",
     "profile_markdown",
     "shows",
+    "sources",
     "stale_fragments",
+    "why_not",
 ]
