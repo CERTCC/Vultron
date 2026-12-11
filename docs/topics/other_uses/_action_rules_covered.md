@@ -6,7 +6,7 @@ Do not edit by hand: change the covered action rules, then re-run the command.
 | Pattern | Carried over from | Roles | Action | Reason | Option | Covered by |
 |---|---|---|---|---|---|---|
 | $\cdot \cdot \cdot p\cdot A$ | $\cdot \cdot \cdot p\cdot A$ | any | Publish vulnerability | Defense | `cs.public_becomes_aware`, the first time | $\evP \prec \evX$ |
-| $\cdot \cdot \cdot p\cdot A$ | $\cdot \cdot \cdot p\cdot A$ | any | Publish mitigation | Defense | `cs.public_becomes_aware`, the first time | $\evP \prec \evX$ |
+| $\cdot \cdot \cdot p\cdot A$ | $\cdot \cdot \cdot p\cdot A$ | any | Publish mitigation | Defense | `defense.publish_mitigation`, the first time | $(\evF \lor \evM) \prec \evP$, $(\evF \lor \evM) \prec \evX$, $(\evFpub \lor \evMpub) \prec \evX$ |
 | $Vfdpx\cdot$<br/>RM DEFERRED, ACCEPTED | $Vfd\cdot \cdot \cdot$ | VENDOR | Create fix | Defense | `cs.fix_is_ready` | $\evF \prec \evP$, $\evF \prec \evX$, $\evF \prec \evA$, $\evF_i \prec \evExOwn$ |
 | $VfdP\cdot \cdot$<br/>RM DEFERRED, ACCEPTED | $Vfd\cdot \cdot \cdot$ | VENDOR | Create fix | Defense | `cs.fix_is_ready` | $\evF \prec \evX$, $\evF \prec \evA$ |
 | $VFdpx\cdot$<br/>RM DEFERRED, ACCEPTED | $VFd\cdot \cdot \cdot$ | VENDOR | Deploy fix | Defense | `cs.fix_is_deployed` | $\evD \prec \evP$, $\evD \prec \evX$, $\evD \prec \evA$ |

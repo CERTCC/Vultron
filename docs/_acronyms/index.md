@@ -245,6 +245,7 @@ sense the docs actually use.
 *[SR]: Special Report
 *[SRP]: Single Reporting Platform, ENISA's platform for Cyber Resilience Act notifications
 *[SSL]: Secure Sockets Layer
+*[SSSOM]: Simple Standard for Sharing Ontological Mappings
 *[SSVC]: Stakeholder-Specific Vulnerability Categorization
 *[STARTTLS]: Start Transport Layer Security, a protocol extension for upgrading a plaintext connection to a secure connection
 *[StartTLS]: Start Transport Layer Security, a protocol extension for upgrading a plaintext connection to a secure connection

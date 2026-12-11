@@ -46,6 +46,8 @@ from vultron.wire.as2.extractor._pattern import (
     ObjectForm,
 )
 
+pytestmark = pytest.mark.spec("VM-11-002")
+
 
 @pytest.fixture(scope="module")
 def graph() -> Graph:

@@ -40,11 +40,16 @@ from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.demo.recordings.layout import RECORDINGS_DIR
 from vultron.measure.baselines import (
+    CATALOG,
     CONTESTED,
+    DEPLOYER_OWN_COMPLETION,
     EXTENDED,
     ONE_VENDOR_MODEL,
     ORIGINAL,
+    PUBLIC_COMPLETION,
+    VENDOR_OWN_COMPLETION,
     ChanceReading,
+    Desideratum,
     EmbargoEnd,
     Event,
     EventKind,
@@ -54,15 +59,16 @@ from vultron.measure.baselines import (
     baseline,
     desideratum_by_notation,
     expected_outcome,
-    implications,
     replay,
 )
 from vultron.measure.baselines.desiderata import joint_values
+from vultron.measure.baselines.implication_search import count_once
 from vultron.measure.history import (
     CaseEvent,
     CaseEventHistory,
     CaseEventKind,
     EventKind as RecordKind,
+    ParticipantRoles,
     read_case_event_histories,
 )
 from vultron.measure.ledger import LedgerSource
@@ -77,11 +83,13 @@ from vultron.measure.scoring import (
     exit_end,
     scope_parts,
     score_case,
+    vendor_deploys,
     vendor_scope,
     walk_score,
 )
 from vultron.measure.scoring.model import VendorScore
 from vultron.measure.sequences import case_state_sequences
+from vultron.measure.standing import DesideratumStatus, desiderata_standing
 
 _CASE = "urn:uuid:case-1"
 _V1 = "https://example.org/actors/vendor-1"
@@ -168,7 +176,12 @@ def _extended(vendor: VendorScore) -> ScopeScore:
 
 #: The desiderata no scope holds: the contested ones, and ``F_i ≺ P``, which
 #: the twelve's ``F ≺ P`` already counts for the vendor.
-_LEFT_OUT = CONTESTED | {desideratum_by_notation(r"$\evF_i \prec \evP$")}
+_LEFT_OUT = CONTESTED | {
+    desideratum_by_notation(r"$\evF_i \prec \evP$"),
+    DEPLOYER_OWN_COMPLETION,
+}
+"""Outside a non-deploying vendor's parts; the deploying vendor's own
+completion goal is in a deploying vendor's in its place."""
 
 
 def test_every_one_vendor_desideratum_is_scored_once() -> None:
@@ -177,21 +190,17 @@ def test_every_one_vendor_desideratum_is_scored_once() -> None:
     are scored on the same walk as the rest (ADR-0234).  The contested
     ``V_i ≺ F_j`` and ``F_i ≺ P``, the twelve's ``F ≺ P`` for each vendor,
     are in neither part (ADR-0200)."""
+    assert DEPLOYER_OWN_COMPLETION in scope_parts(deployer=True).end
     scopes = scope_parts()
     listed = [d for part in scopes for d in part]
     assert len(set(listed)) == len(listed)
-    equivalent = {
-        frozenset((i.stronger, i.weaker))
-        for i in implications()
-        if i.equivalent
-    }
     assert [d for d in scopes.end if d in ORIGINAL] == list(ORIGINAL)
-    for d in (*ORIGINAL, *EXTENDED):
+    for d in CATALOG:
         if d in _LEFT_OUT:
             assert d not in listed, d.notation
             continue
         assert d in listed or any(
-            frozenset((d, kept)) in equivalent for kept in listed
+            count_once((kept, d)) == (kept,) for kept in listed
         ), d.notation
     assert [d.notation for d in scopes.embargo] == [
         r"$\evE \prec \evP$",
@@ -213,7 +222,9 @@ def test_a_scope_desideratum_no_one_vendor_walk_holds_is_refused(
     (pair,) = [d for d in EXTENDED if d.model is ModelName.TWO_VENDOR]
     misfiled = pair._replace(theme=Theme.AWARENESS)
     module.scope_parts.cache_clear()
-    monkeypatch.setattr(module, "scope_desiderata", lambda: (misfiled,))
+    monkeypatch.setattr(
+        module, "scope_desiderata", lambda deployer=False: (misfiled,)
+    )
     try:
         with pytest.raises(ValueError, match="another model"):
             module.scope_parts()
@@ -233,6 +244,9 @@ _RCV_END = (
     + (1 - Fraction(1))  # Ac_i ≺ F_i: chance always meets it (ADR-0227)
 )
 _F_BEFORE_EX_OWN_WEIGHT = 1 - Fraction(763711169, 92624962689)
+_COMPLETION = frozenset(
+    {VENDOR_OWN_COMPLETION.notation, PUBLIC_COMPLETION.notation}
+)
 
 
 def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
@@ -253,10 +267,14 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
     fix_first = _term(extended.embargo, r"\evF_i \prec \evExOwn")
     assert fix_first.met == 1
     assert fix_first.weight == _F_BEFORE_EX_OWN_WEIGHT
-    twelve = {d.notation for d in ORIGINAL}
-    handling = [t for t in extended.end.terms if t.notation not in twelve]
+    added = {d.notation for d in EXTENDED} - _COMPLETION
+    handling = [t for t in extended.end.terms if t.notation in added]
     assert all(t.met == 1 for t in handling)
     assert sum((t.weight for t in handling), Fraction(0)) == _RCV_END
+    # The vendor closes at 34, after its fix (26), P (28) and the embargo's
+    # exit (29): every completion event came first (ADR-0229).
+    completion = _term(extended.end, r"\evEx \prec \evC_i")
+    assert (completion.met, completion.settled) == (1, True)
 
 
 @pytest.mark.parametrize(
@@ -266,8 +284,8 @@ def test_a_recorded_vendors_score_includes_its_report_handling_desiderata() -> (
 )
 def test_every_recorded_vendor_is_scored_in_both_parts(path: Path) -> None:
     (history,) = read_case_event_histories([path]).histories.values()
-    desiderata = scope_parts()
     for vendor in score_case(history).vendors:
+        desiderata = scope_parts(vendor_deploys(history, vendor.participant))
         extended = _extended(vendor)
         assert [t.notation for t in extended.end.terms] == [
             d.notation for d in desiderata.end
@@ -344,17 +362,25 @@ def test_a_scope_the_case_may_never_enter_counts_as_met_when_not_entered() -> (
     """The vendor's report is closed after acceptance under an embargo
     still in force, so every report-handling desideratum is settled met,
     and so is each of the twelve whose first event has happened while its
-    second has not."""
+    second has not.  The close under the active embargo breaks the
+    completion goal: the embargo's exit, certain to come, follows it
+    (ADR-0229), though the history has not settled it yet."""
     (vendor,) = score_case(_vendor_done_embargo_active()).vendors
     end = _extended(vendor).end
-    twelve = {d.notation for d in ORIGINAL}
-    handling = [t for t in end.terms if t.notation not in twelve]
+    completion = _term(end, r"\evEx \prec \evC_i")
+    assert (completion.met, completion.settled) == (0, None)
+    added = {d.notation for d in EXTENDED} - _COMPLETION
+    handling = [t for t in end.terms if t.notation in added]
     assert handling
     assert all(t.met == 1 for t in handling)
+    originals = {d.notation for d in ORIGINAL}
     settled = {
-        t.notation for t in end.terms if t.notation in twelve and t.met == 1
+        t.notation for t in end.terms if t.notation in originals and t.met == 1
     }
     assert settled == {rf"$\ev{a} \prec \ev{b}$" for a in "VFD" for b in "PXA"}
+    # The fix came before the close, so the vendor's own part is met.
+    own = _term(end, VENDOR_OWN_COMPLETION.notation.strip("$"))
+    assert (own.met, own.settled) == (1, True)
 
 
 def test_an_open_scope_combines_its_chance_and_its_conditional_value() -> None:
@@ -419,9 +445,11 @@ def test_publication_after_an_invalid_close_scores_the_report_handling_as_broken
 
 
 def test_a_part_whose_events_have_all_happened_has_one_score() -> None:
-    """``rcv`` ends at ``VFP``: its embargo part is settled, and its end
-    part is open only in the twelve's orderings of ``D``, ``X`` and ``A``
-    that have not happened."""
+    """``rcv`` ends at ``VFP`` with no defensive fact: its embargo part is
+    settled, and its end part is open only in the twelve's orderings of
+    ``D``, ``X`` and ``A`` that have not happened, and in the defensive
+    desiderata over the published facts, which have not happened either.
+    The fix came first, so each fallback it puts first is met."""
     (vendor,) = _recording("rcv").vendors
     extended = _extended(vendor)
     embargo = extended.embargo
@@ -431,7 +459,16 @@ def test_a_part_whose_events_have_all_happened_has_one_score() -> None:
         r"$\evD \prec \evX$",
         r"$\evD \prec \evA$",
         r"$\evX \prec \evA$",
+        r"$(\evFpub \lor \evMpub) \prec \evX$",
+        r"$(\evFpub \lor \evMpub) \prec \evA$",
+        r"$\evDtpub \prec \evA$",
     }
+    for fix_first in (
+        r"$(\evF \lor \evM) \prec \evP$",
+        r"$(\evF \lor \evM) \prec \evX$",
+        r"$(\evF \lor \evM) \prec \evA$",
+    ):
+        assert _term(extended.end, fix_first).met == 1
     end = extended.end
     assert end.worst < end.expected < end.best
 
@@ -922,3 +959,80 @@ def test_events_of_separate_entries_are_ordered_by_log_index(
     assert record.position(Event(EventKind.P), ()) == public
     (vendor,) = score_case(history).vendors
     assert _term(_extended(vendor).end, r"$\evF \prec \evP$").met == met
+
+
+# ---------------------------------------------------------------------------
+# The vendor's completion goal: who learned before whom, and whether it deploys
+# ---------------------------------------------------------------------------
+
+
+def _public_first(roles: tuple[str, ...] = ("VENDOR",)) -> CaseEventHistory:
+    """The public learns at 1; the vendor records its awareness at 3 and
+    fixes at 4.  The public awareness forces the vendor's, so the history
+    places it at 1, tied with the public's (CEH-05-009)."""
+    history = _history(
+        _event(1, CSEvent.P),
+        _event(3, RecordKind.REPORT_RECEIVED, _V1),
+        _event(3, CSEvent.V, _V1),
+        _event(4, RecordKind.REPORT_ACCEPTED, _V1),
+        _event(4, CSEvent.F, _V1),
+    )
+    return history.model_copy(
+        update={
+            "participant_roles": [
+                ParticipantRoles(participant=_V1, log_index=0, roles=roles)
+            ]
+        }
+    )
+
+
+@pytest.mark.spec("CEH-10-006")
+def test_a_public_that_learned_first_leaves_the_case_completion_goal() -> None:
+    """The case's part of the completion goal no longer applies; the
+    vendor's own part is still scored."""
+    (vendor,) = score_case(_public_first()).vendors
+    end = _extended(vendor).end
+    public = _term(end, r"\evP, \evEx \prec \evC_i")
+    assert (public.entered, public.settled) == (0, None)
+    (status,) = [
+        s.status
+        for s in desiderata_standing(_extended(vendor), deployer=False)
+        if s.notation == PUBLIC_COMPLETION.notation
+    ]
+    assert status is DesideratumStatus.NO_LONGER_APPLIES
+    own = _term(end, VENDOR_OWN_COMPLETION.notation.strip("$"))
+    assert own.settled is True
+
+
+def test_a_vendor_that_learned_first_is_scored_on_the_case_completion_goal() -> (
+    None
+):
+    history = _history(
+        _event(1, RecordKind.REPORT_RECEIVED, _V1),
+        _event(1, CSEvent.V, _V1),
+        _event(2, CSEvent.P),
+    )
+    (vendor,) = score_case(history).vendors
+    public = _term(_extended(vendor).end, r"\evP, \evEx \prec \evC_i")
+    assert public.entered == 1
+
+
+@pytest.mark.spec("CEH-12-004")
+@pytest.mark.parametrize(
+    ("roles", "own"),
+    [
+        (("VENDOR",), VENDOR_OWN_COMPLETION),
+        (("DEPLOYER", "VENDOR"), DEPLOYER_OWN_COMPLETION),
+    ],
+    ids=["vendor", "vendor-and-deployer"],
+)
+def test_a_vendor_that_also_deploys_is_scored_on_its_deployment(
+    roles: tuple[str, ...], own: Desideratum
+) -> None:
+    history = _public_first(roles)
+    record = CaseRecord(history, case_state_sequences(history).sequences)
+    assert record.path(_V1).deployer is (own is DEPLOYER_OWN_COMPLETION)
+    (vendor,) = score_case(history).vendors
+    notations = {t.notation for t in _extended(vendor).end.terms}
+    assert own.notation in notations
+    assert PUBLIC_COMPLETION.notation in notations

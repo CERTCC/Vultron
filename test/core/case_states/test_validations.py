@@ -246,5 +246,21 @@ class MyTestCase(unittest.TestCase):
             assert v.is_valid_history(h) is None
 
 
+@pytest.mark.parametrize(
+    ("src", "dst", "allowed"),
+    [
+        ("vfdpxa", "Vfdpxa", True),
+        ("vfdpxa", "vfdpxA", True),
+        ("vfdpxa", "VFdpxa", False),
+        ("Vfdpxa", "vfdpxa", False),
+        ("vfdpxa", "vfdpxa", False),
+    ],
+)
+def test_transition_allowed_answers_is_valid_transition(
+    src: str, dst: str, allowed: bool
+) -> None:
+    assert v.transition_allowed(src, dst) is allowed
+
+
 if __name__ == "__main__":
     unittest.main()

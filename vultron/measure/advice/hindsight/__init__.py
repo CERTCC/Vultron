@@ -24,6 +24,10 @@ what a trade traded for what (:func:`point_goals`).
 One mark grades a participant's own deliberate publication while an embargo
 it agreed to was in force: **bad**, whatever the options open (ADR-0236).
 
+A participant's own answer to an embargo Invite open before its entry, an
+entry that changes only that consent row, is graded goal by goal like any
+other open option (#6677).
+
 Three marks grade nothing.  **Neutral** marks an entry that changes no
 state, such as a note, and an option that keeps every state, which is
 advice, not a step.  **Chance** marks an event no participant of the case
@@ -33,8 +37,9 @@ states that it published deliberately (unless the embargo ended on its own
 terms at or before that entry and no exploit was public before it), and a
 deliberate publication by a participant that had not agreed to the embargo
 in force.  **Not graded** marks every other state change: one that changes
-only a participant's embargo consent, which the advice does not weigh, one
-whose change no single open option makes, one whose option the chance model
+only embargo consent and is not a participant's own answer to an Invite open
+before it, such as an invitation or a timeout, one whose change no single
+open option makes, one whose option the chance model
 holds no step for, an embargo change that leaves the register with no EM
 state, and one with no advice open before it, at the case's first entry or
 after a gap in the ledger.  Every line has a mark, and every line that grades
@@ -109,8 +114,10 @@ from vultron.measure.advice.hindsight.chance import (
 )
 from vultron.measure.advice.hindsight.grade import (
     PointBefore,
+    RecordedAnswer,
     consent_entries,
     hindsight_mark,
+    recorded_answers,
     ungraded_reason,
 )
 from vultron.measure.advice.hindsight.mark import (
@@ -167,6 +174,7 @@ __all__ = [
     "OwnPublication",
     "PointBefore",
     "PublisherStanding",
+    "RecordedAnswer",
     "StepGoals",
     "Verdict",
     "advice_gap",
@@ -179,6 +187,7 @@ __all__ = [
     "own_publication",
     "owns_state",
     "point_goals",
+    "recorded_answers",
     "register_trigger",
     "step_goals",
     "taken_option",

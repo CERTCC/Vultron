@@ -10,6 +10,8 @@ tracks:
   - "#6909"   # the defensive desiderata and their optional events
   - "#6910"   # case advice and the defensive action rules
   - "#6932"   # a public-state claim comes with evidence; unsupported is declined
+  - "#7281"   # the fix-first desiderata reward a case that ends sooner
+  - "#7293"   # epic: a benchmark profile sets how strictly each rule reads events
   - "#6969"   # epic: the measures grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
@@ -44,14 +46,15 @@ The measures order defensive facts beside the original six events (ADR-0228),
 under one reading of every ordering desideratum (ADR-0227). The reading is built
 (#6905, CEH-10): `Ordering` takes a `FirstOf` group on its left, and the walk
 breaks an ordering only when its right side comes first. Case advice asks for any
-one member of a group. A margin or a standing reads one event on each side
-through `Ordering.single`, which refuses a group, so #6909's group desiderata
-must teach those two a group before they enter a scope; a margin then counts
-from the group's first member. A case reference's three-valued `visibility` and
-its link to a case Note are built (CM-05-022, CM-05-023, CM-05-027, CM-05-028),
-as are the five facts in the event history (CEH-04-029 to CEH-04-034) and the
-check that a reference agrees with its sender's status (CM-34-015 to CM-34-018).
-The rest is not built yet.
+one member of a group. A margin or a standing reads a group too: a standing names
+each member, and a margin counts from the member recorded first. A case
+reference's three-valued `visibility` and its link to a case Note are built
+(CM-05-022, CM-05-023, CM-05-027, CM-05-028), as are the five facts in the event
+history (CEH-04-029 to CEH-04-034) and the check that a reference agrees with its
+sender's status (CM-34-015 to CM-34-018). The ten desiderata and their optional
+events are built (#6909, CEH-12); four of them are contested (#7281). Case advice
+offers publishing a mitigation or a detection as an option, and the defensive
+action rules name the desiderata its fact serves (#6910, SHD-05-024).
 
 ## Rulings and Their Reasons
 
@@ -108,6 +111,20 @@ The rest is not built yet.
   fix published at the adoption of X when no P came first. Reason: `pX` is
   ephemeral and its next event must be P (CSB-17-012), and the history already
   places the event a transient state forces (CEH-05-009).
+- **An optional defensive event is offered only beside one of the case's own
+  steps, never in a state that needs one event.** Reason: a defensive fact may
+  never occur, so it never keeps a walk going, and every baseline over the case's
+  own events stays as it was (CEH-12-002, CEH-12-011).
+- **The four fix-first desiderata are contested, outside every scope.** Reason:
+  they are met when the lesser defense never comes, and the walk holds it less
+  often the sooner it ends, so closing a report never accepted gains on all four
+  and case advice shows it harm-free (CEH-12-013, #7281).
+- **Publishing a mitigation or a detection is an open option; the other three
+  facts are not.** Each causes its published fact, and its available fact in the
+  same step, never P, and is offered until that fact is published. Reason: it is
+  one participant's act whose effect the facts state; a fact available only to
+  the participants and a fix published follow from other acts (ADR-0228,
+  SHD-05-024).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 
@@ -121,6 +138,9 @@ The rest is not built yet.
 
 ## Open Follow-ups
 
+- #7281: score the fix-first desiderata without rewarding a case that ends sooner.
+  Epic #7293 sets the direction: a benchmark profile states how strictly each rule
+  reads the case's events.
 - #6911: a published vul and a published fix as separate case states.
 - #6912: a publication as an activity of its own, on an existing AS2 verb.
 - #1955: a deployer's status records mitigation deployed, apart from fix deployed,

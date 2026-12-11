@@ -21,6 +21,7 @@ import pytest
 from pydantic import ValidationError
 
 from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
+from test.measure.advice.cases import then_event
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
@@ -56,6 +57,8 @@ from vultron.measure.action_rules import (
 )
 from vultron.measure.action_rules.expectations import (
     OptionNotAllowed,
+    Outcome,
+    check_expectation,
     walk_step,
 )
 from vultron.measure.action_rules.premises import (
@@ -68,6 +71,8 @@ from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
 )
+from vultron.measure.baselines import Event, EventKind
+from vultron.measure.standing import PECOption
 from vultron.measure.standing.joint import CasePrefix, NoJointStep
 
 pytestmark = ACTION_RULES_GROUP
@@ -215,6 +220,23 @@ def test_a_rule_that_would_be_both_kinds_is_refused() -> None:
             ),
             CS.Vfdpxa,
             EM.PROPOSED,
+            True,
+        ),
+        (
+            "pec.agree",
+            RulePattern(proposal=frozenset({EmbargoConsentState.INVITED})),
+            CS.Vfdpxa,
+            EM.NONE,
+            False,
+        ),
+        (
+            "pec.agree",
+            RulePattern(
+                em=frozenset({EM.REVISE}),
+                proposal=frozenset({EmbargoConsentState.INVITED}),
+            ),
+            CS.Vfdpxa,
+            EM.REVISE,
             False,
         ),
         (
@@ -234,8 +256,10 @@ def test_an_action_changes_state_only_where_the_chance_model_holds_it(
     em: EM,
     expected: bool,
 ) -> None:
-    """The chance model holds RM, CS and EM, but no consent state, and a
-    counter-proposal while one is open keeps the EM state."""
+    """The chance model holds RM, CS and EM, and the Case Owner's row only
+    for a proposal of an embargo not yet started (#6677): an answer to a
+    revision changes nothing it holds.  A counter-proposal while one is open
+    keeps the EM state."""
     rule = make_rule(pattern=pattern, action=action, desiderata=())
     assert changes_state(rule, cs, em) is expected
 
@@ -279,8 +303,19 @@ def test_the_matching_practices_follow_the_position_and_the_roles() -> None:
 
 @pytest.mark.spec("SHD-06-010")
 def test_a_practice_whose_pattern_is_undecided_is_not_listed() -> None:
-    """A consent practice reads PEC, so a reading with no consent state
-    lists it neither way; one that holds the vendor's invitation does."""
+    """A practice that reads PEC is listed neither way over a reading with
+    no consent state, and listed over one that holds the vendor's
+    invitation.  The authored consent answers are expectations now (#6677),
+    so the practice here is built for the test."""
+    practice = make_rule(
+        pattern=RulePattern(
+            em=frozenset({EM.PROPOSED}),
+            proposal=frozenset({EmbargoConsentState.INVITED}),
+        ),
+        action=Actions.MONITOR_FOR_ATTACKS,
+        desiderata=(),
+    )
+    assert rule_kind(practice) is RuleKind.GOOD_PRACTICE
     proposed = Position(
         vendor="v", rm=RM.ACCEPTED, cs=CS.Vfdpxa, em=EM.PROPOSED
     )
@@ -296,16 +331,13 @@ def test_a_practice_whose_pattern_is_undecided_is_not_listed() -> None:
         }
     )
     roles = {CVDRole.VENDOR}
+    assert matching_practices(proposed, roles, [practice]) == ()
+    assert matching_practices(invited, roles, [practice]) == (practice,)
     assert not [
         r
-        for r in matching_practices(proposed, roles)
-        if r.pattern.reads_consent
-    ]
-    assert [
-        r.action
         for r in matching_practices(invited, roles)
         if r.pattern.reads_consent
-    ] == ["pec.agree", "pec.decline"]
+    ]
 
 
 @pytest.mark.spec("SHD-06-010")
@@ -354,6 +386,51 @@ def test_a_publication_after_p_changes_no_state_and_before_p_is_the_p_option() -
         "cs.public_becomes_aware",
         None,
     )
+
+
+def _walk_prefix_at(cs: CS) -> CasePrefix:
+    (found, *_) = [p for p in walk_prefixes() if walk_position(p).cs is cs]
+    return found
+
+
+@pytest.mark.spec("SHD-05-024")
+def test_a_defensive_publication_after_p_still_causes_its_own_fact() -> None:
+    """SHD-05-024 holds per fact: once P has happened, publishing a
+    mitigation is still the option that causes mitigation published."""
+    rule = make_rule(
+        action=Actions.PUBLISH_MITIGATION, desiderata=("(F∨M)≺X",)
+    )
+    assert resolve_action(rule, _at(CS.VfdPxa)) == (
+        "defense.publish_mitigation",
+        None,
+    )
+    step = walk_step(_walk_prefix_at(CS.VfdPxa), "defense.publish_mitigation")
+    assert not isinstance(step, PECOption)
+    assert step.event == Event(EventKind.MITIGATION_PUBLISHED)
+    assert Event(EventKind.MITIGATION) in step.events
+
+
+@pytest.mark.spec("SHD-05-024")
+def test_a_later_publication_of_the_same_kind_changes_no_state() -> None:
+    """Once a mitigation is published, publishing one again changes no
+    state, while a detection's first publication still does."""
+    published = then_event(
+        _walk_prefix_at(CS.VfdPxa), EventKind.MITIGATION_PUBLISHED
+    )
+    with pytest.raises(NoJointStep):
+        walk_step(published, "defense.publish_mitigation")
+    again = make_rule(
+        action=Actions.PUBLISH_MITIGATION,
+        pattern=RulePattern(cs="VfdP.."),
+        desiderata=("(F∨M)≺X",),
+    )
+    result = check_expectation(again, published)
+    assert result is not None
+    assert result.outcome is Outcome.NOT_CHECKED
+    assert result.reason == NO_STATE_CHANGE
+    detection = walk_step(published, "defense.publish_detection")
+    assert not isinstance(detection, PECOption)
+    assert detection.event == Event(EventKind.DETECTION_PUBLISHED)
 
 
 # --- SHD-05-030: a rule joined to a forced step is not measured (D19) ---
@@ -411,7 +488,7 @@ def test_each_authored_option_is_an_option_case_advice_can_list() -> None:
         assert option in listed, rule
 
 
-# --- SHD-05-048: what the expectations on an option assert ---
+# --- SHD-05-052: what the expectations on an option assert ---
 
 
 def _embargo_at(em: EM, cs: CS = CS.VFdpxa) -> Position:
@@ -424,7 +501,7 @@ _STARTS = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),)
 _EXTENDS = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY),)
 
 
-@pytest.mark.spec("SHD-05-048")
+@pytest.mark.spec("SHD-05-052")
 @pytest.mark.parametrize(
     ("option", "em", "roles", "expected"),
     [
@@ -458,7 +535,7 @@ def test_an_option_carries_what_its_expectations_assert(
     assert asserted_goals(option, [_embargo_at(em)], roles) == expected
 
 
-@pytest.mark.spec("SHD-05-048")
+@pytest.mark.spec("SHD-05-052")
 def test_an_unmatched_or_unobservable_pattern_asserts_nothing() -> None:
     """Once the public is aware the embargo patterns do not match, and where
     the source cannot observe public awareness they are undecided: neither
@@ -479,7 +556,7 @@ def test_an_unmatched_or_unobservable_pattern_asserts_nothing() -> None:
     assert asserted_goals("em.propose", [], _ANYONE) == ()
 
 
-@pytest.mark.spec("SHD-05-048")
+@pytest.mark.spec("SHD-05-052")
 def test_each_assertion_is_given_once_from_the_rules_passed() -> None:
     """Several matching positions, or the same rule twice, give each
     assertion once; *rules* replaces the authored expectations, and a rule

@@ -24,7 +24,9 @@ from pathlib import Path
 import pytest
 
 from vultron.measure.baselines import (
+    CATALOG,
     CONTESTED,
+    DEFENSIVE,
     EXTENDED,
     ORIGINAL,
     ModelName,
@@ -47,6 +49,16 @@ _THEMES: dict[str, Theme] = {
             r"\evF \prec \evX",
             r"\evF \prec \evA",
             r"\evF_i \prec \evP",
+            r"(\evF \lor \evM) \prec \evP",
+            r"(\evF \lor \evM) \prec \evX",
+            r"(\evF \lor \evM) \prec \evA",
+            r"(\evFpub \lor \evMpub) \prec \evX",
+            r"(\evFpub \lor \evMpub) \prec \evA",
+            r"\evDtpub \prec \evA",
+            r"\evF \prec \evM",
+            r"\evF \prec \evDt",
+            r"\evFpub \prec \evMpub",
+            r"\evFpub \prec \evDtpub",
         )
     },
     **{
@@ -83,34 +95,45 @@ _THEMES: dict[str, Theme] = {
     },
     **{
         rf"${n}$": Theme.HANDLING
-        for n in (r"\evAc_i \prec \evF_i", r"\evV_i \prec \evF_j")
+        for n in (
+            r"\evAc_i \prec \evF_i",
+            r"\evV_i \prec \evF_j",
+            r"\evF_i \prec \evC_i",
+            r"\evF_i, \evD_i \prec \evC_i",
+            r"\evP, \evEx \prec \evC_i",
+        )
     },
 }
 
 
 def test_every_desideratum_has_a_theme() -> None:
-    catalog = (*ORIGINAL, *EXTENDED)
+    catalog = CATALOG
     missing = [d.notation for d in catalog if not isinstance(d.theme, Theme)]
     assert not missing, f"desiderata without a theme: {missing}"
     assert {d.notation: d.theme for d in catalog} == _THEMES
 
 
 def test_every_theme_has_a_desideratum() -> None:
-    assert {d.theme for d in (*ORIGINAL, *EXTENDED)} == set(Theme)
+    assert {d.theme for d in CATALOG} == set(Theme)
 
 
-def test_the_twelve_come_from_2021_and_the_rest_from_the_process_models() -> (
-    None
-):
+def test_each_desideratum_records_the_source_that_first_listed_it() -> None:
     assert {d.origin for d in ORIGINAL} == {Origin.REPORT_2021}
     assert {d.origin for d in EXTENDED} == {Origin.PROCESS_MODELS}
+    assert {d.origin for d in DEFENSIVE} == {Origin.DEFENSIVE_FACTS}
     # No measure tells the twelve apart: they take chance from the same
     # model as the rest (ADR-0234).
     assert {d.model for d in ORIGINAL} == {ModelName.ONE_VENDOR}
 
 
-def test_the_contested_desideratum_is_v_i_before_f_j() -> None:
-    assert {d.notation for d in CONTESTED} == {r"$\evV_i \prec \evF_j$"}
+def test_the_contested_desiderata_are_v_i_before_f_j_and_fix_first() -> None:
+    assert {d.notation for d in CONTESTED} == {
+        r"$\evV_i \prec \evF_j$",
+        r"$\evF \prec \evM$",
+        r"$\evF \prec \evDt$",
+        r"$\evFpub \prec \evMpub$",
+        r"$\evFpub \prec \evDtpub$",
+    }
 
 
 def _is_origin(node: ast.AST) -> bool:

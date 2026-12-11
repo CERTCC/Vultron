@@ -32,3 +32,8 @@ SM-11 governs the generated statecharts, not the ontology's projection of
 the same tables, so `test/metadata/ontology/test_state_machines.py` cites
 the issue's acceptance criteria with no spec marker. Three layers now rest on
 ADR-0238 alone, so the VM or IMPLTS group this file asks for is due.
+
+**Resolved by #7308.** The VM-11 group in `specs/vocabulary-model.yaml` states
+what each generated layer declares and from which code, that one layer declares
+each term, the write command and in-sync check, the drift check and the formal
+report, and the tests in `test/metadata/ontology/` carry its markers.

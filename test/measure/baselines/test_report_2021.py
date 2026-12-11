@@ -30,6 +30,7 @@ from vultron.measure.baselines import (
     baseline,
     baseline_comparisons,
     report_2021_baselines,
+    sides,
 )
 from vultron.measure.baselines.render import baseline_comparison_table
 
@@ -66,8 +67,7 @@ EXACT = {
 
 
 def _key(desideratum: Desideratum) -> str:
-    (o,) = desideratum.query.orderings
-    before, after = o.single
+    (before,), after, _ = sides(desideratum)
     return f"{before.kind.value}{after.kind.value}"
 
 

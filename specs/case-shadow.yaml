@@ -349,6 +349,117 @@ groups:
       asserts each scored state from the readings at both points.
     stories:
     - story_2026_103
+  - id: SHD-03-026
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      Case advice MUST list a participant's agreement to and decline of an
+      embargo Invite it has not answered as open options of that participant,
+      judged on every desideratum of the case.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-007
+    rationale: >-
+      An invitee's answer is a step the participant takes, so the advice
+      weighs it as it weighs any other option. Only an open (`INVITED`) row
+      lists answers: changing an earlier answer, which CM-18-003 also allows,
+      answers no Invite, so it is not listed. The answer belongs to the
+      participant whose row it is, so only that participant's view lists it
+      (SHD-03-019).
+    verification: >-
+      `test/measure/advice/test_consent_options.py::test_each_invitee_answer_is_an_open_option_of_its_participant`
+      asserts both answers of each open row, in the invitee's view only and
+      judged on every desideratum, and
+      `test/shadow/dashboard/view/test_goal_advice.py::test_an_answer_to_an_invite_is_named_by_its_participant_and_embargo`
+      asserts the comparison names the answer by its participant and embargo.
+    stories:
+    - story_2026_103
+  - id: SHD-03-027
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The chance model MUST hold only one consent row: the Case Owner's row for
+      a proposed embargo, and only while that row is open, timed out or
+      declined.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-026
+    rationale: >-
+      The CASE_MANAGER refuses the Case Owner's activation while the Case
+      Owner's own row is declined (MSM-07-037), the one way a consent row
+      changes the joint model's steps. Any other row would change no step,
+      so the walk keeps its events and chances and reads such an answer as
+      moving nothing; SHD-03-029 takes what it leaves out as given. Holding
+      no row for a new proposal keeps every baseline unchanged.
+    verification: >-
+      `test/measure/baselines/test_answers.py::test_an_agreement_or_a_step_off_the_proposal_drops_the_row`
+      asserts when the row is dropped,
+      `test/measure/baselines/test_answers.py::test_with_no_row_the_walk_is_the_joint_model`
+      asserts the baselines are unchanged,
+      `test/measure/advice/test_consent_options.py::test_an_owner_answer_that_lets_the_embargo_start_raises_an_embargo_goal`
+      asserts the Case Owner's agreement raises the embargo goal its decline
+      lowers.
+    stories:
+    - story_2026_103
+  - id: SHD-03-028
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    statement: >-
+      The chance model MUST allow no embargo start while the Case Owner's row
+      for the proposal is declined.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-027
+    rationale: >-
+      The CASE_MANAGER refuses the Case Owner's activation while the Case
+      Owner's own row is declined (MSM-07-037), so a start there is no step
+      the case can take.
+    verification: >-
+      `test/measure/baselines/test_answers.py::test_a_declined_owner_row_blocks_the_start_and_an_open_one_does_not`
+      asserts the walk's steps, and
+      `test/measure/advice/test_consent_options.py::test_no_embargo_start_is_open_while_the_owner_declines`
+      asserts the case advice lists no start then.
+    stories:
+    - story_2026_103
+  - id: SHD-03-029
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0235
+    - ADR-0240
+    statement: >-
+      Case advice MUST take each participant's agreement to an embargo Invite
+      as given to improve the odds of the embargo before public awareness and
+      of the fix deployed before it, under ADR-0240's first premise, except
+      for the embargo goal of an agreement the chance model reads.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-03-026
+    rationale: >-
+      An agreement binds the participant not to publish, so it makes
+      publication less likely, which the walk cannot show (ADR-0240).
+      "Accepting an embargo increases the probability that an embargo goes
+      on the case", so "accepting is even better" than declining
+      (maintainer, 2026-12-10). The chance model reads the Case Owner's
+      agreement to a proposal on the embargo goal itself (SHD-03-027).
+    verification: >-
+      `test/measure/advice/test_consent_options.py::test_any_agreement_beats_a_decline_on_the_embargo_goals`
+      and
+      `test/measure/advice/test_consent_options.py::test_the_owners_agreement_keeps_the_walks_embargo_goal`
+      assert which goals are taken as given and that an agreement beats a
+      decline, and
+      `test/shadow/dashboard/view/test_goal_advice.py::test_an_agreement_shows_its_premise_in_full_words`
+      and
+      `test/shadow/dashboard/view/test_marks.py::test_a_change_taken_as_given_names_its_premise_in_full`
+      assert the premise is shown in full words.
+    stories:
+    - story_2026_103
   - id: SHD-03-008
     priority: MUST
     kind: project
@@ -901,6 +1012,7 @@ groups:
     kind: project
     adr:
     - ADR-0235
+    - ADR-0228
     statement: >-
       Each action rule MUST name its roles, one action and its reason, and the
       desiderata the action serves where its reason is one. Its roles are a set
@@ -908,11 +1020,15 @@ groups:
       desiderata list.
     rationale: >-
       A rule always has a reason, but not every reason is a desideratum:
-      situation awareness, detection, defense and housekeeping are reasons that
-      order no events (user decision on #6676, D10 and D11). A reason that
+      situation awareness and housekeeping are reasons that order no events
+      (user decision on #6676, D10 and D11). A defense or detection rule whose
+      action publishes a mitigation or a detection causes a defensive fact
+      that desiderata order, so it names them (ADR-0228, #6910). A reason that
       names desiderata lets the expectation check test the rule against the
       goal-by-goal judgement (SHD-05-041). A rule whose reason names none is
-      still a suggestion, and the check does not check it. Any role constrains
+      still a suggestion, and the check does not check it, unless the rule
+      claims a desideratum it breaks nowhere (SHD-05-046), as the close rules
+      do with their housekeeping reason (SHD-05-048). Any role constrains
       no role, as the EM trigger roles table's empty entry does.
     verification: >-
       A test constructs a rule with no role and no any-role mark, with an empty
@@ -920,7 +1036,9 @@ groups:
       reason, with a desideratum outside the case-advice desiderata list, and
       with a desideratum named twice, and asserts each is refused; a second
       test asserts that a rule with a reason and no desideratum is accepted,
-      and that every desideratum each authored rule names is in that list.
+      and that every desideratum each authored rule names is in that list; a
+      third asserts that each rule publishing a mitigation or a detection names
+      the desiderata its published fact serves.
     stories:
     - story_2026_106
   - id: SHD-05-005
@@ -1063,8 +1181,11 @@ groups:
       advice uses, so a second copy cannot drift from it.
     verification: >-
       A test asserts that each mapped name is an option that case advice can list,
-      that each publication member maps to `cs.public_becomes_aware`,
-      `PUBLISH_EXPLOIT_CODE` to `cs.exploit_made_public` and `CLOSE_CASE` to
+      that each publication of the vul, a fix or an exploit maps to
+      `cs.public_becomes_aware`, each publication of a mitigation to
+      `defense.publish_mitigation` and of a detection to
+      `defense.publish_detection`, `PUBLISH_EXPLOIT_CODE` to
+      `cs.exploit_made_public` and `CLOSE_CASE` to
       `rm.close`, and that no member of `Actions` used by a carried-over rule
       is missing from both the mapping and the list of actions that change no
       state.
@@ -1128,21 +1249,30 @@ groups:
     kind: project
     adr:
     - ADR-0235
+    - ADR-0228
     statement: >-
       The case shadow tool MUST treat an action at a position where the CS
-      event it causes has already happened as an action that changes no
-      state.
+      event or the defensive fact it causes has already happened as an action
+      that changes no state.
     rationale: >-
       Publication is any publication, such as an advisory, exploit details, a
       detection or a mitigation, and it is always a valid action. Only the
-      first publication causes P, and the same holds for X and A, so a later
-      publication is valid and changes no state. Calling it a misplaced rule
-      would read a valid action as an authoring error.
+      first publication of the vul causes P, and the same holds for X and A,
+      so a later publication is valid and changes no state. A published
+      mitigation or detection is a fact of its own, not P (ADR-0228): the
+      first publication of each kind causes it, whether P has happened or not,
+      and a later one of the same kind changes no state. Calling a later
+      publication a misplaced rule would read a valid action as an authoring
+      error.
     verification: >-
       A test resolves a publish-vulnerability rule at a position where P has
       happened and asserts it changes no state, not a misplaced rule, and at a
       position where P has not happened asserts that it is the
-      `cs.public_becomes_aware` option.
+      `cs.public_becomes_aware` option. Another resolves a publish-mitigation
+      rule after P to the `defense.publish_mitigation` option, and asserts
+      that once a mitigation is published the joint model holds no step for a
+      second one, the expectation check reports it as changing no state, and
+      a first detection is still a step.
     stories:
     - story_2026_106
   - id: SHD-05-026
@@ -1330,10 +1460,10 @@ groups:
     rationale: >-
       A participant's answer to its own Invite decides only whether that participant
       is bound, not whether the embargo enters the case. Sharing the reject reason
-      reads as the same decision. It stays unscored until case advice scores consent
-      options (#6677).
+      reads as the same decision. Case advice judges the answer by what it does to
+      the embargo (#6677).
     verification: >-
-      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_reason`
       asserts each such rule's reason is not the reject reason.
   - id: SHD-05-038
     priority: MUST_NOT
@@ -1346,7 +1476,7 @@ groups:
       The terms check never marks a participant's consent answer, so a decline
       rule naming the goal would claim a mark that does not exist.
     verification: >-
-      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_unscored_reason`
+      `test/measure/action_rules/test_terms_goal.py::test_the_vendor_decline_rule_has_its_own_reason`
       asserts each such rule names no path preference, and its reason not the
       terms goal.
   - id: SHD-05-039
@@ -1382,8 +1512,9 @@ groups:
     rationale: >-
       One list holds what a participant could do next, and a person's claims about
       state-changing actions are checked against the advice. The chance model holds
-      RM, the fix path, the public state and EM, but no consent state, so a consent
-      answer and a counter-proposal while one is open are good practices. A
+      RM, the fix path, the public state, EM and the Case Owner's row for a proposal
+      (SHD-03-027), so a consent answer to a proposal is an expectation and a
+      counter-proposal while one is open is a good practice. A
       publication changes state only before P, so a rule matching both sides is split
       at P. A forced step still changes state (SHD-05-030).
     verification: >-
@@ -1402,15 +1533,15 @@ groups:
     statement: >-
       Each expectation MUST be checked at every valid position of one vendor that
       its pattern matches. The check passes where the expectation's option meets,
-      or moves to a higher zone, each desideratum the rule names that is in play
-      before the option.
+      or moves to a higher zone, each desideratum the rule claims it serves that
+      is in play before the option.
     rationale: >-
       The check reads the goal-by-goal judgement by zones, as the no-harm test
       does (SHD-03-011): a "+" inside a zone improves no odds. No option can move a
       named desideratum already met, broken or no longer applying, so it is shown
       and not checked. Where the step is forced, the option is not allowed or has
       no chance-model step, or the rule names no desideratum, names the terms
-      goal or asserts every desideratum it names (SHD-05-046), the check is not
+      goal or asserts every desideratum it names (SHD-05-050), the check is not
       made and says why.
     relationships:
     - rel_type: refines
@@ -1439,7 +1570,7 @@ groups:
       from the list of open blind-spot issues, so a failure never rests on a closed
       one. A premise that the chance model leaves out on purpose is not a blind
       spot, since no work closes it: a rule asserts its desideratum under that
-      premise instead (SHD-05-045, ADR-0240).
+      premise instead (SHD-05-049, ADR-0240).
     relationships:
     - rel_type: refines
       spec_id: SHD-05-041
@@ -1491,7 +1622,7 @@ groups:
       reason that the orderings lack is a person's judgement, so the code
       checks only the desiderata. A rule that cites an open blind-spot issue
       is never covered: its failure is a known gap, not a repetition. Nor is
-      a rule that asserts a desideratum (SHD-05-046): no check reads it.
+      a rule that asserts a desideratum (SHD-05-050): no check reads it.
     verification: >-
       `test/measure/action_rules/test_covered.py::test_each_covered_rule_is_covered_by_the_desiderata_it_names`
       asserts each covered rule's results meet, or move to a higher zone,
@@ -1508,6 +1639,112 @@ groups:
     priority: MUST
     kind: project
     adr:
+    - ADR-0235
+    statement: >-
+      An expectation with a PEC part MUST be checked at each valid position of
+      one vendor, holding every role, at which an embargo is proposed and not
+      yet started, with the vendor's row for that proposal open.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-041
+    rationale: >-
+      A joint position holds no consent row, so a PEC part is undecided there
+      (SHD-05-003). The vendor holding every role is the Case Owner too, so its
+      answer is the one that decides whether the embargo can start
+      (SHD-03-027).
+    verification: >-
+      `test/measure/action_rules/test_expectations.py::test_each_expectation_is_checked_at_every_valid_position_it_matches`
+      asserts a rule with a PEC part is checked at each such position it
+      matches, and
+      `test/measure/action_rules/test_expectations.py::test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row`
+      asserts every such position is at EM `PROPOSED` and none is elsewhere.
+  - id: SHD-05-046
+    priority: MAY
+    kind: project
+    adr:
+    - ADR-0229
+    - ADR-0235
+    statement: >-
+      An authored action rule MAY claim that its action breaks a named
+      desideratum nowhere it matches, in place of claiming that the action
+      serves it. A rule makes one claim for each desideratum it names.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-05-004
+    rationale: >-
+      Some actions, taken at the right time, move no desideratum: a close once
+      the work is done earns nothing, it only avoids a break. A "serves" claim
+      for such an action fails wherever the work is done, so the rule needs a
+      claim that says what it is for: that it does no harm. One claim for each
+      desideratum keeps a result readable: a desideratum cannot pass one claim
+      and fail the other.
+    verification: >-
+      `test/measure/action_rules/test_model.py::test_a_rule_claims_it_breaks_a_desideratum_nowhere_in_place_of_serving_it`
+      asserts a rule naming a desideratum it breaks nowhere is accepted, and
+      `test/measure/action_rules/test_model.py::test_a_rule_makes_one_claim_per_desideratum`
+      asserts a desideratum named as served and as broken nowhere is refused,
+      as is one outside the case-advice desiderata list, and
+      `test/measure/action_rules/test_pages.py::test_the_rules_table_shows_what_each_rule_claims`
+      asserts the rules table shows each claim.
+  - id: SHD-05-047
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    - ADR-0235
+    statement: >-
+      The expectation check MUST judge a "breaks no goal" claim on the option's
+      move on the named desideratum. The claim holds where the option neither
+      breaks the desideratum nor moves it to a lower zone, and fails where it
+      does.
+    relationships:
+    - rel_type: extends
+      spec_id: SHD-05-041
+    rationale: >-
+      The claim is that the action does no harm, so it is judged as the no-harm
+      test judges a fall (SHD-03-011): a "−" inside a zone raises no risk and
+      does not fail it. A desideratum already met, broken or no longer applying
+      is settled, and is shown and not checked, as for a "serves" claim.
+    verification: >-
+      `test/measure/action_rules/test_close_rules.py::test_a_close_before_a_completion_event_breaks_its_goal`
+      asserts a close before each completion event fails the claim on the
+      desideratum that orders that event,
+      `test/measure/action_rules/test_close_rules.py::test_a_close_after_every_completion_event_breaks_no_goal`
+      asserts a close after them holds it,
+      `test/measure/action_rules/test_expectations.py::test_a_fall_inside_a_zone_does_not_fail_a_breaks_no_goal_claim`
+      asserts how each move is read, and
+      `test/measure/action_rules/test_expectations.py::test_a_result_reads_each_claim_it_held_or_failed`
+      asserts a result names each claim it held or failed.
+  - id: SHD-05-048
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      The carried-over close-case rules MUST claim that they break each
+      desideratum of the vendor's completion goal nowhere they match.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-05-046
+    - rel_type: depends_on
+      spec_id: CEH-13-004
+    rationale: >-
+      A close is judged against the closer's completion events (CEH-13-001),
+      and the close-case rules match only once the vendor's fix is ready and
+      the public is aware. The rules name each of the goal's two desiderata,
+      so the expectations page shows which one a close breaks. A condition
+      such as "unless monitoring for X or A" stays reason text (SHD-05-027).
+    verification: >-
+      `test/measure/action_rules/test_close_rules.py::test_each_close_rule_claims_it_breaks_the_completion_goal_nowhere`
+      asserts each carried-over close-case rule names both desiderata of the
+      goal as broken nowhere, names none it serves, and keeps its condition in
+      its reason, and
+      `test/measure/action_rules/test_close_rules.py::test_no_close_rule_breaks_the_completion_goal`
+      asserts the check of each holds wherever a desideratum is in play.
+  - id: SHD-05-049
+    priority: MUST
+    kind: project
+    adr:
     - ADR-0240
     statement: >-
       Each desideratum an authored rule names MUST be checked, or asserted
@@ -1519,9 +1756,7 @@ groups:
       pass says nothing about the rule. One fixed list keeps each premise in
       one place where a person reviews it, and stops an assertion from being
       a way to excuse any failure. Each premise states what CVD practice
-      holds and what the chance model leaves out. The list starts with two:
-      an embargo makes publication less likely than no embargo would, and
-      more time lets a vendor deploy a fix before the embargo ends.
+      holds and what the chance model leaves out.
     relationships:
     - rel_type: refines
       spec_id: SHD-05-004
@@ -1530,7 +1765,7 @@ groups:
       asserts the list and the words of each premise, and
       `test/measure/action_rules/test_premises.py::test_each_authored_assertion_names_listed_premises`
       asserts every assertion of the authored table names listed premises.
-  - id: SHD-05-046
+  - id: SHD-05-050
     priority: MUST
     kind: project
     adr:
@@ -1544,45 +1779,47 @@ groups:
       An asserted desideratum is a premise, not a result the chance model can
       test, so the check reads only the checked desiderata. A wrong premise
       is caught only by a person, so the page and the option list show it
-      (SHD-05-048).
+      (SHD-05-052).
     relationships:
     - rel_type: refines
       spec_id: SHD-05-041
     - rel_type: depends_on
-      spec_id: SHD-05-045
+      spec_id: SHD-05-049
     verification: >-
       `test/measure/action_rules/test_expectations.py::test_no_asserted_desideratum_is_checked_at_any_position`
       asserts no result of an asserting rule reads an asserted desideratum,
       and that a rule asserting all it names is not checked and says so.
-  - id: SHD-05-047
+  - id: SHD-05-051
     priority: MUST
     kind: project
     adr:
     - ADR-0240
     statement: >-
-      The four authored rules that propose or accept an embargo or a revision
-      MUST assert `D≺P` and check their other desiderata. The proposal at EM
-      NONE and the acceptance at EM PROPOSED assert it under the embargo
-      premise, and check `E≺P`. The proposal at EM ACTIVE and the acceptance
-      at EM REVISE assert it under the embargo and time premises.
+      The five authored expectations that propose or accept an embargo or a
+      revision, or agree to an embargo, MUST assert `D≺P` and check their
+      other desiderata. The proposal at EM NONE, and the acceptance and the
+      vendor's agreement at EM PROPOSED, assert it under the embargo premise
+      and check `E≺P`. The proposal at EM ACTIVE and the acceptance at EM
+      REVISE assert it under the embargo and time premises.
     rationale: >-
       The chance model gives public awareness one weight with or without an
       embargo and has no clock, so it cannot show that an embargo, or its
       extension, makes a fix deployed before public more likely (spike
-      #6492). The effect still follows from the two sources of public
-      awareness, with no value for either (ADR-0240). The check on `E≺P` is
-      one the chance model can judge, so it stays.
+      #6492, ADR-0240). The check on `E≺P` is one the chance model can
+      judge, so it stays. An agreement binds the vendor not to publish, as an
+      acceptance binds the Case Owner. At EM REVISE the agreement is a good
+      practice, which is never checked.
     relationships:
     - rel_type: depends_on
-      spec_id: SHD-05-046
+      spec_id: SHD-05-050
     verification: >-
       `test/measure/action_rules/test_expectations.py::test_the_embargo_rules_assert_the_fix_deployed_before_public`
-      asserts each of the four rules' checked and asserted desiderata and
+      asserts each of the five rules' checked and asserted desiderata and
       premises, that none fails or cites a blind spot, and that the embargo
       rules still meet `E≺P` where it is checked, and
       `test/measure/action_rules/test_expectations.py::test_each_embargo_rule_checking_its_assertion_fails`
       asserts that each fails the suite when it checks `D≺P` instead.
-  - id: SHD-05-048
+  - id: SHD-05-052
     priority: MUST
     kind: project
     adr:
@@ -1600,7 +1837,7 @@ groups:
       checked on, and the list still only adds.
     relationships:
     - rel_type: depends_on
-      spec_id: SHD-05-045
+      spec_id: SHD-05-049
     - rel_type: depends_on
       spec_id: SHD-06-010
     verification: >-
@@ -1612,7 +1849,7 @@ groups:
       asserts the embargo proposal's option entry and row carry it, and
       `test/shadow/dashboard/view/test_next_actions.py::test_a_good_practice_entry_carries_no_assertion`
       asserts a good practice entry carries none.
-  - id: SHD-05-049
+  - id: SHD-05-053
     priority: MUST
     kind: project
     adr:
@@ -1628,7 +1865,7 @@ groups:
       loading until the rule is corrected.
     relationships:
     - rel_type: refines
-      spec_id: SHD-05-045
+      spec_id: SHD-05-049
     verification: >-
       `test/measure/action_rules/test_premises.py::test_an_assertion_names_listed_premises_each_once`
       asserts an unlisted, missing or repeated premise is refused, and
@@ -2279,16 +2516,48 @@ groups:
     priority: MUST
     kind: project
     statement: >-
-      An entry that changes only a participant's embargo consent MUST be marked
-      not graded.
+      An entry that changes only a participant's embargo consent, as that
+      participant's own answer to an embargo Invite open before it, MUST be
+      graded against the options open before it. SHD-09-019 takes precedence.
     rationale: >-
-      The case advice weighs no consent, such as an answer to an embargo
-      invitation, so it has no option to grade the entry by.
+      A participant's answer to its own open Invite is an option of the case
+      advice (SHD-03-026), so the advice can grade it; any other consent-only
+      entry is not graded (SHD-09-031).
+    see_also:
+    - spec_id: SHD-09-019
+      reason: >-
+        The no-advice rule that takes precedence over this one.
     verification: >-
-      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
-      asserts the mark and its note, and
+      `test/measure/advice/test_consent_options.py::test_an_owners_own_answer_to_an_open_invite_is_graded`
+      asserts the grade of an own answer,
       `test/measure/advice/test_hindsight.py::test_a_consent_change_beside_a_graded_change_is_graded_by_the_other`
-      asserts a consent change beside another change is graded by the other.
+      asserts a consent change beside another change is graded by the other,
+      and
+      `test/shadow/test_analysis.py::test_every_line_of_a_recorded_case_has_a_mark_with_its_reason`
+      asserts a recorded case's answers are graded.
+    stories:
+    - story_2026_105
+  - id: SHD-09-031
+    priority: MUST
+    kind: project
+    statement: >-
+      An entry that changes only a participant's embargo consent, and is not
+      that participant's own answer to an embargo Invite open before it, MUST
+      be marked not graded.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-016
+    rationale: >-
+      An invitation, two answers in one entry, an answer sent by another actor,
+      or an answer to a row that was not open is no single option of the case
+      advice, so there is nothing to grade it by.
+    verification: >-
+      `test/measure/advice/test_consent_options.py::test_a_consent_entry_no_open_answer_makes_is_not_graded`
+      and
+      `test/measure/advice/test_consent_options.py::test_a_consent_entry_with_two_answers_or_a_closed_row_is_not_graded`
+      assert each such entry is not graded, with its reason, and
+      `test/measure/advice/test_hindsight.py::test_a_step_that_changes_only_consent_is_not_graded_and_reads_no_point`
+      asserts an entry recording no answer reads no point.
     stories:
     - story_2026_105
   - id: SHD-09-017
@@ -2354,7 +2623,8 @@ groups:
       No advice is open before the case's first entry, nor after a gap in the
       ledger, such as a missing entry. A grade there would rest on nothing. An
       entry that changes no such state is neutral or not graded without any
-      advice (SHD-09-010, SHD-09-016).
+      advice (SHD-09-010, SHD-09-031). A participant's own answer to an open
+      Invite is graded (SHD-09-016), so with no advice before it, it is not.
     see_also:
     - spec_id: SHD-09-012
       reason: >-
@@ -2371,7 +2641,10 @@ groups:
       `test/measure/advice/test_hindsight.py::test_an_entry_after_a_missing_entry_has_no_advice_to_be_graded_by`
       assert the mark at the first entry and after a missing entry, and
       `test/measure/advice/test_hindsight.py::test_the_gap_reason_names_every_hole`
-      asserts the note names each gap.
+      asserts the note names each gap, and
+      `test/measure/advice/test_consent_options.py::test_an_answer_with_no_advice_before_it_says_why_it_is_not_graded`
+      asserts an own answer to an Invite after a gap, or with no advice
+      before it, is not graded and says why.
     stories:
     - story_2026_105
   - id: SHD-09-020
@@ -2897,3 +3170,24 @@ groups:
     relationships:
     - rel_type: depends_on
       spec_id: CEH-08-009
+  - id: SHD-11-005
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0229
+    statement: >-
+      The scoreboard MUST show each judged report closure: the closer, its roles
+      at the close, whether the close broke the completion goal, and each
+      completion event that came after it, with its entry and whose it is.
+    rationale: >-
+      A broken close says only that something came too late; the analyst needs the
+      events that broke it to see what was left undone (CEH-13-005).
+    verification: >-
+      `test/shadow/dashboard/page/test_preferences.py::test_a_recorded_case_shows_every_path_preference`
+      asserts the page draws the closures table the view builds, and
+      `test/shadow/dashboard/view/test_preferences.py::test_each_judged_close_reads_its_goal_and_what_broke_it`
+      asserts a broken close names each event, its entry and whose it is, and a
+      met close names none.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-13-005

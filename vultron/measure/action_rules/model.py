@@ -23,25 +23,18 @@ the desiderata it serves (ADR-0235).
 * :class:`AuthoredRule` holds one pattern, its roles, one action, its reason,
   and the desiderata from the case-advice list that its reason is, if any
   (SHD-05-004), or the path preference it names in their place
-  (SHD-05-033).  A carried-over rule records the ``CS_ACTION_RULES`` pair it
+  (SHD-05-033).  It makes one :class:`~.desiderata.Claim` for each desideratum it names:
+  that its action serves it, or that its action breaks it nowhere the rule
+  matches (ADR-0229).  A carried-over rule records the ``CS_ACTION_RULES`` pair it
   came from and stays inside it (SHD-05-022, SHD-05-023).
 
-An option is named as case advice names it: its machine and its trigger
-(``rm.close``, ``cs.fix_is_ready``, ``em.propose``; SHD-05-005).  PEC options
-(``pec.agree``) are named the same way, but case advice does not score them
-yet (#6677).  An action that is an option at some positions only, such as a
-publication, is named by its member of
-:class:`~vultron.core.scoring.potential_actions.Actions`, and
-:data:`ACTION_OPTIONS` gives the option it is where its event has not happened
-(SHD-05-018, SHD-05-019).
+Options are named as :mod:`.options` names them.
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
 from enum import StrEnum
 from functools import cache
-from types import MappingProxyType
 from typing import Annotated, Literal
 
 from pydantic import (
@@ -55,27 +48,31 @@ from pydantic import (
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_actions import CS_ACTION_RULES, CSPattern
-from vultron.core.states.cs_invariants import CSEvent
-from vultron.core.states.em import EM, EM_TRANSITIONS, EM_Trigger
+from vultron.core.states.em import EM
 from vultron.core.states.participant_embargo_consent import (
     EmbargoConsentState,
-    PEC_Trigger,
-    consent_trigger_is_legal,
 )
-from vultron.core.states.rm import (
-    RM,
-    RM_Trigger,
-    is_valid_rm_transition,
-    rm_transition_trigger,
-)
+from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules.blind_spots import OpenBlindSpot
+from vultron.measure.action_rules.desiderata import (
+    Claim,
+    case_advice_desiderata,
+)
 from vultron.measure.action_rules.goals import TERMS_DECISIONS, PathPreference
+from vultron.measure.action_rules.options import (
+    Machine,
+    OptionName,
+    em_sources,
+    machine_of,
+    pec_sources,
+    rm_sources,
+    trigger_of,
+)
 from vultron.measure.action_rules.premises import AssertedGoal
-from vultron.measure.baselines import Desideratum, scope_desiderata
 from vultron.measure.preferences import TermsDecision
 from vultron.measure.standing.model import ActionName
-from vultron.measure.standing.options import CS_TRIGGERS, CSName
+from vultron.measure.standing.options import CSName
 from vultron.primitives import NonEmptyString
 
 #: The EM states with an open proposal, the only ones a terms-goal
@@ -88,169 +85,6 @@ ANY_ROLE: Literal["any"] = "any"
 
 type Roles = frozenset[CVDRole] | Literal["any"]
 """A rule's roles: a non-empty set of CVD roles, or :data:`ANY_ROLE`."""
-
-
-class Machine(StrEnum):
-    """The state machine an option belongs to, the prefix of its name."""
-
-    RM = "rm"
-    CS = "cs"
-    EM = "em"
-    PEC = "pec"
-
-
-SCORED_MACHINES: frozenset[Machine] = frozenset(
-    {Machine.RM, Machine.CS, Machine.EM}
-)
-"""The machines whose options case advice scores; PEC options wait for #6677."""
-
-
-@cache
-def option_names() -> Mapping[str, Machine]:
-    """Every option name and its machine: each RM, CS, EM and PEC trigger,
-    named ``<machine>.<trigger>`` as case advice names it."""
-    triggers: list[tuple[Machine, Iterable[StrEnum]]] = [
-        (Machine.RM, RM_Trigger),
-        (Machine.CS, CS_TRIGGERS.values()),
-        (Machine.EM, EM_Trigger),
-        (Machine.PEC, PEC_Trigger),
-    ]
-    return MappingProxyType(
-        {
-            f"{machine}.{trigger}": machine
-            for machine, members in triggers
-            for trigger in members
-        }
-    )
-
-
-def machine_of(option: str) -> Machine:
-    """The machine of the option named *option*.
-
-    Raises:
-        ValueError: *option* names no option.
-    """
-    try:
-        return option_names()[option]
-    except KeyError:
-        raise ValueError(
-            f"{option!r} names no option; an option is named <machine>.<trigger>,"
-            " as case advice names it"
-        ) from None
-
-
-def trigger_of(option: str) -> str:
-    """The trigger of the option named *option*, its name less the machine.
-
-    Raises:
-        ValueError: *option* names no option.
-    """
-    machine = machine_of(option)
-    return option.removeprefix(f"{machine}.")
-
-
-def _an_option_name(option: str) -> str:
-    machine_of(option)
-    return option
-
-
-OptionName = Annotated[str, AfterValidator(_an_option_name)]
-"""An option's name, refused unless it names an RM, CS, EM or PEC trigger."""
-
-
-def _cs_option(event: CSEvent) -> str:
-    return f"{Machine.CS}.{CS_TRIGGERS[event]}"
-
-
-#: The CS event each CS option causes, by option name.
-CS_OPTION_EVENTS: Mapping[str, CSEvent] = MappingProxyType(
-    {_cs_option(event): event for event in CS_TRIGGERS}
-)
-
-_PUBLICATIONS = (
-    Actions.PUBLISH_VULNERABILITY,
-    Actions.PUBLISH_FIX,
-    Actions.PUBLISH_MITIGATION,
-    Actions.PUBLISH_DETECTION_FOR_EXPLOITS,
-    Actions.PUBLISH_DETECTION_FOR_ATTACKS,
-    Actions.PUBLICIZE_PUBLISHED_EXPLOITS,
-    Actions.PUBLICIZE_MITIGATION,
-)
-
-ACTION_OPTIONS: Mapping[Actions, str] = MappingProxyType(
-    {
-        Actions.NOTIFY_VENDOR: _cs_option(CSEvent.V),
-        Actions.PAY_ATTENTION_TO_PUBLIC_REPORTS: _cs_option(CSEvent.V),
-        Actions.CREATE_FIX: _cs_option(CSEvent.F),
-        Actions.DEPLOY_FIX: _cs_option(CSEvent.D),
-        **dict.fromkeys(_PUBLICATIONS, _cs_option(CSEvent.P)),
-        Actions.PUBLISH_EXPLOIT_CODE: _cs_option(CSEvent.X),
-        Actions.TERMINATE_ANY_EXISTING_EMBARGO: f"{Machine.EM}.terminate",
-        Actions.CLOSE_CASE: f"{Machine.RM}.close",
-    }
-)
-"""The option each member of ``Actions`` that changes state is (SHD-05-019).
-
-A publication is any publication; only the first causes P, so where P has
-happened a publication is an action that changes no state (ADR-0235,
-SHD-05-024).  The same holds for an action that causes V, F, D or X.
-``INITIATE_EMBARGO_TERMINATION`` is in :data:`NO_STATE_ACTIONS`: the case
-owner's own termination is a rule that names ``em.terminate``, and anyone
-else's is a request that changes no state."""
-
-NO_STATE_ACTIONS: frozenset[Actions] = frozenset(
-    {
-        Actions.SCRUTINIZE_APPROPRIATENESS_OF_EMBARGO_INITIATION,
-        Actions.INITIATE_EMBARGO_TERMINATION,
-        Actions.MAINTAIN_VIGILANCE_FOR_EMBARGO_EXIT_CRITERIA,
-        Actions.MAINTAIN_ANY_EXISTING_EMBARGO,
-        Actions.MOTIVATE_VENDOR_TO_FIX,
-        Actions.ENCOURAGE_VENDOR_TO_CREATE_FIX,
-        Actions.ENCOURAGE_VENDOR_TO_DEPLOY_FIX,
-        Actions.DISCOURAGE_EXPLOIT_PUBLICATION,
-        Actions.PROMOTE_FIX_DEPLOYMENT,
-        Actions.MONITOR_FOR_EXPLOIT_PUBLICATION,
-        Actions.MONITOR_FOR_EXPLOIT_REFINEMENT,
-        Actions.MONITOR_FOR_ATTACKS,
-        Actions.MONITOR_FOR_ADDITIONAL_ATTACKS,
-        Actions.ESCALATE_RESPONSE_PRIORITY,
-        Actions.ESCALATE_VENDOR_NOTIFICATION_PRIORITY,
-        Actions.ESCALATE_FIX_PRIORITY,
-        Actions.ESCALATE_DEPLOYMENT_PRIORITY,
-        Actions.ESCALATE_VIGILANCE_FOR_EXPLOITS,
-        Actions.ESCALATE_VIGILANCE_FOR_ATTACKS,
-    }
-)
-"""The members of ``Actions`` that change no state at any position.
-
-Two members are in neither this set nor :data:`ACTION_OPTIONS`:
-``NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO``, which the authored rules split
-into the EM and PEC options it is (ADR-0235, SHD-05-006), and ``INITIATE_VEP_USGOV``,
-which is not an option of the protocol and does not carry over."""
-
-
-def desideratum_name(desideratum: Desideratum) -> str:
-    """*desideratum*'s plain name, its notation without LaTeX: ``D≺P``,
-    ``F_i≺ExOwn``."""
-    return (
-        desideratum.notation.strip("$")
-        .replace(r"\ev", "")
-        .replace(r" \prec ", "≺")
-    )
-
-
-@cache
-def case_advice_desiderata() -> Mapping[str, Desideratum]:
-    """The case-advice desiderata list, by plain name, in catalog order.
-
-    The desiderata each vendor's scope sums
-    (:func:`~vultron.measure.baselines.scope_desiderata`): ``E≺P``
-    stands for the three ``E`` desiderata and ``ExOwn≺P`` for the three
-    ``ExOwn`` ones.  Computed on first use, as that list is.
-    """
-    return MappingProxyType(
-        {desideratum_name(d): d for d in scope_desiderata()}
-    )
 
 
 class MatchStatus(StrEnum):
@@ -481,39 +315,19 @@ def cs_action_pairs() -> frozenset[tuple[str, Actions]]:
     )
 
 
-def _rm_sources(trigger: str) -> frozenset[RM]:
-    return frozenset(
-        source
-        for source in RM
-        for dest in RM
-        if is_valid_rm_transition(source, dest)
-        and rm_transition_trigger(source, dest) == trigger
-    )
-
-
-def _em_sources(trigger: str) -> frozenset[EM]:
-    return frozenset(
-        source for source, _ in EM_TRANSITIONS[EM_Trigger(trigger)]
-    )
-
-
-def _pec_sources(trigger: str) -> frozenset[EmbargoConsentState]:
-    return frozenset(
-        state
-        for state in EmbargoConsentState
-        if consent_trigger_is_legal(state, PEC_Trigger(trigger))
-    )
-
-
 class AuthoredRule(BaseModel):
     """One authored action rule: a suggested action, and why (ADR-0235,
     SHD-05-004).
 
     Every rule has a reason.  Where the reason is a desideratum, the rule
     names it, and the rule claims that its action serves it; a reason such
-    as situation awareness, detection, defense or housekeeping orders no
-    events, so a rule with that reason names no desideratum and is not
-    checked.
+    as situation awareness orders no events, so a rule with only that
+    reason names no desideratum and is not checked.  A defense or detection
+    rule whose action causes a defensive fact names the desiderata that
+    fact serves (ADR-0228).  A rule whose action, done at the right time,
+    moves no desideratum, as a close once the work is done, claims instead
+    that it breaks the desideratum nowhere it matches (ADR-0229): it names
+    it in *breaks_none*.  A rule makes one claim for each desideratum.
 
     Fields:
         pattern: The positions it matches.
@@ -524,14 +338,16 @@ class AuthoredRule(BaseModel):
         reason: Why a participant would take the action, in words, with any
             condition that is not a pattern part, such as "unless monitoring
             for X".
-        desiderata: The desiderata the action serves that the expectation
-            check checks, by plain name, from the case-advice list
-            (:func:`case_advice_desiderata`); empty when the reason is not a
-            desideratum.
+        desiderata: The desiderata the action serves, by plain name, from
+            the case-advice list (:func:`case_advice_desiderata`); empty when
+            the reason is not a desideratum.
+        breaks_none: The desiderata the action breaks nowhere the rule
+            matches, by plain name, from the same list: it neither breaks
+            them nor raises the risk to them.  None is also in
+            *desiderata*.
         asserted: The desiderata the action serves that the rule asserts
-            under a premise the chance model leaves out (ADR-0240,
-            SHD-05-045): never checked, each from the case-advice list and
-            none also in *desiderata*.
+            under a premise the chance model leaves out, never checked
+            (ADR-0240, SHD-05-049).
         preference: The path preference the reason names in place of
             desiderata (SHD-05-033); the terms goal suits only an option the
             terms check marks (:data:`.goals.TERMS_DECISIONS`).
@@ -550,6 +366,7 @@ class AuthoredRule(BaseModel):
     reason: NonEmptyString
     desiderata: tuple[NonEmptyString, ...] = ()
     asserted: tuple[AssertedGoal, ...] = ()
+    breaks_none: tuple[NonEmptyString, ...] = ()
     preference: PathPreference | None = None
     source: SourcePair | None
     blind_spot: OpenBlindSpot | None = None
@@ -564,27 +381,33 @@ class AuthoredRule(BaseModel):
             )
         return roles
 
-    @model_validator(mode="after")
-    def _names_from_the_case_advice_list(self) -> AuthoredRule:
-        named = self.named_desiderata
+    @field_validator("desiderata", "breaks_none", mode="after")
+    @classmethod
+    def _from_the_case_advice_list(
+        cls, desiderata: tuple[str, ...]
+    ) -> tuple[str, ...]:
         listed = case_advice_desiderata()
-        unknown = [d for d in named if d not in listed]
+        unknown = [d for d in desiderata if d not in listed]
         if unknown:
             raise ValueError(
                 f"{', '.join(unknown)} is not in the case-advice desiderata"
                 f" list ({', '.join(listed)})"
             )
-        if len(set(named)) != len(named):
-            raise ValueError(
-                "a desideratum is named more than once, or as both checked"
-                " and asserted"
-            )
-        return self
+        if len(set(desiderata)) != len(desiderata):
+            raise ValueError("a desideratum is named more than once")
+        return desiderata
 
     @model_validator(mode="after")
     def _fits_its_source_and_its_option(self) -> AuthoredRule:
         problems = self._outside_source()
-        if self.preference is not None and self.named_desiderata:
+        named = self.named_desiderata
+        both = sorted({d for d in named if named.count(d) > 1})
+        if both:
+            problems.append(
+                f"a rule makes one claim per desideratum: {', '.join(both)}"
+                " is named more than once"
+            )
+        if self.preference is not None and named:
             problems.append("a rule names a path preference or desiderata")
         if self.preference is not None and self.pattern.reads_consent:
             problems.append("a path-preference rule has no PEC part")
@@ -629,11 +452,11 @@ class AuthoredRule(BaseModel):
         machine = machine_of(option)
         trigger = trigger_of(option)
         if machine is Machine.RM:
-            return _within("RM", self.pattern.rm, _rm_sources(trigger), option)
+            return _within("RM", self.pattern.rm, rm_sources(trigger), option)
         if machine is Machine.EM:
-            return _within("EM", self.pattern.em, _em_sources(trigger), option)
+            return _within("EM", self.pattern.em, em_sources(trigger), option)
         if machine is Machine.PEC:
-            sources = _pec_sources(trigger)
+            sources = pec_sources(trigger)
             parts = [
                 ("in-force PEC", self.pattern.in_force),
                 ("proposal PEC", self.pattern.proposal),
@@ -649,16 +472,28 @@ class AuthoredRule(BaseModel):
         return []
 
     @property
+    def claims(self) -> tuple[tuple[str, Claim], ...]:
+        """Each desideratum the rule names, by plain name, with its claim:
+        those it serves, then those it breaks nowhere, each in the order
+        named."""
+        return tuple((d, Claim.SERVES) for d in self.desiderata) + tuple(
+            (d, Claim.BREAKS_NONE) for d in self.breaks_none
+        )
+
+    @property
     def named_desiderata(self) -> tuple[str, ...]:
-        """Every desideratum the rule names: the checked ones, then the
-        asserted ones."""
-        return (*self.desiderata, *(a.desideratum for a in self.asserted))
+        """Every desideratum the rule names: its claims, then the asserted
+        ones."""
+        return (
+            *(d for d, _ in self.claims),
+            *(a.desideratum for a in self.asserted),
+        )
 
     @property
     def measured(self) -> bool:
         """Whether the rule names a desideratum the chance model checks; an
         asserted one is not checked (ADR-0240)."""
-        return bool(self.desiderata)
+        return bool(self.claims)
 
     @property
     def terms_decision(self) -> TermsDecision | None:

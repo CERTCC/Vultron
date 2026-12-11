@@ -24,7 +24,8 @@ what the step did to each desideratum of the case, with the judgment's own
 moves (SHD-09-026):
 
 * **gained**: the desiderata it met or improved the odds of, a move to a
-  higher zone (:attr:`~vultron.measure.advice.OptionJudgment.gains`);
+  higher zone, or is taken as given to advance under a premise (ADR-0240,
+  :attr:`~vultron.measure.advice.OptionJudgment.gains`);
 * **lost**: the desiderata it broke or raised the risk to, a move to a
   lower zone (:attr:`~vultron.measure.advice.OptionJudgment.gives_up`).
 
@@ -51,7 +52,7 @@ from collections.abc import Iterable, Mapping
 from enum import StrEnum
 from typing import NamedTuple
 
-from pydantic import BaseModel, ConfigDict, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from vultron.measure.advice.goals import (
     GoalJudgment,
@@ -65,13 +66,17 @@ from vultron.measure.advice.judgment import (
     Option,
     judge_options,
 )
-from vultron.measure.baselines import EventKind
+from vultron.measure.advice.options import option_label
+from vultron.measure.advice.premises import Premise
+from vultron.measure.baselines import EventKind, sides
 from vultron.measure.baselines.values import CasePrefix
 from vultron.measure.standing import (
     AllowedOption,
+    CaseConsent,
     CasePoint,
     DesideratumStatus,
     NoJointStep,
+    PECOption,
     joint_step,
     vendors_by_number,
 )
@@ -90,8 +95,13 @@ class GoalChange(BaseModel):
 
     Fields:
         desideratum: The desideratum's notation.
-        first: The event the desideratum wants first.
+        first: The event the desideratum wants first, or each member of the
+            group it wants first (CEH-10-002), in event-kind order; or, when
+            *each* is set, every event it wants before *second*, as the
+            completion goal orders them (ADR-0229).
         second: The event it wants after *first*.
+        each: Whether every event of *first* must come before *second*,
+            not only the first of them.
         vendor: The vendor it is judged for, by participant.
         before: Its state where the case stood, before the step.
         after: Its state after the step.
@@ -102,19 +112,23 @@ class GoalChange(BaseModel):
             when *after* is in play.
         mark: The move mark of the likelihood against the chance value; set
             exactly when *after* is in play.
+        premise: The premise under which the step is taken as given to
+            advance it (:attr:`.GoalJudgment.premise`, ADR-0240), or ``None``.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
     desideratum: NonEmptyString
-    first: EventKind
+    first: tuple[EventKind, ...] = Field(min_length=1)
     second: EventKind
+    each: bool
     vendor: NonEmptyString
     before: DesideratumStatus
     after: DesideratumStatus
     before_zone: Zone | None = None
     after_zone: Zone | None = None
     mark: Mark | None = None
+    premise: Premise | None = None
 
     @model_validator(mode="after")
     def _zones_only_in_play(self) -> GoalChange:
@@ -128,6 +142,11 @@ class GoalChange(BaseModel):
             raise ValueError(
                 f"a desideratum that is {self.after} has no zone or mark"
             )
+        if not in_play and self.premise is not None:
+            raise ValueError(
+                f"a desideratum that is {self.after} is taken as given"
+                " under no premise: only an in-play one has odds left"
+            )
         return self
 
     @classmethod
@@ -136,15 +155,13 @@ class GoalChange(BaseModel):
 
         Raises:
             KeyError: *vendors* names no participant for *goal*'s vendor.
-            ValueError: *goal*'s desideratum orders more than one pair of
-                events, or the first of a group, which no scope desideratum
-                does.
+            ValueError: as for :func:`~vultron.measure.baselines.sides`.
         """
-        (ordering,) = goal.key.desideratum.query.orderings
-        first, second = ordering.single
+        first, second, each = sides(goal.key.desideratum)
         return cls(
             desideratum=goal.key.desideratum.notation,
-            first=first.kind,
+            first=tuple(event.kind for event in first),
+            each=each,
             second=second.kind,
             vendor=vendors[goal.key.vendor],
             before=goal.before,
@@ -152,6 +169,7 @@ class GoalChange(BaseModel):
             before_zone=goal.chance_zone,
             after_zone=goal.zone,
             mark=goal.mark,
+            premise=goal.premise,
         )
 
     @property
@@ -170,7 +188,8 @@ class BeatingOption(BaseModel):
 
     Fields:
         event: The option's event in the case's joint model, such as
-            ``F_2``.
+            ``F_2``, or a consent answer by its name and participant
+            (:func:`~vultron.measure.advice.options.option_label`).
         option: The allowed option of the case advice that makes it, for
             the page to name; ``None`` when no listed option does.
         better_on: Its own state change on each desideratum on which it does
@@ -197,7 +216,8 @@ class StepGoals(BaseModel):
         verdict: Beaten or not beaten.
         beaten_by: Each open option that beat it, in the advice's order;
             empty exactly when it is not beaten.
-        gained: The desiderata it met or improved the odds of.
+        gained: The desiderata it met or improved the odds of, or is taken
+            as given to advance under a premise.
         lost: The desiderata it broke or raised the risk to.
     """
 
@@ -255,8 +275,10 @@ def step_goals(
 
     beaten_by = tuple(
         BeatingOption(
-            event=str(b.option.event),
-            option=found.get(b.option),
+            event=option_label(b.option),
+            option=b.option
+            if isinstance(b.option, PECOption)
+            else found.get(b.option),
             better_on=changes(
                 g for g in winners[b.option].goals if g.key in b.better_on
             ),
@@ -281,20 +303,22 @@ class JudgedPoint(NamedTuple):
         numbers: Each vendor's number there, by participant.
         judgment: Every open option there, judged on every desideratum of
             the case (:func:`~vultron.measure.advice.judge_options`).
+        consent: The consent rows the options were judged with.
     """
 
     prefix: CasePrefix
     numbers: dict[str, int]
     judgment: CaseJudgment
+    consent: CaseConsent = CaseConsent()
 
 
 def judged_point(point: CasePoint) -> JudgedPoint | None:
     """*point*'s open options, judged goal by goal (SHD-09-002, SHD-09-024).
 
-    Every open option of the case's joint model is judged on every
-    desideratum of the case (SHD-03-010), and a desideratum over an event
-    the case's source cannot observe is unknown and left out of every
-    comparison (CRD-02-005).
+    Every open option of the case's joint model, and every answer to an
+    open embargo Invite (#6677), is judged on every desideratum of the case
+    (SHD-03-010), and a desideratum over an event the case's source cannot
+    observe is unknown and left out of every comparison (CRD-02-005).
 
     Returns:
         The judged point, or ``None`` when *point* has no joint point: its
@@ -304,8 +328,23 @@ def judged_point(point: CasePoint) -> JudgedPoint | None:
     prefix, case = point.prefix, point.record.case
     if prefix is None or case is None:
         return None
-    judgment = judge_options(prefix, unobservable=case.unobservable)
-    return JudgedPoint(prefix, point.numbers, judgment)
+    judgment = judge_options(
+        prefix, unobservable=case.unobservable, consent=point.consent
+    )
+    return JudgedPoint(prefix, point.numbers, judgment, point.consent)
+
+
+def advised_option(judged: JudgedPoint, option: AllowedOption) -> Option:
+    """The option of the case advice that *option* is at *judged*: a
+    consent answer itself, or the joint step any other option names
+    (:func:`~vultron.measure.standing.joint_step`).
+
+    Raises:
+        NoJointStep: *option* names no step of the case's joint model.
+    """
+    if isinstance(option, PECOption):
+        return option
+    return joint_step(judged.prefix, judged.numbers, option)
 
 
 def _named_steps(
@@ -315,7 +354,7 @@ def _named_steps(
     named: dict[Option, AllowedOption] = {}
     for option in options:
         try:
-            step = joint_step(judged.prefix, judged.numbers, option)
+            step = advised_option(judged, option)
         except NoJointStep:
             continue
         named.setdefault(step, option)
@@ -343,7 +382,7 @@ def point_goals(
     """
     return step_goals(
         judged.judgment,
-        joint_step(judged.prefix, judged.numbers, taken),
+        advised_option(judged, taken),
         vendors_by_number(judged.numbers),
         _named_steps(judged, listed),
     )
@@ -355,6 +394,7 @@ __all__ = [
     "JudgedPoint",
     "StepGoals",
     "Verdict",
+    "advised_option",
     "judged_point",
     "point_goals",
     "step_goals",

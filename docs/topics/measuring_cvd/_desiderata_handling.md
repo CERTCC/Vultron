@@ -7,3 +7,6 @@ Do not edit by hand: change the catalog, then re-run the command.
 |---|---|---|---|
 | $\evAc_i \prec \evF_i$ | every vendor, each scored alone | one vendor | process models |
 | $\evV_i \prec \evF_j$ (contested, outside every scope) | vendor $i$ whose report reaches Valid, and every other vendor $j$ | two vendors | process models |
+| $\evF_i \prec \evC_i$ | every vendor, each scored alone; only the completion events its history contains, for a vendor that does not deploy | one vendor | process models |
+| $\evF_i, \evD_i \prec \evC_i$ | every vendor, each scored alone; only the completion events its history contains, for a vendor that also deploys | one vendor | process models |
+| $\evP, \evEx \prec \evC_i$ | every vendor, each scored alone; only the completion events its history contains, in cases where the vendor learned of the vul before the public | one vendor | process models |

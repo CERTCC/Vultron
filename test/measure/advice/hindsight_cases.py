@@ -51,6 +51,7 @@ from vultron.measure.standing import (
     RMOption,
     ScoredOption,
     StandingGap,
+    StepOption,
 )
 
 _VENDOR = "https://example.org/actors/vendor"
@@ -94,9 +95,7 @@ _PROPOSE_AGAIN = EMOption(
 )
 
 
-def _scored(
-    option: AllowedOption, unscored: str | None = None
-) -> ScoredOption:
+def _scored(option: StepOption, unscored: str | None = None) -> ScoredOption:
     """*option* as its standing record lists it: scored, unless *unscored*
     says why not, and advice with neither when it keeps every state."""
     if option.source == option.destination:

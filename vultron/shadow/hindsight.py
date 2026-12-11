@@ -39,6 +39,7 @@ from vultron.measure.advice.hindsight import (
     hindsight_mark,
     made_public,
     own_publication,
+    recorded_answers,
 )
 from vultron.measure.history import ReachedState, derive_case_steps
 from vultron.measure.ledger import actor_uri, payload_of
@@ -61,8 +62,10 @@ def narrative_marks(
     Each line's step is graded by the options open after the entries before
     it, as *point_of* reads them (:func:`ledger_point_before` by default),
     worked out only for an entry that changes a state the advice weighs:
-    most entries, such as notes, invitations and consent rows, change none,
-    and are neutral or not graded whatever the options (#6888).  The
+    most entries, such as notes, invitations and timed-out consent rows,
+    change none, and are neutral or not graded whatever the options
+    (#6888).  A participant's own answer to an open embargo Invite is graded
+    by the options open before it (#6677).  The
     entry that makes the public aware is graded by its publisher's own
     deliberate publication, when a participant's own status states one
     (:func:`~vultron.measure.advice.hindsight.own_publication`, ADR-0236).
@@ -91,6 +94,7 @@ def narrative_marks(
                     history, row.log_index
                 ),
                 changes_consent=row.log_index in consent,
+                answers=recorded_answers(history, row.log_index),
                 publication=own_publication(history, row.log_index)
                 if made_public(before, after)
                 else None,

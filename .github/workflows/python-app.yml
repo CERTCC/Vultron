@@ -35,10 +35,12 @@ on:
       # them (CSAF-05-002/003), so a pull request that edits only them must
       # run those tests.
       - third_party/**
-      # The generated ontology layers, entry file and catalog are Turtle and
-      # XML, not Python: test_committed_ontology_is_not_stale compares each
-      # with a fresh generation (ADR-0238), so a pull request that edits or
-      # deletes only them must run it.
+      # The ontology files are Turtle, XML and SSSOM TSV, not Python:
+      # test_committed_ontology_is_not_stale compares each generated file
+      # with a fresh generation, and test_drift.py parses every file and
+      # checks the hand-written files and mapping sets against the declared
+      # terms (ADR-0238), so a pull request that edits or deletes only them
+      # must run those tests.
       - ontology/**
       # A Dependabot bump inside the existing version range touches only the
       # lockfile; demo-integration.yml skips Dependabot PRs on the premise that
@@ -109,7 +111,7 @@ on:
       - docs/reference/csaf_crosswalk/_csaf_version.md
       # The pinned local copy and its pin record; see the push filter.
       - third_party/**
-      # The generated ontology files (ADR-0238); see the push filter.
+      # The ontology files (ADR-0238); see the push filter.
       - ontology/**
       - uv.lock
       # pyright's config; see the push filter.
@@ -251,7 +253,9 @@ jobs:
         # from the cgroup limits (test/support/xdist_workers.py).
         # --budget-report: the log ends with every test over the time or
         # memory budget in test/support/budgets.py, and the costliest under
-        # it; it selects nothing.
+        # it; it selects nothing. It also fails the part when a test process
+        # starts over WORKER_START_BUDGET_MIB (TB-14-015), so every part
+        # keeps it (test/support/test_worker_start_budget.py).
         run: uv run pytest -m "" -n auto --tb=short --budget-report ${{ matrix.select }}
 
   # ── Stage 1b: Linters (run in parallel with tests) ────────────────────────

@@ -54,12 +54,13 @@ from vultron.measure.action_rules.pages import (
     NO_MATCHED_POSITION,
     ROOT,
     WRITE_COMMAND,
+    authored_table_markdown,
     built_fragments,
     expectations_markdown,
     main,
     stale_fragments,
 )
-from vultron.measure.action_rules.premises import PREMISES, TAKEN_AS_GIVEN
+from vultron.measure.action_rules.premises import PREMISE_TEXT, TAKEN_AS_GIVEN
 
 pytestmark = ACTION_RULES_GROUP
 
@@ -265,7 +266,7 @@ def test_the_page_flags_each_failure_with_the_issue_it_cites(
     assert all(f"#{open_blind_spot}" in r[4] for r in failed)
 
 
-@pytest.mark.spec("SHD-05-048")
+@pytest.mark.spec("SHD-05-052")
 def test_the_page_shows_each_asserted_desideratum_with_its_premises() -> None:
     """Each asserted desideratum is shown taken as given, with every premise
     in full words and never its key, on the rules table and the
@@ -289,8 +290,9 @@ def test_the_page_shows_each_asserted_desideratum_with_its_premises() -> None:
                 notation = catalog[goal.desideratum].notation
                 assert f"{notation} {TAKEN_AS_GIVEN}" in cell, cell
                 for key in goal.premises:
-                    assert PREMISES[key].text in cell
-                    assert key not in cell
+                    assert PREMISE_TEXT[key] in cell
+                    assert key.name not in cell
+                    assert key.value not in cell
 
 
 @pytest.mark.spec("SHD-05-040")
@@ -298,3 +300,21 @@ def test_the_authored_table_gives_each_rules_kind() -> None:
     rows = _rows(built_fragments()[AUTHORED_TABLE])
     carried = [r for r in authored_rules() if r.source is not None]
     assert [row[-1] for row in rows] == [str(rule_kind(r)) for r in carried]
+
+
+@pytest.mark.spec("SHD-05-046")
+@pytest.mark.spec("SHD-06-005")
+def test_the_rules_table_shows_what_each_rule_claims() -> None:
+    """A rule's desiderata cell lists those it serves, then those it
+    breaks nowhere after "breaks no goal:"."""
+    catalog = case_advice_desiderata()
+    (close, *_) = [r for r in authored_rules() if r.option == "rm.close"]
+    broken_nowhere = ", ".join(catalog[d].notation for d in close.breaks_none)
+    assert f"| breaks no goal: {broken_nowhere} |" in authored_table_markdown(
+        [close]
+    )
+    both = close.model_copy(update={"desiderata": ("D≺P",)})
+    assert (
+        f"| {catalog['D≺P'].notation}; breaks no goal: {broken_nowhere} |"
+        in authored_table_markdown([both])
+    )

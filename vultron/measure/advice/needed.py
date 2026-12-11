@@ -14,7 +14,9 @@
 (SHD-03-012).
 
 :func:`controller` says who controls an event of the case's joint model:
-one vendor, the coordinator, or nobody.  :func:`needed_events` lists, for a
+one vendor, the coordinator, or nobody; :func:`option_controller` says who
+controls an option, a participant's answer to its own embargo Invite
+included, which only that participant gives.  :func:`needed_events` lists, for a
 desideratum an option leaves in play, the events still needed to meet it,
 each with its controller; the members of a group on the left are listed as
 alternatives, any one of which meets it (CEH-10-002).  :class:`Ask` is an
@@ -28,9 +30,10 @@ from dataclasses import dataclass
 from enum import StrEnum
 from typing import NamedTuple
 
-from vultron.measure.advice.options import CHANCE_EVENTS
+from vultron.measure.advice.options import CHANCE_EVENTS, Option
 from vultron.measure.baselines import Event, EventKind, VendorDesideratum
 from vultron.measure.baselines.values import CasePrefix
+from vultron.measure.standing import PECOption
 
 
 class ControllerKind(StrEnum):
@@ -43,32 +46,47 @@ class ControllerKind(StrEnum):
     COORDINATOR = "coordinator"
     #: An event that no participant chooses (:data:`.CHANCE_EVENTS`).
     NOBODY = "nobody"
+    #: One participant's answer to its own embargo Invite: only that
+    #: participant gives it (#6677).
+    PARTICIPANT = "participant"
 
 
 @dataclass(frozen=True)
 class Controller:
-    """Who controls an event: one vendor, the coordinator, or nobody.
+    """Who controls an event: one vendor, the coordinator, one participant's
+    own consent answer, or nobody.
 
     *vendor* is set exactly for a vendor, numbered as in
-    :attr:`.JointState.vendors`.
+    :attr:`.JointState.vendors`, and *participant* exactly for one
+    participant's own answer.
     """
 
     kind: ControllerKind
     vendor: int | None = None
+    participant: str | None = None
 
     def __post_init__(self) -> None:
-        """Refuse a vendor number on any controller but a vendor
-        (ARCH-10-001).
+        """Refuse a vendor number on any controller but a vendor, and a
+        participant on any but a participant's own (ARCH-10-001).
 
         Raises:
-            ValueError: a vendor has no number of 1 up, or another
-                controller has one.
+            ValueError: a vendor has no number of 1 up, a participant's own
+                controller names no participant, or another controller has
+                either.
         """
+        problems: list[str] = []
         if self.kind is ControllerKind.VENDOR:
             if self.vendor is None or self.vendor < 1:
-                raise ValueError("a vendor controller names its vendor from 1")
+                problems.append("a vendor controller names its vendor from 1")
         elif self.vendor is not None:
-            raise ValueError(f"the {self.kind} names no vendor")
+            problems.append(f"the {self.kind} names no vendor")
+        if self.kind is ControllerKind.PARTICIPANT:
+            if not self.participant:
+                problems.append("a participant's controller names it")
+        elif self.participant is not None:
+            problems.append(f"the {self.kind} names no participant")
+        if problems:
+            raise ValueError("; ".join(problems))
 
     @property
     def is_participant(self) -> bool:
@@ -76,6 +94,8 @@ class Controller:
         return self.kind is not ControllerKind.NOBODY
 
     def __str__(self) -> str:
+        if self.participant is not None:
+            return self.participant
         if self.vendor is None:
             return self.kind.value
         return f"{self.kind.value} {self.vendor}"
@@ -106,6 +126,20 @@ def holds(viewer: Viewer | None, held: Controller) -> bool:
 def vendor_controller(number: int) -> Controller:
     """Vendor *number*, numbered as in :attr:`.JointState.vendors`."""
     return Controller(ControllerKind.VENDOR, number)
+
+
+def participant_controller(participant: str) -> Controller:
+    """*participant*'s own controller: its answers to its embargo Invites."""
+    return Controller(ControllerKind.PARTICIPANT, participant=participant)
+
+
+def option_controller(option: Option) -> Controller:
+    """Who controls *option*: its joint event's controller
+    (:func:`controller`), or the answering participant for a consent
+    answer."""
+    if isinstance(option, PECOption):
+        return participant_controller(option.participant)
+    return controller(option.event)
 
 
 def controller(event: Event) -> Controller:
@@ -196,7 +230,10 @@ def needed_events(
     ahead of its second.  A desideratum whose first event has happened is
     in play only until its scope is settled, and needs nothing.  A group on
     the left (ADR-0227) needs any one of its members, so each member is
-    listed as an alternative until one has happened.
+    listed as an alternative until one has happened.  An ordering scoped
+    to the histories holding its first event (ADR-0229) needs nothing once
+    its second has happened: the first can then only break it, and its
+    never occurring meets it.
     """
     seen = _seen(after)
     found = []
@@ -207,6 +244,8 @@ def needed_events(
         if any(first in seen for first in firsts):
             continue
         second = _for_vendor(ordering.after, goal.vendor)
+        if ordering.if_before_occurs and second in seen:
+            continue
         found.extend(
             NeededEvent(goal, first, second, controller(first))
             for first in firsts

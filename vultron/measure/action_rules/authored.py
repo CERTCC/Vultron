@@ -18,11 +18,13 @@ authored rules, in that table's order, each recording its source pair
 is recorded in :mod:`.covered` instead (SHD-05-006, #7287).  The decisions
 behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
 
-* A publication is any publication and always a valid action: only the
-  first causes P (D1).  A public exploit makes the public aware, but that is
-  not a publication (D10), so every publication rule names its member of
-  ``Actions`` and its kind is read, position by position: whether it
-  is the option ``cs.public_becomes_aware``.
+* A publication is any publication and always a valid action: only the first
+  causes P (D1).  Publishing a mitigation or a detection causes its own fact,
+  not P (ADR-0228): one expectation, never split at P, naming what that fact
+  serves (:func:`~.carry.carry_defense`).  A public exploit makes the public
+  aware, but that is not a publication (D10), so every publication rule
+  names its member of ``Actions`` and its kind is read, position by
+  position: whether it is the option ``cs.public_becomes_aware``.
 * A rule suggests and never forbids, so a costly rule, such as publishing
   before the vendor is aware, stays (D2).
 * The Vulnerabilities Equities Process pair does not carry over (D3).
@@ -31,8 +33,11 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   state where an ephemeral state forces another event (``pX``) is split so
   it matches only positions where its option exists.
 * Closing the case is ``rm.close`` for a participant whose RM state is not
-  Closed, matched only where ``rm.close`` exists (``RM_CLOSABLE``) (D5); it
-  is housekeeping, with no desideratum (D16).
+  Closed, matched only where ``rm.close`` exists (``RM_CLOSABLE``) (D5).
+  Its reason stays housekeeping (D16), and it claims that it breaks the
+  vendor's completion goal nowhere it matches
+  (:data:`~.close_rules.COMPLETION_GOAL`, ADR-0229): a close once the work
+  is done moves no desideratum, so it claims no desideratum it serves.
 * Every rule has a reason; it names desiderata only where its reason is one
   (D10, D11).  The reasons quote the legacy table where it has one.
 * Ending the embargo once the public knows, an exploit is public or attacks
@@ -45,13 +50,9 @@ behind each rule are the user's, rule by rule, on #6676 (D1 to D17 there):
   and reject rarely (D14, ``docs/topics/process_models/em/defaults.md``).
   The Case Owner's reject rules and the "propose shorter terms" rules name
   the terms goal (ADR-0230), so the terms check judges them on its mark;
-  the vendor's ``pec.decline`` rule has its own reason and no desideratum
-  until case advice judges consent options (#6677).
-* The rules that propose or accept an embargo, or a revision of one, assert
-  ``D≺P`` under the premises of :mod:`.premises` rather than check it: the
-  chance model gives public awareness one weight with or without an embargo
-  and has no clock (ADR-0240).  The proposal and acceptance of an embargo
-  stay checked on ``E≺P``.
+  the vendor's ``pec.decline`` rule has its own reason and no desideratum.
+* The rules that propose, accept or agree to an embargo or a revision assert
+  ``D≺P`` rather than check it (:mod:`.embargo_rules`, ADR-0240).
 
 "Non-vendor" is :data:`NON_VENDOR`.  The table is built on first use
 (:func:`authored_rules`): checking a desideratum against the case-advice list
@@ -64,29 +65,18 @@ from functools import cache
 
 from vultron.core.scoring.potential_actions import Actions
 from vultron.core.states.em import EM, EM_EMBARGO_ACTIVE
-from vultron.core.states.participant_embargo_consent import (
-    EmbargoConsentState,
-)
-from vultron.core.states.rm import RM_CLOSABLE
 from vultron.enums.roles import CVDRole
-from vultron.measure.action_rules.carry import carry, split_at_p
-from vultron.measure.action_rules.goals import PathPreference
-from vultron.measure.action_rules.model import (
-    AuthoredRule,
+from vultron.measure.action_rules.carry import carry, carry_defense, split_at_p
+from vultron.measure.action_rules.close_rules import close_rule
+from vultron.measure.action_rules.embargo_rules import (
+    OWNER,
+    VENDOR_ROLE,
+    embargo_options,
 )
-from vultron.measure.action_rules.premises import (
-    EMBARGO_LOWERS_PUBLICATION,
-    MORE_TIME_TO_DEPLOY,
-    asserted,
-)
+from vultron.measure.action_rules.model import AuthoredRule
 from vultron.measure.action_rules.reasons import (
     OUTLIVE_GOAL,
     R16_REASON,
-    REJECT_REASON,
-    TERMS_ADVICE,
-    UNSCORED_ANSWER,
-    decline_reason,
-    shorten_reason,
 )
 
 NON_VENDOR: frozenset[CVDRole] = frozenset(
@@ -105,15 +95,10 @@ NOT_THE_OWNER: frozenset[CVDRole] = frozenset(
 )
 """The roles that ask the case owner to end an embargo rather than end it."""
 
-_OWNER: frozenset[CVDRole] = frozenset({CVDRole.CASE_OWNER})
-VENDOR_ROLE: frozenset[CVDRole] = frozenset({CVDRole.VENDOR})
-"""The vendor alone."""
 
 _IN_FORCE = frozenset(EM_EMBARGO_ACTIVE)
 _NOT_STARTED = frozenset({EM.NONE, EM.PROPOSED})
 _NO_ACTIVE_EMBARGO = frozenset({EM.NONE, EM.EXITED})
-_CLOSABLE = frozenset(RM_CLOSABLE)
-_INVITED = frozenset({EmbargoConsentState.INVITED})
 
 
 def _exit_reason(event: str, *, ask: bool = False) -> str:
@@ -126,7 +111,7 @@ def _terminate(source: str, event: str) -> AuthoredRule:
         source,
         Actions.TERMINATE_ANY_EXISTING_EMBARGO,
         action="em.terminate",
-        roles=_OWNER,
+        roles=OWNER,
         em=_IN_FORCE,
         reason=_exit_reason(event),
     )
@@ -140,7 +125,7 @@ def _ask_to_terminate(
             source,
             Actions.INITIATE_EMBARGO_TERMINATION,
             action="em.terminate",
-            roles=_OWNER,
+            roles=OWNER,
             em=_IN_FORCE,
             reason=_exit_reason(event),
         ),
@@ -151,114 +136,6 @@ def _ask_to_terminate(
             em=_IN_FORCE,
             reason=_exit_reason(event, ask=True),
         ),
-    )
-
-
-_PROTECTS_A_FIX = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),)
-"""``D≺P``, asserted by the rules that start an embargo (ADR-0240)."""
-
-_GIVES_TIME_TO_DEPLOY = (
-    asserted("D≺P", EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY),
-)
-"""``D≺P``, asserted by the rules that extend an embargo (ADR-0240)."""
-
-
-def _embargo_options(em: EM) -> list[AuthoredRule]:
-    """``..dpxa`` "negotiate or establish an embargo", split by EM (D4, D14)."""
-    source = "..dpxa"
-    negotiate = Actions.NEGOTIATE_OR_ESTABLISH_DISCLOSURE_EMBARGO
-    at = frozenset({em})
-    if em is EM.NONE:
-        return [
-            carry(
-                source,
-                negotiate,
-                action="em.propose",
-                em=at,
-                reason="Coordination: propose an embargo",
-                desiderata=("E≺P",),
-                asserted=_PROTECTS_A_FIX,
-            )
-        ]
-    if em is EM.ACTIVE:
-        return [
-            carry(
-                source,
-                negotiate,
-                action="em.propose",
-                em=at,
-                reason=(
-                    "Coordination: to extend the embargo, propose a revision"
-                    " (docs/topics/process_models/em/defaults.md)"
-                ),
-                asserted=_GIVES_TIME_TO_DEPLOY,
-            )
-        ]
-    starts = em is EM.PROPOSED
-    served = ("E≺P", "D≺P") if starts else ("D≺P",)
-    checked = ("E≺P",) if starts else ()
-    taken = _PROTECTS_A_FIX if starts else _GIVES_TIME_TO_DEPLOY
-    what = "proposed embargo" if starts else "proposed revision"
-    return [
-        carry(
-            source,
-            negotiate,
-            action="em.accept",
-            roles=_OWNER,
-            em=at,
-            reason=f"Coordination: accept the {what}; {TERMS_ADVICE}",
-            desiderata=checked,
-            asserted=taken,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="em.reject",
-            roles=_OWNER,
-            em=at,
-            reason=REJECT_REASON,
-            preference=PathPreference.TERMS,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="em.propose",
-            em=at,
-            reason=shorten_reason(what),
-            preference=PathPreference.TERMS,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="pec.agree",
-            roles=VENDOR_ROLE,
-            em=at,
-            proposal=_INVITED,
-            reason=f"Coordination: agree to the {what}; {UNSCORED_ANSWER}",
-            desiderata=served,
-        ),
-        carry(
-            source,
-            negotiate,
-            action="pec.decline",
-            roles=VENDOR_ROLE,
-            em=at,
-            proposal=_INVITED,
-            reason=decline_reason(what),
-        ),
-    ]
-
-
-def _close(source: str, unless: str | None) -> AuthoredRule:
-    reason = "Housekeeping: no action required"
-    if unless is not None:
-        reason = f"{reason} (unless monitoring for {unless})"
-    return carry(
-        source,
-        Actions.CLOSE_CASE,
-        action="rm.close",
-        rm=_CLOSABLE,
-        reason=reason,
     )
 
 
@@ -275,7 +152,8 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             a.PUBLISH_VULNERABILITY,
             reason="Defense; a record for future reference",
         ),
-        # R2 ....X. (D8, D10, D11); each publication split at P (SHD-05-040)
+        # R2 ....X. (D8, D10, D11); each publication of the vul split at P
+        # (SHD-05-040); a detection causes its own fact, not P (ADR-0228)
         _terminate("....X.", "an exploit is public"),
         *split_at_p("....X.", a.PUBLISH_VULNERABILITY, reason="Defense"),
         *split_at_p(
@@ -289,14 +167,19 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="SA",
             desiderata=("F≺A",),
         ),
-        *split_at_p(
+        carry_defense(
             "....X.", a.PUBLISH_DETECTION_FOR_EXPLOITS, reason="Detection"
         ),
-        # R3 .....A (D8, D10, D11); each publication split at P (SHD-05-040)
+        # R3 .....A (D8, D10, D11); likewise
         _terminate(".....A", "attacks are observed"),
-        *split_at_p(".....A", a.PUBLISH_VULNERABILITY, reason="Defense"),
-        carry(".....A", a.MONITOR_FOR_ADDITIONAL_ATTACKS, reason="SA"),
         *split_at_p(
+            ".....A",
+            a.PUBLISH_VULNERABILITY,
+            reason="Defense",
+            desiderata=("P≺X",),
+        ),
+        carry(".....A", a.MONITOR_FOR_ADDITIONAL_ATTACKS, reason="SA"),
+        carry_defense(
             ".....A", a.PUBLISH_DETECTION_FOR_ATTACKS, reason="Detection"
         ),
         # R4 VfdpX., R5 Vfdp.A (D8)
@@ -365,8 +248,8 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="SA",
             desiderata=("F≺A", "D≺A"),
         ),
-        carry("VfdP..", a.PUBLISH_MITIGATION, reason="Defense"),
-        carry("VfdP..", a.PUBLICIZE_MITIGATION, reason="Defense"),
+        carry_defense("VfdP..", a.PUBLISH_MITIGATION),
+        carry_defense("VfdP..", a.PUBLICIZE_MITIGATION),
         carry(
             "VfdP..",
             a.ESCALATE_FIX_PRIORITY,
@@ -382,21 +265,20 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason="Defense (if no active embargo)",
             desiderata=("P≺X", "P≺A"),
         ),
-        carry(
+        carry_defense(
             "V..p..",
             a.PUBLISH_MITIGATION,
             em=_NO_ACTIVE_EMBARGO,
             reason="Defense (if no active embargo)",
-            desiderata=("P≺X", "P≺A"),
         ),
         # R12 .fdP.. (D12)
-        carry(".fdP..", a.PUBLISH_MITIGATION, reason="Defense"),
+        carry_defense(".fdP..", a.PUBLISH_MITIGATION),
         # R13 ...pX.: the exploit makes the public aware (D10)
         carry("...pX.", a.PUBLISH_VULNERABILITY, reason="Defense"),
-        carry("...pX.", a.PUBLISH_MITIGATION, reason="Defense"),
+        carry_defense("...pX.", a.PUBLISH_MITIGATION),
         # R14 ...PX. (D9)
         carry("...PX.", a.PUBLISH_VULNERABILITY, reason="Defense"),
-        carry("...PX.", a.PUBLISH_MITIGATION, reason="Defense"),
+        carry_defense("...PX.", a.PUBLISH_MITIGATION),
         # R15 ...p.A: publishing is covered by P≺X (covered.py)
         # R16 vfdp.. (D2: kept, unconditional; its cost shows in the advice)
         carry(
@@ -405,12 +287,7 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             reason=R16_REASON,
             desiderata=("P≺X", "P≺A"),
         ),
-        carry(
-            "vfdp..",
-            a.PUBLISH_MITIGATION,
-            reason=R16_REASON,
-            desiderata=("P≺X", "P≺A"),
-        ),
+        carry_defense("vfdp..", a.PUBLISH_MITIGATION, reason=R16_REASON),
         # R17 Vfd...: creating the fix is covered by F≺P, F≺X, F≺A and
         # F_i≺ExOwn (covered.py)
         carry(
@@ -485,10 +362,10 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             desiderata=("D≺X",),
         ),
         # R27 ..dpxa: split by EM (D4, D14); EXITED has no EM option to suggest
-        *_embargo_options(EM.NONE),
-        *_embargo_options(EM.PROPOSED),
-        *_embargo_options(EM.ACTIVE),
-        *_embargo_options(EM.REVISE),
+        *embargo_options(EM.NONE),
+        *embargo_options(EM.PROPOSED),
+        *embargo_options(EM.ACTIVE),
+        *embargo_options(EM.REVISE),
         # R28 Vfdp..
         carry(
             "Vfdp..",
@@ -557,9 +434,10 @@ def authored_rules() -> tuple[AuthoredRule, ...]:
             desiderata=("F≺X", "D≺X"),
         ),
         # R34 vfdpx. INITIATE_VEP_USGOV: not carried over (D3)
-        # R35 to R38: housekeeping (D5, D16)
-        _close("VFDPXA", None),
-        _close("VFDPxa", "X or A"),
-        _close("VFDPXa", "A"),
-        _close("VFDPxA", "X"),
+        # R35 to R38: housekeeping that breaks no completion goal (D5, D16,
+        # ADR-0229)
+        close_rule("VFDPXA", None),
+        close_rule("VFDPxa", "X or A"),
+        close_rule("VFDPXa", "A"),
+        close_rule("VFDPxA", "X"),
     )

@@ -605,3 +605,36 @@ def answer_reference_offer(
         offer,
         inReplyTo=offer["id"],
     )
+
+
+#: The RSVP deadline of :func:`invited_proposal_ledger`'s invitations.
+INVITE_DEADLINE = "2026-02-01T00:00:00Z"
+
+
+def invited_proposal_ledger() -> Ledger:
+    """No embargo in force; a vendor aware of the vul, an embargo proposed
+    by the reporter, and the Case Owner and the vendor invited to answer it
+    (#6677)."""
+    ledger = Ledger()
+    ledger.genesis(
+        [
+            participant(
+                OWNER,
+                [status("owner-r", OWNER, "RECEIVED")],
+                roles=("CASE_OWNER",),
+            ),
+            participant(
+                REPORTER,
+                [status("reporter-a", REPORTER, "ACCEPTED")],
+                roles=("REPORTER",),
+            ),
+        ],
+        with_embargo=False,
+    )
+    seat_vendor(ledger, VENDOR, "Vf")
+    ledger.add(
+        "invite_to_embargo_on_case", "Invite", REPORTER, embargo(EMBARGO_2)
+    )
+    ledger.invite(OWNER, EMBARGO_2, INVITE_DEADLINE)
+    ledger.invite(VENDOR, EMBARGO_2, INVITE_DEADLINE)
+    return ledger

@@ -142,8 +142,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   The case score counts such a desideratum as met, even once its events have broken it.
   For example, Report Acceptance before Public Awareness applies only to a report that reaches Valid, so it no longer applies to a report that the Vendor closes before it reaches Valid, until public awareness breaks it.
   Every Vendor's fix before public awareness is each Vendor's Fix Ready before Public Awareness row.
-  The table leaves out the contested desideratum that every Vendor is aware before any fix is ready, because case advice does not use it.
+  The table leaves out the contested desiderata, because case advice does not use them: every Vendor is aware before any fix is ready, and the four that put a fix before a mitigation or a detection.
   The margin column shows how long from the desideratum's first event to its second, by each ledger entry's commit stamp, as [Margins and Intervals](../topics/measuring_cvd/margins_and_intervals.md) defines the margin.
+  A desideratum that orders several events before one event, such as the completion goal, shows the margin of the ordering that is closest to failing.
   The margin is positive when the first event came first and negative when the second did.
   When only one event is seen, the column shows a bound instead: at least (≥) the time since the first event, or at most (≤) minus the time since the second.
   Commit stamps can go back between two entries, so the sign follows the stamps: such a margin or bound is shown as it is, for example ≥ −1h.
@@ -172,6 +173,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   Meets and breaks are for good.
   Improves odds moves the desideratum to a higher likelihood zone, and raises risk moves it to a lower zone, toward broken; a later step can undo either.
   A rise or fall inside a zone shows only as its `+` or `−` mark, and **Change** is empty.
+  Where the chance model cannot show an option's effect, **Change** says the option is taken as given to advance the desideratum and gives the premise in full words, as for an agreement to an embargo Invite.
   Above the rows, **Gives up** names what the option breaks, and then what it raises the risk to.
   A desideratum of only shared events, such as Public Awareness before Exploit Public, shows one row for each reading among the Vendors.
   When every Vendor reads it alike, the row is for every Vendor.
@@ -187,6 +189,7 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A good practice applies when its pattern matches a Vendor's position and its roles include one of the participant's roles.
   A Vendor's list reads its own position; any other participant's list reads every Vendor's position, and the **Vendor** column names the Vendor.
   The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
+  It also leaves out publishing a mitigation or a detection: **Case advice, goal by goal** lists those, but no state machine holds them.
   A good practice never removes an option from the list.
   The **Why** cell of an option can say that a desideratum is taken as given, with its premise in full words, as [Expectations and Good Practices](../topics/measuring_cvd/expectations_and_good_practices.md#a-desideratum-taken-as-given) describes.
 - **Terms-goal rules** lists, for each Vendor, the authored action rules that name the terms goal and match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
@@ -203,6 +206,11 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   **Embargo against public signals** has one row for each of public awareness, a public exploit and observed attacks whose first report found an embargo in force.
   Each row shows the time from that report to the embargo's end, the time the embargo had left at the report, the share of that time used, and whether the goal "the embargo does not outlive the signal" is met.
   The **Allowance** column shows the allowance that the goal was judged against, which `VULTRON_SHADOW__OUTLIVE_ALLOWANCE` sets, so a changed setting changes the verdict where you can see why.
+  **Report closures** has one row for each participant that closed its report, except the Case Owner and the Case Manager.
+  Each row shows the participant's roles at the close, the ledger entry of the close, and whether the close met the completion goal.
+  A close meets the goal when no event that the participant waits for came after it.
+  The **Broken by** column names each such event, whose event it is, and its entry, for example a Vendor's fix that was ready after a Coordinator closed.
+  [Handling and Completion](../topics/measuring_cvd/handling_and_completion.md) gives the events that each role waits for.
   **Embargo breaches** shows one breach for each embargo that public awareness or a public exploit reached while it was in force.
   Each breach lists every status's account of it side by side: who reported it, who they say made the information public, and the summary and evidence they gave.
   A breach belongs to the case, so the page counts no breach against a participant and picks no account over another.
@@ -229,7 +237,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
 | 👎 bad | A deliberate publication by a participant bound by the embargo in force. |
 | ➖ neutral | An option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
 | 🎲 chance | An event no participant of the case chose under an embargo it agreed to: an exploit made public, attacks observed, a public awareness that no participant says it caused on purpose, or a deliberate publication by a participant that had not agreed to the embargo in force. |
-| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone, such as its answer to an embargo invitation; a change no single listed option makes; an option the chance model holds no step for; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
+| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone that is not its own answer to an open embargo Invite, such as the invitation itself; a change no single listed option makes; an option the chance model holds no step for; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
 
 The icons differ in shape, so you can read them without color.
 A participant can say, in its own status, that it made the vul public itself, and whether it did so deliberately, unintentionally, or in a way it does not know.

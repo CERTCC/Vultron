@@ -27,7 +27,7 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
-from test.measure.advice.cases import CASES, Case
+from test.measure.advice.cases import CASES, Case, step_of
 from test.measure.advice.hindsight_cases import _VENDOR
 from test.measure.history.builders import (
     VENDOR,
@@ -59,6 +59,8 @@ from vultron.measure.advice.judgment import (
     judge_options,
 )
 from vultron.measure.baselines import (
+    PUBLIC_COMPLETION,
+    PUBLIC_COMPLETION_EVENTS,
     Event,
     EventKind,
     FirstOf,
@@ -68,10 +70,10 @@ from vultron.measure.baselines import (
 )
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import (
-    AllowedOption,
     CasePoint,
     CSOption,
     DesideratumStatus,
+    StepOption,
     case_point,
     case_standing,
     joint_step,
@@ -132,16 +134,23 @@ def test_a_step_no_open_option_beats_is_not_beaten_in_every_case() -> None:
 @pytest.mark.spec("SHD-09-025")
 def test_a_beaten_step_names_each_option_that_beats_it_and_where() -> None:
     """A deferral beside a ready fix: each option that beats it is named,
-    with its own state change on each desideratum it does better on."""
+    with its own state change on each desideratum it does better on.  A
+    published mitigation or detection meets a defensive desideratum and
+    breaks none, so it beats the deferral too (ADR-0228)."""
     judgment = judge_options(_NO_EMBARGO.prefix)
     defer = _NO_EMBARGO.option(EventKind.DEFERRED, 1)
     goals = step_goals(judgment, defer, _VENDOR_NAMES)
     advised = judgment.of(defer)
     assert goals.verdict is Verdict.BEATEN
     assert [b.event for b in goals.beaten_by] == [
-        str(b.option.event) for b in advised.beaten_by
+        str(step_of(b.option).event) for b in advised.beaten_by
     ]
-    assert [b.event for b in goals.beaten_by] == ["D_1", "F_2"]
+    assert [b.event for b in goals.beaten_by] == [
+        "D_1",
+        "F_2",
+        "Mpub",
+        "Dtpub",
+    ]
     for beating, by in zip(goals.beaten_by, advised.beaten_by, strict=True):
         winner = judgment.of(by.option).judgment
         expected = [
@@ -300,23 +309,24 @@ def test_a_step_that_was_not_judged_is_refused() -> None:
         step_goals(judgment, _NO_EMBARGO.options[1], _VENDORS)
 
 
-def test_a_goal_change_of_a_group_ordering_is_refused() -> None:
-    """A goal change names one event on each side, so a desideratum that
-    orders the first of a group, ``(F ∨ D) ≺ P``, has none to name: it is
-    refused as ``Ordering.single`` refuses it (ADR-0227)."""
+def test_a_goal_change_of_a_group_ordering_names_each_member() -> None:
+    """A goal change names each member of a group on the left, in
+    event-kind order: ``(F ∨ D) ≺ P`` names F and D (ADR-0227, #6909)."""
     group = FirstOf(frozenset({Event(EventKind.F, 1), Event(EventKind.D, 1)}))
     template = _KEYS[0].desideratum
     either = template._replace(query=ordering(group, Event(EventKind.P)))
     goal = GoalJudgment(VendorDesideratum(either, 1), _S.MET, _S.IN_PLAY)
-    with pytest.raises(ValueError, match="first of a group"):
-        GoalChange.of(goal, _VENDOR_NAMES)
+    change = GoalChange.of(goal, _VENDOR_NAMES)
+    assert change.first == (EventKind.F, EventKind.D)
+    assert change.second is EventKind.P
 
 
 def test_a_goal_change_holds_zones_only_in_play() -> None:
     fields = {
         "desideratum": "D ≺ P",
-        "first": EventKind.D,
+        "first": (EventKind.D,),
         "second": EventKind.P,
+        "each": False,
         "vendor": _VENDOR,
         "before": _S.IN_PLAY,
     }
@@ -329,8 +339,9 @@ def test_a_goal_change_holds_zones_only_in_play() -> None:
 def test_a_beaten_verdict_names_its_options_and_only_it() -> None:
     change = GoalChange(
         desideratum="D ≺ P",
-        first=EventKind.D,
+        first=(EventKind.D,),
         second=EventKind.P,
+        each=False,
         vendor=_VENDOR,
         before=_S.IN_PLAY,
         after=_S.MET,
@@ -352,7 +363,7 @@ def _cut_ledger(scenario: str, entries: int, tmp_path: Path) -> CaseLedger:
     return ledger
 
 
-def _graded_options(point: CasePoint) -> list[AllowedOption]:
+def _graded_options(point: CasePoint) -> list[StepOption]:
     """The options open at *point* that are graded goal by goal."""
     return [
         m.option for m in point.record.options if ungraded_reason(m) is None
@@ -372,7 +383,7 @@ def test_a_step_is_judged_against_every_option_open_at_its_point(
     assert judged is not None
     listed = _graded_options(point)
     judgment = judge_options(point.prefix)
-    first: dict[Option, AllowedOption] = {}
+    first: dict[Option, StepOption] = {}
     for m in listed:
         first.setdefault(joint_step(point.prefix, point.numbers, m), m)
     verdicts = set()
@@ -386,7 +397,7 @@ def test_a_step_is_judged_against_every_option_open_at_its_point(
         for beating, by in zip(
             goals.beaten_by, advised.beaten_by, strict=True
         ):
-            assert beating.event == str(by.option.event)
+            assert beating.event == str(step_of(by.option).event)
             assert beating.option == first.get(by.option)
     assert verdicts == set(Verdict)
 
@@ -454,3 +465,13 @@ def test_a_case_point_holds_the_record_its_standing_reads(
     assert isinstance(point, CasePoint)
     assert point.record == case_standing(ledger)
     assert set(point.numbers) == set(point.record.vendors)
+
+
+def test_a_goal_change_of_several_orderings_holds_each_first_event() -> None:
+    goal = GoalJudgment(
+        VendorDesideratum(PUBLIC_COMPLETION, 1), _S.MET, _S.IN_PLAY
+    )
+    change = GoalChange.of(goal, _VENDOR_NAMES)
+    assert change.first == tuple(e.kind for e in PUBLIC_COMPLETION_EVENTS)
+    assert change.second is EventKind.CLOSED
+    assert change.vendor == "vendor-1"

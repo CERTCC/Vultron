@@ -10,15 +10,15 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""The premises the chance model leaves out, under which a rule asserts a
-desideratum (ADR-0240, SHD-05-045).
+"""The desiderata an authored rule asserts under a premise the chance model
+leaves out (ADR-0240, SHD-05-049).
 
 An authored rule names each desideratum as checked or as asserted.  An
 asserted desideratum (:class:`AssertedGoal`) rests on one or more premises
-from :data:`PREMISES`, and the expectation check does not check it at any
-position.  Each premise states, in plain words, what CVD practice holds and
-what the chance model leaves out; a rule that names a premise not in the list
-is refused.  A premise is shown in full words, never by its key.
+from the one fixed list, :class:`~vultron.measure.advice.premises.Premise`,
+which case advice names too, and the expectation check does not check it at
+any position.  A rule that names a premise not on the list is refused.  A
+premise is shown in full words (:data:`PREMISE_TEXT`), never by its key.
 
 A premise differs from a blind spot (:mod:`.blind_spots`): a blind spot is a
 gap in the chance model that work could close, so a rule cites its open
@@ -27,88 +27,39 @@ issue; a premise is left out of the chance model on purpose.
 
 from __future__ import annotations
 
-from collections.abc import Mapping
-from types import MappingProxyType
 from typing import Annotated
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field
 
+from vultron.measure.action_rules.desiderata import case_advice_desiderata
+from vultron.measure.advice.premises import (
+    PREMISE_TEXT,
+    TAKEN_AS_GIVEN,
+    Premise,
+    given_text,
+)
 from vultron.primitives import NonEmptyString
 
+EMBARGO_LOWERS_PUBLICATION = Premise.EMBARGO_LOWERS_PUBLICATION
+"""The premise that an embargo makes publication less likely than no
+embargo would (ADR-0240)."""
 
-class Premise(BaseModel):
-    """One premise of CVD practice that the chance model leaves out.
-
-    Fields:
-        holds: What CVD practice holds, in plain words.
-        left_out: What the chance model leaves out, so that it cannot
-            check the claim.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    holds: NonEmptyString
-    left_out: NonEmptyString
-
-    @property
-    def text(self) -> str:
-        """The premise in full words: what practice holds, then what the
-        chance model leaves out."""
-        return f"{self.holds} {self.left_out}"
+MORE_TIME_TO_DEPLOY = Premise.MORE_TIME_TO_DEPLOY
+"""The premise that more time lets a vendor deploy a fix before the embargo
+ends (ADR-0240)."""
 
 
-EMBARGO_LOWERS_PUBLICATION = "embargo-lowers-publication"
-"""The key of the premise that an embargo makes publication less likely than
-no embargo would (ADR-0240)."""
-
-MORE_TIME_TO_DEPLOY = "more-time-to-deploy"
-"""The key of the premise that more time lets a vendor deploy a fix before
-the embargo ends (ADR-0240)."""
-
-PREMISES: Mapping[str, Premise] = MappingProxyType(
-    {
-        EMBARGO_LOWERS_PUBLICATION: Premise(
-            holds=(
-                "An embargo makes publication less likely than no embargo"
-                " would: it lowers the chance that a participant of the case"
-                " publishes the vul, and does not change the chance that a"
-                " person outside the case publishes it."
-            ),
-            left_out=(
-                "The chance model holds public awareness as one source, with"
-                " the same weight with or without an embargo."
-            ),
-        ),
-        MORE_TIME_TO_DEPLOY: Premise(
-            holds=(
-                "More time lets a vendor deploy a fix before the embargo ends."
-            ),
-            left_out="The chance model has no clock.",
-        ),
-    }
-)
-"""The fixed list of premises, by key (ADR-0240)."""
-
-
-def require_premise(key: str) -> str:
-    """*key*, refused unless it names a premise of :data:`PREMISES`.
-
-    Raises:
-        ValueError: *key* is not in :data:`PREMISES`.
-    """
-    if key not in PREMISES:
+def _listed(desideratum: str) -> str:
+    listed = case_advice_desiderata()
+    if desideratum not in listed:
         raise ValueError(
-            f"{key!r} is not a premise on the list ({', '.join(PREMISES)});"
-            " a rule asserts a desideratum only under a listed premise"
+            f"{desideratum} is not in the case-advice desiderata list"
+            f" ({', '.join(listed)})"
         )
-    return key
+    return desideratum
 
 
-KnownPremise = Annotated[str, AfterValidator(require_premise)]
-"""A premise key that :func:`require_premise` admits."""
-
-
-def _distinct(premises: tuple[str, ...]) -> tuple[str, ...]:
+def _distinct(premises: tuple[Premise, ...]) -> tuple[Premise, ...]:
     if len(set(premises)) != len(premises):
         raise ValueError("a premise is named more than once")
     return premises
@@ -120,15 +71,14 @@ class AssertedGoal(BaseModel):
     Fields:
         desideratum: The desideratum, by plain name, from the case-advice
             list.
-        premises: The keys of the premises, from :data:`PREMISES`, each
-            once.
+        premises: Its premises, from the fixed list, each once.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    desideratum: NonEmptyString
+    desideratum: Annotated[NonEmptyString, AfterValidator(_listed)]
     premises: Annotated[
-        tuple[KnownPremise, ...],
+        tuple[Premise, ...],
         Field(min_length=1),
         AfterValidator(_distinct),
     ]
@@ -136,25 +86,21 @@ class AssertedGoal(BaseModel):
     @property
     def premise_texts(self) -> tuple[str, ...]:
         """Each premise in full words, in order."""
-        return tuple(PREMISES[key].text for key in self.premises)
+        return tuple(PREMISE_TEXT[p] for p in self.premises)
+
+    @property
+    def given(self) -> str:
+        """How a page says it is taken as given: each premise in full
+        words (:func:`~vultron.measure.advice.premises.given_text`)."""
+        return given_text(*self.premises)
 
     @property
     def label(self) -> str:
-        """It as text: the desideratum, taken as given, with each premise in
-        full words."""
-        return f"{self.desideratum} {taken_as_given(self.premise_texts)}"
+        """It as text: the desideratum, then :attr:`given`."""
+        return f"{self.desideratum} {self.given}"
 
 
-TAKEN_AS_GIVEN = "taken as given"
-"""How the page and the option list show an asserted desideratum."""
-
-
-def taken_as_given(premise_texts: tuple[str, ...]) -> str:
-    """``taken as given, because`` and each of *premise_texts*, in order."""
-    return f"{TAKEN_AS_GIVEN}, because: {' '.join(premise_texts)}"
-
-
-def asserted(desideratum: str, *premises: str) -> AssertedGoal:
+def asserted(desideratum: str, *premises: Premise) -> AssertedGoal:
     """*desideratum*, asserted under *premises*."""
     return AssertedGoal(desideratum=desideratum, premises=premises)
 
@@ -162,12 +108,9 @@ def asserted(desideratum: str, *premises: str) -> AssertedGoal:
 __all__ = [
     "EMBARGO_LOWERS_PUBLICATION",
     "MORE_TIME_TO_DEPLOY",
-    "PREMISES",
+    "PREMISE_TEXT",
     "TAKEN_AS_GIVEN",
     "AssertedGoal",
-    "KnownPremise",
     "Premise",
     "asserted",
-    "require_premise",
-    "taken_as_given",
 ]

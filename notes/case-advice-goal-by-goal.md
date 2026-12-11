@@ -118,13 +118,15 @@ matches; a forced step is a state change even though no one chose it.
 ### A hindsight step is compared with every open joint option
 
 A hindsight mark's *beaten* or *not beaten* compares the step with every open
-option of the case's joint model (`judge_options` at the point before the
-entry), not only the steps that the listed options make. A beating
-option is named by the first listed option that makes the same joint step, and
-by its joint event, such as `F_2`, when none does.
+option of the case advice (`judge_options` at the point before the entry): the
+joint model's steps and each participant's answer to an open embargo Invite, not
+only the steps that the listed options make. A beating joint option is named by
+the first listed option that makes the same joint step, and by its joint event,
+such as `F_2`, when none does; a beating answer is named as itself.
 
-Reason: the case advice of ADR-0235 judges the joint model's open options, so
-the mark and the advice page compare the same set (SHD-09-024, #7156).
+Reason: the case advice of ADR-0235 judges the joint model's open options and
+the open answers, so the mark and the advice page compare the same set
+(SHD-09-024, SHD-03-026).
 
 ### Gained and lost are the step's four moves; a trade has both
 
@@ -148,8 +150,9 @@ fixed list (ADR-0240). An asserted desideratum is not checked at any position;
 the page and the option list show it as taken as given, with its premise in full
 words, never a short label. The list starts with two premises: an embargo makes
 publication less likely than no embargo would, and more time lets a vendor deploy
-a fix before the embargo ends. The four embargo rules that name `D≺P` assert it;
-the proposal and acceptance of an embargo stay checked on `E≺P`.
+a fix before the embargo ends. The embargo expectations that name `D≺P`, the
+vendor's agreement to a proposed embargo included, assert it; they stay checked
+on `E≺P` where they name it. Case advice and the rules share the one list.
 
 Reason: the walk gives public awareness one weight with or without an embargo and
 has no clock, so no check of these claims can pass, and a check that cannot pass

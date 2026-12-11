@@ -22,6 +22,8 @@ Grouped by concern (CS-18-005):
 - ``core_object`` — the AS2 object root :class:`CoreObject`
 - ``language_map`` — the AS2 natural-language map both roots declare
 - ``_computed`` — the computed-field contract (ARCH-23-005)
+- ``shared_schema`` — the roots' schema hook sharing each model's compiled
+  code with fields typed as it (ARCH-26, ADR-0233)
 """
 
 from vultron.core.models.base.context import (

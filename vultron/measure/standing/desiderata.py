@@ -25,7 +25,7 @@ from __future__ import annotations
 
 from enum import StrEnum
 
-from pydantic import BaseModel, ConfigDict
+from pydantic import BaseModel, ConfigDict, Field
 
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.baselines import (
@@ -35,6 +35,7 @@ from vultron.measure.baselines import (
     Theme,
     ordered_cs_events,
     scope_desiderata,
+    sides,
 )
 from vultron.measure.scoring import ScopeScore, TermScore, UnscoredScope
 from vultron.primitives import NonEmptyString
@@ -76,8 +77,16 @@ class DesideratumStanding(BaseModel):
             first of a group of equivalent desiderata stands for the group
             (ADR-0200).
         theme: The protection it puts before an exposure.
-        before: The event the desideratum wants first.
+        before: The event the desideratum wants first, or each member of
+            the group it wants first, in event-kind order: ``(F, M)`` for
+            ``(F ∨ M) ≺ P``, met when either comes first (CEH-10-002); or,
+            when *each* is set, every event it wants no later than *after*,
+            as the completion goal orders each completion event before the
+            close (ADR-0229).
         after: The event it wants after *before*.
+        each: Whether every event of *before* must come no later than
+            *after*, not only the first of them
+            (:class:`~vultron.measure.baselines.Sides`).
         status: Met, broken, in play, no longer applies, unknown when it
             orders an event the source cannot observe, or unscored when no
             walk reads it.
@@ -87,8 +96,9 @@ class DesideratumStanding(BaseModel):
 
     notation: NonEmptyString
     theme: Theme
-    before: EventKind
+    before: tuple[EventKind, ...] = Field(min_length=1)
     after: EventKind
+    each: bool
     status: DesideratumStatus
 
 
@@ -107,7 +117,8 @@ def desideratum_status(reading: ChanceReading) -> DesideratumStatus:
 
     * no reachable end enters its scope: no longer applies;
     * some enter it and none meets it: broken;
-    * otherwise: in play.
+    * otherwise: in play, also when every reachable end meets it, since
+      only the history makes it met.
 
     A case's standing calls it at where the case stands; case advice calls
     it at that point extended by an option (SHD-03-006).  How a case
@@ -136,13 +147,18 @@ def _terms(scope: ScopeScore | UnscoredScope) -> dict[str, TermScore]:
 def _standing(
     desideratum: Desideratum, status: DesideratumStatus
 ) -> DesideratumStanding:
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
+    """*desideratum*'s standing, read from its sides.
+
+    Raises:
+        ValueError: as for :func:`~vultron.measure.baselines.sides`.
+    """
+    before, after, each = sides(desideratum)
     return DesideratumStanding(
         notation=desideratum.notation,
         theme=desideratum.theme,
-        before=before.kind,
+        before=tuple(event.kind for event in before),
         after=after.kind,
+        each=each,
         status=status,
     )
 
@@ -150,9 +166,12 @@ def _standing(
 def desiderata_standing(
     scope: ScopeScore | UnscoredScope,
     unobservable: frozenset[CSEvent] = frozenset(),
+    *,
+    deployer: bool,
 ) -> tuple[DesideratumStanding, ...]:
     """Each desideratum of a vendor's scope and its status, in the order of
-    :func:`~vultron.measure.baselines.scope_desiderata`.
+    :func:`~vultron.measure.baselines.scope_desiderata`; *deployer* is
+    whether the vendor also deploys, as its score was read.
 
     A desideratum that orders an event in *unobservable* is unknown: the
     sequence reads that event as not yet happened, which the source cannot
@@ -164,12 +183,12 @@ def desiderata_standing(
 
     Raises:
         ValueError: *scope* holds no term for a desideratum of the scope, so
-            it was not scored from the same list, or a desideratum's left
-            side is a group, which a standing's one ``before`` cannot name.
+            it was not scored from the same list, or a desideratum's sides
+            cannot be read (:func:`~vultron.measure.baselines.sides`).
     """
     terms = _terms(scope)
     standings = []
-    for desideratum in scope_desiderata():
+    for desideratum in scope_desiderata(deployer):
         if ordered_cs_events(desideratum) & unobservable:
             status = DesideratumStatus.UNKNOWN
         elif isinstance(scope, UnscoredScope):

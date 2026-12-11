@@ -86,6 +86,13 @@ GROUP_EMPTY: Mapping[Group, str] = {
     Group.BEATEN: "No open option is beaten.",
 }
 
+#: How a participant's answer to its own embargo Invite reads, by its PEC
+#: trigger's name (#6677).
+ANSWER_LABELS: Mapping[str, str] = {
+    "agree": "Agree to the embargo",
+    "decline": "Decline the embargo",
+}
+
 #: What a participant's view with no option says.
 NO_OPTIONS = "No open option is this participant's to take."
 
@@ -103,6 +110,7 @@ CONCERN_LABELS: Mapping[Concern, str] = {
 }
 
 __all__ = [
+    "ANSWER_LABELS",
     "CONCERN_LABELS",
     "EVERY_VENDOR",
     "EXACT_LIKELIHOODS",

@@ -43,6 +43,10 @@ from pathlib import Path
 from vultron.measure import fragments
 from vultron.measure.action_rules.authored import authored_rules
 from vultron.measure.action_rules.covered import CoveredRule, covered_rules
+from vultron.measure.action_rules.desiderata import (
+    Claim,
+    case_advice_desiderata,
+)
 from vultron.measure.action_rules.expectations import (
     ExpectationResult,
     Outcome,
@@ -56,14 +60,14 @@ from vultron.measure.action_rules.grouping import (
 )
 from vultron.measure.action_rules.kinds import RuleKind, rule_kind
 from vultron.measure.action_rules.model import (
-    ACTION_OPTIONS,
     AuthoredRule,
     RulePattern,
     action_words,
-    case_advice_desiderata,
 )
 from vultron.measure.action_rules.numbering import RuleNumbers, rule_label
-from vultron.measure.action_rules.premises import taken_as_given
+from vultron.measure.action_rules.options import (
+    ACTION_OPTIONS,
+)
 from vultron.measure.action_rules.walk import (
     walk_position,
     walk_prefixes,
@@ -237,18 +241,24 @@ def _authored_pattern(rule: AuthoredRule) -> str:
 
 
 def _desiderata(rule: AuthoredRule) -> str:
-    """The desiderata *rule* names, or the path preference it names in their
-    place (SHD-05-033): the checked ones, then each asserted one, taken as
-    given, with its premises in full words (SHD-05-048)."""
+    """The desiderata *rule* names, those it claims to break nowhere after
+    ``breaks no goal:`` (SHD-05-046), or the path preference it names in
+    their place (SHD-05-033); then each asserted one, taken as given, with
+    its premises in full words (SHD-05-052)."""
     if rule.preference is not None:
         return f"the {rule.preference} goal"
     catalog = case_advice_desiderata()
-    parts = [", ".join(catalog[d].notation for d in rule.desiderata)]
-    parts.extend(
-        f"{catalog[a.desideratum].notation} {taken_as_given(a.premise_texts)}"
-        for a in rule.asserted
-    )
-    return "<br/>".join(p for p in parts if p) or _NONE
+
+    def notations(names: Sequence[str]) -> str:
+        return ", ".join(catalog[d].notation for d in names)
+
+    parts = [notations(rule.desiderata)] if rule.desiderata else []
+    if rule.breaks_none:
+        parts.append(f"{Claim.BREAKS_NONE}: {notations(rule.breaks_none)}")
+    taken = [
+        f"{catalog[a.desideratum].notation} {a.given}" for a in rule.asserted
+    ]
+    return "<br/>".join(p for p in ["; ".join(parts), *taken] if p) or _NONE
 
 
 def _option(rule: AuthoredRule) -> str:

@@ -26,15 +26,22 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 from typing import NamedTuple
 
-from vultron.measure.advice import CaseGoals, Controller, controller
+from vultron.measure.advice import CaseGoals, Controller, option_controller
 from vultron.measure.advice.judgment import Option
-from vultron.measure.baselines import Desideratum, Event, VendorDesideratum
+from vultron.measure.baselines import (
+    Desideratum,
+    Event,
+    VendorDesideratum,
+    sides,
+)
+from vultron.measure.standing import PECOption
 from vultron.shadow.dashboard.view.desiderata import (
     DESIDERATUM_EVENT_LABELS,
     ordering_code,
     ordering_label,
 )
 from vultron.shadow.dashboard.view.goal_advice.text import (
+    ANSWER_LABELS,
     EVERY_VENDOR,
     NAMED_VENDORS,
     NOBODY_LABEL,
@@ -46,22 +53,21 @@ def is_shared(desideratum: Desideratum) -> bool:
     """Whether *desideratum* orders and scopes only shared events, such as
     public awareness before an exploit: it concerns every vendor."""
     query = desideratum.query
-    events = [e for o in query.orderings for e in (*o.firsts, o.after)]
+    events = [e for o in query.tracked for e in (*o.firsts, o.after)]
     return all(e.vendor is None for e in (*events, *query.given))
 
 
 def goal_label(desideratum: Desideratum) -> str:
     """*desideratum* in words: ``Fix Ready before Public Awareness``."""
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
-    return ordering_label(before.kind, after.kind)
+    before, after, each = sides(desideratum)
+    return ordering_label([e.kind for e in before], after.kind, each=each)
 
 
 def goal_code(desideratum: Desideratum) -> str:
-    """*desideratum* in event letters: ``F ≺ P``."""
-    (ordering,) = desideratum.query.orderings
-    before, after = ordering.single
-    return ordering_code(before.kind, after.kind)
+    """*desideratum* in event letters: ``F ≺ P``, ``(F ∨ M) ≺ P``, or
+    ``F, D ≺ C``."""
+    before, after, each = sides(desideratum)
+    return ordering_code([e.kind for e in before], after.kind, each=each)
 
 
 class Names(NamedTuple):
@@ -114,10 +120,15 @@ class Names(NamedTuple):
 
         The event's vendor is named too when another participant takes it,
         as a notice to a vendor is the coordinator's:
-        ``Owner: Vendor Awareness (Vendor)``.
+        ``Owner: Vendor Awareness (Vendor)``.  A participant's answer to
+        its own embargo Invite names the embargo:
+        ``Vendor: Agree to the embargo (embargo-1)``.
         """
+        who = self.controller(option_controller(option))
+        if isinstance(option, PECOption):
+            what = ANSWER_LABELS[option.trigger.value]
+            return f"{who}: {what} ({option.embargo_id})"
         event = option.event
-        who = self.controller(controller(event))
         what = DESIDERATUM_EVENT_LABELS[event.kind]
         if event.vendor is not None and self.vendor(event.vendor) != who:
             what = self.event(event)

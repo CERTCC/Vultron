@@ -41,9 +41,12 @@ from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole
 from vultron.measure.action_rules import (
     CONSENT_UNDECIDED,
+    DETECTION_PUBLICATIONS,
     FORCED_STEP,
+    MITIGATION_PUBLICATIONS,
     OUTLIVE_GOAL,
     AuthoredRule,
+    Claim,
     ExpectationResult,
     MatchStatus,
     NamedGoal,
@@ -74,7 +77,12 @@ from vultron.measure.action_rules.premises import (
     EMBARGO_LOWERS_PUBLICATION,
     MORE_TIME_TO_DEPLOY,
 )
-from vultron.measure.action_rules.walk import walk_position, walk_prefixes
+from vultron.measure.action_rules.walk import (
+    consent_walk_points,
+    walk_consent,
+    walk_position,
+    walk_prefixes,
+)
 from vultron.measure.advice import Mark, Move
 from vultron.measure.baselines import (
     ONE_VENDOR_MODEL,
@@ -116,21 +124,69 @@ def test_no_expectation_fails_without_citing_an_open_blind_spot() -> None:
 
 
 @pytest.mark.spec("SHD-05-041")
+@pytest.mark.spec("SHD-05-045")
 def test_each_expectation_is_checked_at_every_valid_position_it_matches() -> (
     None
 ):
+    """A rule with a PEC part is read where the vendor is invited to answer
+    (#6677); every other rule at each joint position."""
     results = expectation_results()
+    plain = [(p, None) for p in walk_prefixes()]
+    asked = list(consent_walk_points())
     for rule in expectations():
         mine = [r for r in results if r.rule is rule]
+        points = asked if rule.pattern.reads_consent else plain
+        positions = [walk_position(p, c) for p, c in points]
         matched = [
             p
-            for p in walk_prefixes()
-            if rule.pattern.match(walk_position(p)).status
-            is not MatchStatus.UNMATCHED
+            for p in positions
+            if rule.pattern.match(p).status is not MatchStatus.UNMATCHED
         ]
-        assert [r.position for r in mine] == [
-            walk_position(p) for p in matched
-        ]
+        assert [r.position for r in mine] == matched
+
+
+_DEFENSIVE_PUBLICATIONS = (*MITIGATION_PUBLICATIONS, *DETECTION_PUBLICATIONS)
+
+
+@pytest.mark.spec("SHD-05-041")
+def test_a_defensive_publication_is_checked_by_the_fact_it_causes() -> None:
+    """Each rule that publishes a mitigation or a detection is an
+    expectation that names desiderata, judged by the fact it causes: none
+    reads "names no desideratum" and none fails.  Each is met somewhere,
+    but the rule at an exploit with an unaware public, where the model
+    offers no optional step, and the detection-for-attacks rule, below
+    (ADR-0228)."""
+    results = expectation_results()
+    rules = [
+        r
+        for r in expectations()
+        if r.carried_action in _DEFENSIVE_PUBLICATIONS
+    ]
+    assert {r.carried_action for r in rules} == set(_DEFENSIVE_PUBLICATIONS)
+    for rule in rules:
+        mine = [r for r in results if r.rule is rule]
+        assert mine, rule
+        assert all(r.reason != NO_DESIDERATUM for r in mine), rule
+        assert all(r.outcome is not Outcome.FAILED for r in mine), rule
+        if rule.pattern.cs == "...pX.":
+            # An exploit with an unaware public requires P next, and no
+            # optional step is offered there (CEH-12-011).
+            assert {r.reason for r in mine} == {NO_JOINT_STEP}
+        elif rule.carried_action is not Actions.PUBLISH_DETECTION_FOR_ATTACKS:
+            assert any(r.outcome is Outcome.MET for r in mine), rule
+
+
+def test_a_detection_once_attacks_are_seen_meets_nothing_left_open() -> None:
+    """Dtpub ≺ A is broken once attacks are seen, so the "publish detection
+    for attacks" rule names it settled wherever it is checked."""
+    (rule,) = [
+        r
+        for r in expectations()
+        if r.carried_action is Actions.PUBLISH_DETECTION_FOR_ATTACKS
+    ]
+    assert rule.desiderata == ("Dtpub≺A",)
+    reasons = {r.reason for r in expectation_results() if r.rule is rule}
+    assert reasons == {ALL_SETTLED, NO_JOINT_STEP}
 
 
 @pytest.mark.spec("SHD-05-042")
@@ -201,7 +257,7 @@ def test_a_named_desideratum_already_settled_is_shown_and_not_checked() -> (
     ("reason", "found"),
     [
         (FORCED_STEP, lambda r: r.pattern.cs == "...pX."),
-        (NO_DESIDERATUM, lambda r: r.action == "rm.close"),
+        (NO_DESIDERATUM, lambda r: r.action == "pec.decline"),
         (TERMS_GOAL_CHECK, lambda r: r.preference is not None),
         (NO_JOINT_STEP, lambda r: r.action == "cs.fix_is_ready"),
         (ALL_SETTLED, lambda r: r.action == "cs.fix_is_deployed"),
@@ -244,6 +300,7 @@ def _goal(
     in_play = DesideratumStatus.IN_PLAY
     return NamedGoal(
         desideratum="D≺P",
+        claim=Claim.SERVES,
         before=before,
         state=in_play,
         mark=mark,
@@ -271,6 +328,52 @@ def test_a_rise_inside_a_zone_does_not_pass_and_a_higher_zone_does(
     assert verdict(uncited, [inside]) is Outcome.FAILED
     with pytest.raises(ValueError, match="no named desideratum"):
         verdict(rule, [_goal(None, DesideratumStatus.MET)])
+
+
+@pytest.mark.spec("SHD-05-047")
+def test_a_fall_inside_a_zone_does_not_fail_a_breaks_no_goal_claim() -> None:
+    """A "breaks no goal" claim is read as the no-harm test reads a fall: a
+    ``−`` inside a zone keeps its mark and holds; a lower zone or a break
+    fails, and a gain holds."""
+    rule = make_rule(desiderata=(), breaks_none=("D≺P",))
+    in_play = DesideratumStatus.IN_PLAY
+
+    def claimed(move: Move | None, mark: Mark = Mark.SAME) -> NamedGoal:
+        goal = _goal(move, in_play, mark)
+        return goal.model_copy(update={"claim": Claim.BREAKS_NONE})
+
+    for held in (
+        claimed(None),
+        claimed(None, Mark.DOWN),
+        claimed(Move.MEETS),
+        claimed(Move.IMPROVES_ODDS, Mark.UP),
+    ):
+        assert held.passes
+        assert verdict(rule, [held]) is Outcome.MET
+    for move in (Move.RAISES_RISK, Move.BREAKS):
+        failed = claimed(move, Mark.DOWN)
+        assert not failed.passes
+        assert verdict(rule, [failed]) is Outcome.FAILED
+    served = _goal(None, in_play, Mark.DOWN)
+    assert not served.passes, "the same fall fails a serves claim"
+
+
+@pytest.mark.spec("SHD-05-045")
+def test_consent_points_are_only_at_a_proposal_and_hold_the_owners_row() -> (
+    None
+):
+    """The chance model holds the Case Owner's row only for a proposal of
+    an embargo not yet started (SHD-03-027), so every consent point is at EM
+    ``PROPOSED`` with the vendor invited, and asking for one elsewhere is
+    refused."""
+    points = consent_walk_points()
+    assert points
+    assert {prefix.state.em for prefix, _ in points} == {EM.PROPOSED}
+    for _, consent in points:
+        assert consent.owner_row() is EmbargoConsentState.INVITED
+    for em in EM.REVISE, EM.ACTIVE:
+        with pytest.raises(ValueError, match="only at EM"):
+            walk_consent(em)
 
 
 @pytest.mark.spec("SHD-05-003", "SHD-05-041")
@@ -311,6 +414,54 @@ def test_a_result_says_why_exactly_when_it_was_not_judged() -> None:
         ExpectationResult(
             rule=rule, position=position, outcome=Outcome.BLIND_SPOT
         )
+
+
+@pytest.mark.spec("SHD-05-047")
+def test_a_result_reads_each_claim_it_held_or_failed(
+    open_blind_spot: int,
+) -> None:
+    """A result names each claim it held, or each desideratum whose claim
+    failed, by claim; a met result with no goals reads as met."""
+    rule = make_rule(desiderata=("D≺P",), breaks_none=("F_i≺C_i",))
+    position = walk_position(_prefix_at(*_EXTENSION))
+    in_play = DesideratumStatus.IN_PLAY
+
+    def result(outcome: Outcome, *goals: NamedGoal) -> ExpectationResult:
+        return ExpectationResult(
+            rule=rule, position=position, outcome=outcome, goals=goals
+        )
+
+    served = _goal(Move.MEETS, in_play)
+    unbroken = NamedGoal(
+        desideratum="F_i≺C_i",
+        claim=Claim.BREAKS_NONE,
+        before=in_play,
+        state=DesideratumStatus.MET,
+        move=Move.MEETS,
+    )
+    both = result(Outcome.MET, served, unbroken)
+    assert both.label == "met or improved odds; broke no goal"
+    assert result(Outcome.MET).label == "met or improved odds"
+    broken = unbroken.model_copy(
+        update={"state": DesideratumStatus.BROKEN, "move": Move.BREAKS}
+    )
+    unserved = _goal(None, in_play)
+    failed = result(Outcome.FAILED, unserved, broken)
+    assert failed.label == (
+        "failed: D≺P not met or improved odds;"
+        " F_i≺C_i broken or at higher risk"
+    )
+    cited = rule.model_copy(update={"blind_spot": open_blind_spot})
+    spot = ExpectationResult(
+        rule=cited,
+        position=position,
+        outcome=Outcome.BLIND_SPOT,
+        goals=(broken,),
+    )
+    assert spot.label == (
+        f"failed at a blind spot (#{open_blind_spot}):"
+        " F_i≺C_i broken or at higher risk"
+    )
 
 
 # --- SHD-05-031: the end-the-embargo rules name the outlive goal ---
@@ -411,14 +562,14 @@ def test_a_desideratum_whose_earlier_event_came_is_no_longer_open(
     assert open_after(frozenset({public})) == ()
 
 
-# --- SHD-05-045 to SHD-05-047: a desideratum asserted under a premise ---
+# --- SHD-05-049 to SHD-05-053: a desideratum asserted under a premise ---
 
 
 def _asserting() -> list[AuthoredRule]:
     return [r for r in expectations() if r.asserted]
 
 
-@pytest.mark.spec("SHD-05-046")
+@pytest.mark.spec("SHD-05-050")
 def test_no_asserted_desideratum_is_checked_at_any_position() -> None:
     """At every position an asserting expectation's pattern matches, no
     desideratum it asserts is among the desiderata its result reads; where
@@ -443,7 +594,7 @@ def _embargo_rule(action: str, em: EM) -> AuthoredRule:
     return _expectation(lambda r: r.action == action and r.pattern.em == {em})
 
 
-@pytest.mark.spec("SHD-05-047")
+@pytest.mark.spec("SHD-05-051")
 @pytest.mark.parametrize(
     ("action", "em", "checked", "premises"),
     [
@@ -461,14 +612,16 @@ def _embargo_rule(action: str, em: EM) -> AuthoredRule:
             (),
             (EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY),
         ),
+        ("pec.agree", EM.PROPOSED, ("E≺P",), (EMBARGO_LOWERS_PUBLICATION,)),
     ],
 )
 def test_the_embargo_rules_assert_the_fix_deployed_before_public(
     action: str, em: EM, checked: tuple[str, ...], premises: tuple[str, ...]
 ) -> None:
-    """The proposal and acceptance of an embargo assert ``D≺P`` under the
-    first premise and stay checked on ``E≺P``; those of a revision assert
-    it under both.  None of them fails or cites a blind spot."""
+    """The proposal and acceptance of an embargo, and the vendor's agreement
+    to it, assert ``D≺P`` under the first premise and stay checked on
+    ``E≺P``; the proposal and acceptance of a revision assert it under both.
+    None of them fails or cites a blind spot."""
     rule = _embargo_rule(action, em)
     assert rule.desiderata == checked
     (goal,) = rule.asserted
@@ -485,14 +638,16 @@ def test_the_embargo_rules_assert_the_fix_deployed_before_public(
         assert all([g.desideratum for g in r.goals] == ["E≺P"] for r in met)
 
 
-@pytest.mark.spec("SHD-05-047")
+@pytest.mark.spec("SHD-05-051")
 def test_each_embargo_rule_checking_its_assertion_fails() -> None:
     """Checked rather than asserted, ``D≺P`` fails every embargo rule that
     asserts it somewhere: the chance model cannot judge the premise, so the
     assertion is what keeps the suite green, not a passing check."""
     for rule in _asserting():
         failures = suite_failures(
-            check_expectations([checking(rule)], walk_prefixes())
+            check_expectations(
+                [checking(rule)], walk_prefixes(), consent_walk_points()
+            )
         )
         assert failures, rule.pattern.label
         assert all(

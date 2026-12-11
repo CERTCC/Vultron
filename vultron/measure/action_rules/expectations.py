@@ -16,15 +16,21 @@ SHD-05-041).
 An expectation (:mod:`.kinds`) claims that, at each position its pattern
 matches, its option meets or improves the odds of the desiderata it names.
 At each valid position of one vendor (:func:`~.walk.walk_prefixes`) that
-its pattern matches, :func:`check_expectation` judges its option with
-:func:`~vultron.measure.advice.judge_option` on every desideratum of the
-case, and reads each desideratum the rule names:
+its pattern matches, or, for a rule with a PEC part, each such position
+where the vendor is invited to answer the embargo's terms
+(:func:`~.walk.consent_walk_points`, #6677), :func:`check_expectation`
+judges its option with :func:`~vultron.measure.advice.judge_option` on
+every desideratum of the case, and reads each desideratum the rule names:
 
-* a named desideratum still **in play** where the case stands is checked: the
-  option passes it when it meets it or moves it to a higher zone
-  (:attr:`~vultron.measure.advice.GoalJudgment.advances`), so the check reads
-  zones, as *beats* ranks them and the no-harm test reads a fall: a ``+``
-  inside a zone keeps its mark but does not pass;
+* a named desideratum still **in play** where the case stands is checked
+  on the rule's claim for it (:class:`~.desiderata.Claim`).  A desideratum the
+  rule claims to serve passes when the option meets it or moves it to a
+  higher zone (:attr:`~vultron.measure.advice.GoalJudgment.move`, never a
+  premise case advice takes as given, ADR-0240), so the check reads zones,
+  as *beats* ranks them and the no-harm test reads a fall: a ``+`` inside a
+  zone keeps its mark but does not pass.  A desideratum the rule claims to
+  break nowhere passes unless the option breaks it or raises the risk to it
+  (ADR-0229): a ``−`` inside a zone keeps its mark but does not fail;
 * a named desideratum already met, broken or no longer applying there is
   **settled**: no option can move it, so it is shown and not checked;
 * a desideratum the rule asserts under a premise the chance model leaves out
@@ -52,35 +58,50 @@ from functools import cache
 
 from pydantic import BaseModel, ConfigDict, model_validator
 
-from vultron.measure.action_rules.kinds import expectations, resolve_action
+from vultron.measure.action_rules.kinds import (
+    NO_STATE_CHANGE,
+    expectations,
+    resolve_action,
+)
 from vultron.measure.action_rules.model import (
     AuthoredRule,
+    Claim,
     MatchStatus,
     Position,
     case_advice_desiderata,
+)
+from vultron.measure.action_rules.named_goals import NamedGoal, named_goal
+from vultron.measure.action_rules.options import (
+    DEFENSE_OPTION_EVENTS,
 )
 from vultron.measure.action_rules.results import CONSENT_UNDECIDED
 from vultron.measure.action_rules.walk import (
     VENDOR,
     WALK_NUMBERS,
+    ConsentPoint,
+    consent_walk_points,
     open_desiderata,
     walk_options,
     walk_position,
     walk_prefixes,
 )
 from vultron.measure.advice import (
-    GAINING_MOVES,
-    GoalJudgment,
-    Mark,
-    Move,
     OptionJudgment,
     case_desiderata,
     judge_option,
 )
 from vultron.measure.advice.judgment import Option
-from vultron.measure.baselines import VendorDesideratum
-from vultron.measure.standing import DesideratumStatus
-from vultron.measure.standing.joint import CasePrefix, NoJointStep, joint_step
+from vultron.measure.baselines import VendorDesideratum, defense_events
+from vultron.measure.standing import (
+    CaseConsent,
+    PECOption,
+)
+from vultron.measure.standing.joint import (
+    CasePrefix,
+    NoJointStep,
+    defense_step,
+    joint_step,
+)
 from vultron.primitives import NonEmptyString
 
 NO_DESIDERATUM = "the rule names no desideratum"
@@ -135,59 +156,6 @@ class Outcome(StrEnum):
 _EXPLAINED = frozenset({Outcome.NOT_CHECKED, Outcome.UNDECIDED})
 
 
-class NamedGoal(BaseModel):
-    """One desideratum an expectation names, after its option.
-
-    Fields:
-        desideratum: The desideratum, by plain name.
-        before: Its state where the case stands.
-        state: Its state after the option.
-        mark: Its move mark; ``None`` unless it is in play after the option.
-        move: Whether the option meets, improves the odds of, raises the
-            risk to or breaks it; ``None`` for a move inside a zone.
-    """
-
-    model_config = ConfigDict(frozen=True, extra="forbid")
-
-    desideratum: NonEmptyString
-    before: DesideratumStatus
-    state: DesideratumStatus
-    mark: Mark | None = None
-    move: Move | None = None
-
-    @property
-    def checked(self) -> bool:
-        """Whether the check reads it: it is in play where the case stands."""
-        return self.before is DesideratumStatus.IN_PLAY
-
-    @property
-    def passes(self) -> bool:
-        """Whether the option meets it or moves it to a higher zone: a ``+``
-        inside a zone does not pass."""
-        return self.move in GAINING_MOVES
-
-    @property
-    def label(self) -> str:
-        """It as text: ``D≺P in play =``, ``P≺X met (meets)``, ``P≺A broken
-        (settled)``."""
-        if not self.checked:
-            return f"{self.desideratum} {self.before} (settled)"
-        mark = f" {self.mark}" if self.mark is not None else ""
-        move = f" ({self.move})" if self.move is not None else ""
-        return f"{self.desideratum} {self.state}{mark}{move}"
-
-
-def named_goal(name: str, goal: GoalJudgment) -> NamedGoal:
-    """*goal*, the judgement of the desideratum named *name*."""
-    return NamedGoal(
-        desideratum=name,
-        before=goal.before,
-        state=goal.state,
-        mark=goal.mark,
-        move=goal.move,
-    )
-
-
 class ExpectationResult(BaseModel):
     """One expectation, checked at one position.
 
@@ -233,49 +201,76 @@ class ExpectationResult(BaseModel):
 
     @property
     def failing(self) -> tuple[NamedGoal, ...]:
-        """The checked desiderata the option neither meets nor moves to a
-        higher zone."""
+        """The checked desiderata the option does not do what the rule
+        claims for: a served one it neither meets nor moves to a higher
+        zone, or one it breaks or moves to a lower zone where the rule
+        claims it breaks none."""
         return tuple(g for g in self.goals if g.checked and not g.passes)
 
     @property
     def label(self) -> str:
-        """The outcome as text, with the issue a blind spot cites and the
-        desiderata it fails, or the reason: ``failed at a blind spot
-        (#N): F≺P not met or improved odds``."""
+        """The outcome as text: a met result by the claims it held (``met
+        or improved odds``, ``broke no goal``); otherwise with the issue a
+        blind spot cites and the desiderata it fails, or the reason:
+        ``failed at a blind spot (#N): D≺P not met or improved odds``,
+        ``failed: P, Ex≺C_i broken or at higher risk``."""
         if self.reason is not None:
             return f"{self.outcome}: {self.reason}"
+        if self.outcome is Outcome.MET:
+            claims = {g.claim for g in self.goals if g.checked}
+            held = [_HELD_CLAIM[c] for c in Claim if c in claims]
+            return "; ".join(held) or str(self.outcome)
         text = str(self.outcome)
         if self.outcome is Outcome.BLIND_SPOT:
             text = f"{text} (#{self.rule.blind_spot})"
-        if self.failing:
-            names = ", ".join(g.desideratum for g in self.failing)
-            text = f"{text}: {names} not met or improved odds"
+        failures = [
+            f"{', '.join(names)} {_FAILED_CLAIM[claim]}"
+            for claim in Claim
+            if (
+                names := [
+                    g.desideratum for g in self.failing if g.claim is claim
+                ]
+            )
+        ]
+        if failures:
+            text = f"{text}: {'; '.join(failures)}"
         return text
 
 
-def _goal_keys(rule: AuthoredRule) -> list[tuple[str, VendorDesideratum]]:
-    listed = case_advice_desiderata()
-    return [
-        (n, VendorDesideratum(listed[n], _NUMBER)) for n in rule.desiderata
-    ]
+_HELD_CLAIM: dict[Claim, str] = {
+    Claim.SERVES: str(Outcome.MET),
+    Claim.BREAKS_NONE: "broke no goal",
+}
+"""How a held claim reads on the expectations page."""
+
+_FAILED_CLAIM: dict[Claim, str] = {
+    Claim.SERVES: "not met or improved odds",
+    Claim.BREAKS_NONE: "broken or at higher risk",
+}
+"""How a failed claim reads on the expectations page."""
 
 
 def judged_goals(
     rule: AuthoredRule, judgment: OptionJudgment
 ) -> tuple[NamedGoal, ...]:
-    """Each desideratum *rule* checks, from *judgment* of its option, for the
-    one vendor; the desiderata it asserts are not read.
+    """Each desideratum *rule* names, with its claim, from *judgment* of its
+    option, for the one vendor; the desiderata it asserts are not read.
 
     Raises:
         KeyError: *judgment* does not judge a desideratum the rule names.
     """
+    listed = case_advice_desiderata()
     goals = {g.key: g for g in judgment.goals}
-    return tuple(named_goal(n, goals[key]) for n, key in _goal_keys(rule))
+    return tuple(
+        named_goal(n, goals[VendorDesideratum(listed[n], _NUMBER)], claim)
+        for n, claim in rule.claims
+    )
 
 
 def verdict(rule: AuthoredRule, goals: Sequence[NamedGoal]) -> Outcome:
     """The outcome *goals*, the desiderata *rule* names, give it: met when
-    every checked one passes, a blind spot or failed when one does not.
+    every checked one passes its claim, a blind spot or failed when one
+    does not.
 
     Raises:
         ValueError: none of *goals* is checked.
@@ -288,29 +283,58 @@ def verdict(rule: AuthoredRule, goals: Sequence[NamedGoal]) -> Outcome:
     return Outcome.BLIND_SPOT if rule.blind_spot else Outcome.FAILED
 
 
-def walk_step(prefix: CasePrefix, option: str) -> Option:
-    """The joint step of the walk's option named *option* at *prefix*.
+def walk_step(
+    prefix: CasePrefix, option: str, consent: CaseConsent | None = None
+) -> Option:
+    """The case-advice option of the walk's option named *option* at
+    *prefix*, with the consent rows *consent*: its joint step, or the
+    vendor's answer to its open Invite itself.
+
+    A defense option is the step that causes its defensive fact, which the
+    state machines never refuse: an optional step needs only the joint
+    model (ADR-0228).
 
     Raises:
         OptionNotAllowed: the walk allows no such option.
         NoJointStep: the chance model holds no step for it.
     """
-    for allowed in walk_options(prefix):
+    fact = DEFENSE_OPTION_EVENTS.get(option)
+    if fact is not None:
+        return defense_step(prefix, fact)
+    for allowed in walk_options(prefix, consent):
         if allowed.name == option:
+            if isinstance(allowed, PECOption):
+                return allowed
             return joint_step(prefix, dict(WALK_NUMBERS), allowed)
     raise OptionNotAllowed(f"the state machines allow no {option} here")
 
 
+def _resolve_at(
+    rule: AuthoredRule, prefix: CasePrefix, position: Position
+) -> tuple[str | None, str | None]:
+    """The option *rule*'s action is at *position*, *prefix*'s, or ``None``
+    and why (:func:`~.kinds.resolve_action`): a defense option whose fact
+    *prefix* already holds changes no state there (SHD-05-024)."""
+    option, why = resolve_action(rule, position)
+    fact = None if option is None else DEFENSE_OPTION_EVENTS.get(option)
+    if fact is not None and fact in defense_events(prefix.state.defenses):
+        return None, NO_STATE_CHANGE
+    return option, why
+
+
 def check_expectation(
-    rule: AuthoredRule, prefix: CasePrefix
+    rule: AuthoredRule,
+    prefix: CasePrefix,
+    consent: CaseConsent | None = None,
 ) -> ExpectationResult | None:
-    """*rule* checked at *prefix*, a walk of the one-vendor model;
+    """*rule* checked at *prefix*, a walk of the one-vendor model, with the
+    vendor's consent rows *consent* (:func:`~.walk.walk_consent`), or none;
     ``None`` where its pattern does not match.
 
     Raises:
         ValueError: *prefix* holds more than one vendor.
     """
-    position = walk_position(prefix)
+    position = walk_position(prefix, consent)
     match = rule.pattern.match(position)
     if match.status is MatchStatus.UNMATCHED:
         return None
@@ -329,22 +353,24 @@ def check_expectation(
 
     if match.status is MatchStatus.UNDECIDED:
         return unjudged(Outcome.UNDECIDED, CONSENT_UNDECIDED)
-    option, why = resolve_action(rule, position)
+    option, why = _resolve_at(rule, prefix, position)
     if option is None:
         assert why is not None, "an action with no option says why"
         return unjudged(Outcome.NOT_CHECKED, why)
     if rule.preference is not None:
         return unjudged(Outcome.NOT_CHECKED, TERMS_GOAL_CHECK, option=option)
-    if not rule.desiderata:
+    if not rule.measured:
         why = ALL_ASSERTED if rule.asserted else NO_DESIDERATUM
         return unjudged(Outcome.NOT_CHECKED, why, option=option)
     try:
-        step = walk_step(prefix, option)
+        step = walk_step(prefix, option, consent)
     except OptionNotAllowed:
         return unjudged(Outcome.NOT_CHECKED, NOT_ALLOWED, option=option)
     except NoJointStep:
         return unjudged(Outcome.NOT_CHECKED, NO_JOINT_STEP, option=option)
-    judgment = judge_option(prefix, step, case_desiderata(_NUMBER))
+    judgment = judge_option(
+        prefix, step, case_desiderata(_NUMBER), consent=consent
+    )
     goals = judged_goals(rule, judgment)
     if not any(g.checked for g in goals):
         return unjudged(
@@ -361,24 +387,42 @@ def check_expectation(
 
 
 def check_expectations(
-    rules: Iterable[AuthoredRule], prefixes: Iterable[CasePrefix]
+    rules: Iterable[AuthoredRule],
+    prefixes: Iterable[CasePrefix],
+    consent_points: Iterable[ConsentPoint] | None = None,
 ) -> tuple[ExpectationResult, ...]:
     """Each of *rules* checked at each of *prefixes* its pattern matches,
-    rule by rule, each rule's results in the order of *prefixes*."""
+    rule by rule, each rule's results in the order of *prefixes*.
+
+    With *consent_points*, a rule with a PEC part is checked at those
+    instead, the points that hold the vendor's consent rows.
+    """
     walks = tuple(prefixes)
+    asked = None if consent_points is None else tuple(consent_points)
+    plain: tuple[ConsentPoint | tuple[CasePrefix, None], ...] = tuple(
+        (prefix, None) for prefix in walks
+    )
     return tuple(
         result
         for rule in rules
-        for prefix in walks
-        if (result := check_expectation(rule, prefix)) is not None
+        for prefix, consent in (
+            asked
+            if asked is not None and rule.pattern.reads_consent
+            else plain
+        )
+        if (result := check_expectation(rule, prefix, consent)) is not None
     )
 
 
 @cache
 def expectation_results() -> tuple[ExpectationResult, ...]:
     """Every authored expectation checked at every valid position of one
-    vendor that its pattern matches (SHD-05-041)."""
-    return check_expectations(expectations(), walk_prefixes())
+    vendor that its pattern matches (SHD-05-041); a rule with a PEC part at
+    each such position where the vendor is invited to answer
+    (:func:`~.walk.consent_walk_points`, #6677)."""
+    return check_expectations(
+        expectations(), walk_prefixes(), consent_walk_points()
+    )
 
 
 def suite_failures(

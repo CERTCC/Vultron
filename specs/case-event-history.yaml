@@ -9,9 +9,9 @@ description: >-
   the per-participant case-state sequences it projects, the data-gap labels it
   carries, and test requirements. The measures computed from the history are research
   material and are not specified here, except the path preferences of CEH-08 and
-  CEH-09, the reading of an ordering desideratum of CEH-10 and the benchmark profiles
-  of CEH-11. Each `verification:` field states the criterion a test must meet; the
-  implementation names the test that meets it.
+  CEH-09, the reading of an ordering desideratum of CEH-10, the benchmark profiles
+  of CEH-11 and the completion goal of CEH-12. Each `verification:` field states the
+  criterion a test must meet; the implementation names the test that meets it.
 scope:
 - prototype
 tags:
@@ -2488,10 +2488,10 @@ groups:
       The measures MUST NOT give a terms mark to a participant's answer to its own
       Invite, a cancellation, or the embargo the case's creation seated.
     rationale: >-
-      A participant's answer decides only whether it is bound, and case advice is to
-      score it as a consent option (#6677). A cancellation abandons or closes a proposal
-      and judges no terms (CEH-04-025). The embargo the case's creation seats is no
-      decision on a proposal.
+      A participant's answer decides only whether it is bound, and case advice judges
+      it as an option of that participant (SHD-03-026). A cancellation abandons or
+      closes a proposal and judges no terms (CEH-04-025). The embargo the case's
+      creation seats is no decision on a proposal.
     verification: >-
       `test/measure/preferences/test_terms_record.py::test_a_consent_answer_a_cancellation_and_the_seated_default_get_no_mark`
       asserts a `pec.decline`, a cancellation and the seated default get no mark.
@@ -2945,8 +2945,11 @@ groups:
       asserts a one-vendor walk step that emits two ordered events meets each order
       in the solved table every consumer reads;
       `test/measure/baselines/test_walk.py::test_the_implication_search_reads_a_tie_as_met`
-      asserts the reachable ends, which the implication search and a case
-      score's best and worst read, meet a tie;
+      asserts the reachable ends meet a tie, and the implication search finds no
+      implication there;
+      `test/measure/baselines/test_walk.py::test_the_outcome_bounds_are_the_best_and_worst_end`
+      asserts a case score's best and worst equal the best and worst over the
+      reachable ends;
       `test/measure/action_rules/test_expectations.py::test_a_desideratum_whose_earlier_event_came_is_no_longer_open`
       asserts the expectation check reads a desideratum as settled once its
       earlier event has occurred, and a group as open until a member or the
@@ -2960,6 +2963,57 @@ groups:
       spec_id: CEH-10-002
     adr:
     - ADR-0227
+  - id: CEH-10-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read an ordering A ≺ B whose scope is the histories in which
+      A occurs as broken only when A first occurs after B. A history in which A never
+      occurs meets it.
+    rationale: >-
+      An event that never occurs is placed after every event that does, so B alone
+      breaks A ≺ B (CEH-10-001). The completion goal counts only the completion events
+      a history contains (ADR-0229), and this scope leaves the others out without a
+      second reading of the ordering.
+    verification: >-
+      `test/measure/baselines/test_completion_goal.py::test_a_scoped_ordering_breaks_only_when_its_first_event_comes_after`
+      asserts neither, A only, B only, A then B and a tie meet the scoped ordering,
+      and B then A breaks it;
+      `test/measure/baselines/test_completion_goal.py::test_a_scoped_ordering_has_the_chance_of_the_first_event_not_following`
+      asserts the chance walk gives it the chance that A does not follow B.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0229
+  - id: CEH-10-006
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST read a desideratum whose scope is the histories in which an
+      ordering holds as neither met nor broken in a history that breaks that
+      ordering, and its chance as conditional on that ordering.
+    rationale: >-
+      A scope of events cannot say "the vendor learned before the public". The
+      vendor's close needs its awareness, so without that scope a public that
+      learns before the vendor meets "public awareness before the close" by
+      necessity, and telling an unaware vendor would lower the goal against
+      chance (ADR-0229).
+      A strict ordering, whose tie breaks it, states that order where the history
+      places an implied awareness at the event that forces it (CEH-05-009).
+    verification: >-
+      `test/measure/baselines/test_completion_goal.py::test_a_scope_of_orderings_conditions_the_chance_on_that_order`
+      asserts the chance is conditional on the scope ordering and a history that
+      breaks it is out of scope;
+      `test/measure/baselines/test_completion_goal.py::test_a_history_outside_the_scope_settles_nothing`
+      asserts such a history settles nothing; and
+      `test/measure/baselines/test_completion_goal.py::test_a_strict_ordering_needs_its_first_event_in_an_earlier_step`
+      asserts a tie breaks a strict ordering.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0229
 - id: CEH-11
   title: Benchmark Profiles
   specs:
@@ -3197,3 +3251,431 @@ groups:
       spec_id: CEH-11-001
     - rel_type: depends_on
       spec_id: CEH-04-031
+- id: CEH-12
+  title: Defensive Desiderata
+  specs:
+  - id: CEH-12-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The joint chance models MUST hold five optional defensive events: mitigation
+      (M), detection (Dt), their publication (Mpub, Dtpub) and fix published (Fpub).
+    rationale: >-
+      The defensive desiderata of ADR-0228 order these events, so their baselines
+      need a walk that can hold them. No SHOULD of the protocol constrains the walk,
+      so the walk does not prefer the order a desideratum asks for.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_a_published_fact_makes_its_available_fact_true`,
+      `test/measure/baselines/test_defensive.py::test_a_mitigation_or_detection_is_published_before_the_public_is_aware`
+      and `test/measure/baselines/test_defensive.py::test_fix_published_needs_a_fix_and_the_public`
+      assert the model offers each of the five events.
+    adr:
+    - ADR-0228
+  - id: CEH-12-002
+    priority: MUST
+    kind: project
+    statement: >-
+      An optional defensive event MUST NOT keep a walk going nor change the chance of
+      any other event.
+    rationale: >-
+      A defensive fact may never occur, so it cannot hold a walk open. Leaving every
+      baseline over the case's own events as it was lets a query be solved over only
+      the defensive events it names.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_an_optional_event_never_keeps_a_walk_going`
+      asserts that without the defensive facts the states are those of the core
+      model;
+      `test/measure/baselines/test_defensive.py::test_every_baseline_is_the_full_models_value`
+      asserts each one-vendor desideratum of the catalog has the full model's value;
+      `test/measure/baselines/test_defensive.py::test_the_optional_events_change_no_other_baseline`
+      asserts F ≺ P, E ≺ P and Ac_i ≺ X keep their baselines;
+      `test/measure/baselines/test_defensive.py::test_a_query_is_solved_over_only_the_defenses_it_watches`
+      asserts a reduced model gives the same value from the start and from a prefix.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-12-001
+    adr:
+    - ADR-0228
+  - id: CEH-12-003
+    priority: MUST
+    kind: project
+    statement: >-
+      The catalog MUST hold each fallback with its exact baseline, beside the
+      original it falls back from. The fallbacks are (F ∨ M) ≺ P, (F ∨ M) ≺ X,
+      (F ∨ M) ≺ A, (Fpub ∨ Mpub) ≺ X and (Fpub ∨ Mpub) ≺ A.
+    rationale: >-
+      A mitigation protects defenders when no fix is ready, so a case that has only
+      the mitigation first earns the fallback and not the original. A fix first earns
+      both: the original and its fallback give a fix-first history 2 credits, a
+      mitigation-only history 1 and a history with neither 0.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_each_defensive_desideratum_has_an_exact_baseline`
+      asserts each baseline;
+      `test/measure/baselines/test_defensive.py::test_a_fix_first_earns_the_original_and_its_fallback`
+      asserts the 2, 1 and 0 credits.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-001
+    - rel_type: depends_on
+      spec_id: CEH-10-002
+    adr:
+    - ADR-0228
+    - ADR-0227
+  - id: CEH-12-004
+    priority: MUST
+    kind: project
+    statement: >-
+      The catalog MUST hold Dtpub ≺ A, a published detection before attacks, with its
+      exact baseline.
+    rationale: >-
+      A published detection rule lets defenders see an attack, so it is worth most
+      when it comes before attacks do.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_each_defensive_desideratum_has_an_exact_baseline`
+      asserts its baseline of 1/2.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-001
+    adr:
+    - ADR-0228
+  - id: CEH-12-005
+    priority: MUST
+    kind: project
+    statement: >-
+      The catalog MUST hold the fix-first desiderata F ≺ M, F ≺ Dt, Fpub ≺ Mpub and
+      Fpub ≺ Dtpub, each with its exact baseline.
+    rationale: >-
+      A fix ready before a stopgap is needed is the better case.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_each_defensive_desideratum_has_an_exact_baseline`
+      asserts each baseline.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-001
+    - rel_type: depends_on
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0228
+    - ADR-0227
+  - id: CEH-12-006
+    priority: MUST
+    kind: project
+    statement: >-
+      Every defensive desideratum but the fix-first ones of CEH-12-005 MUST be in a
+      vendor's scope.
+    rationale: >-
+      A vendor's case score, standing and advice read the defensive desiderata only
+      through its scope.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_every_defensive_desideratum_but_fix_first_is_in_a_vendors_scope`
+      asserts the scope.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-003
+    - rel_type: depends_on
+      spec_id: CEH-12-004
+    - rel_type: depends_on
+      spec_id: CEH-12-005
+    adr:
+    - ADR-0228
+  - id: CEH-12-007
+    priority: MUST
+    kind: project
+    statement: >-
+      A case score and a case standing MUST read each recorded defensive fact at the
+      ledger entry that records it.
+    rationale: >-
+      The chance walk is then scored from the defensive facts the case recorded, not
+      from a walk that assumes none.
+    verification: >-
+      `test/measure/scoring/test_defensive_facts.py::test_a_recorded_fix_first_earns_the_original_and_its_fallback`
+      asserts a recorded fix before P meets F ≺ P and (F ∨ M) ≺ P;
+      `test/measure/scoring/test_defensive_facts.py::test_the_record_reads_each_defensive_fact_at_its_entry`
+      asserts a private detection and a public mitigation are read at their entries;
+      `test/measure/scoring/test_defensive_facts.py::test_fix_published_is_read_at_its_entry`
+      asserts a public patch;
+      `test/measure/scoring/test_defensive_facts.py::test_a_standing_reads_a_group_and_its_defensive_facts`
+      asserts a standing reads a mitigation.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-001
+    adr:
+    - ADR-0228
+  - id: CEH-12-008
+    priority: MUST
+    kind: project
+    statement: >-
+      A published defensive step MUST make its available fact true in the same step.
+    rationale: >-
+      Sharing a mitigation or a detection rule makes it available to the defenders
+      who receive it.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_a_published_fact_makes_its_available_fact_true`
+      asserts a published step emits the available fact when it was not yet true.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-12-001
+    adr:
+    - ADR-0228
+  - id: CEH-12-009
+    priority: MUST
+    kind: project
+    statement: >-
+      Publishing a mitigation (Mpub) or a detection (Dtpub) MUST NOT need public
+      awareness.
+    rationale: >-
+      A mitigation or a detection rule can be shared before the vul is public.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_a_mitigation_or_detection_is_published_before_the_public_is_aware`
+      asserts each is offered from the start.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-12-001
+    adr:
+    - ADR-0228
+  - id: CEH-12-010
+    priority: MUST
+    kind: project
+    statement: >-
+      A published fix (Fpub) MUST need a vendor's fix and public awareness.
+    rationale: >-
+      A fix is published only once a vendor has one and the public can learn of the
+      vul.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_fix_published_needs_a_fix_and_the_public`
+      asserts Fpub is offered only with a fix and public awareness, and once.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-12-001
+    adr:
+    - ADR-0228
+  - id: CEH-12-011
+    priority: MUST
+    kind: project
+    statement: >-
+      The joint chance models MUST offer an optional defensive step only where another
+      step exists and the state requires no particular event.
+    rationale: >-
+      Offered beside the case's own steps only, a defensive step adds states and
+      cannot hold a walk open, which is how CEH-12-002 holds.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_an_optional_event_never_keeps_a_walk_going`
+      asserts every state with an optional step has another step and requires none.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-12-002
+    adr:
+    - ADR-0228
+  - id: CEH-12-012
+    priority: MUST
+    kind: project
+    statement: >-
+      A history with a fix and no mitigation ever MUST meet F ≺ M.
+    rationale: >-
+      A mitigation that never comes is never needed: under the reading of CEH-10-001
+      an event that never occurs follows every event that does.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_a_fix_with_no_mitigation_ever_meets_fix_first`
+      scores a complete walk with a fix and no defensive fact and asserts F ≺ M met.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-005
+    - rel_type: depends_on
+      spec_id: CEH-10-001
+    adr:
+    - ADR-0228
+    - ADR-0227
+  - id: CEH-12-013
+    priority: MUST
+    kind: project
+    statement: >-
+      The fix-first desiderata of CEH-12-005 MUST be contested, outside every scope.
+    rationale: >-
+      A fix-first desideratum is met when the lesser defense never comes, and the
+      chance walk may end without it, more often the sooner it ends. In a vendor's
+      scope, a move that ends the case sooner, such as closing a report never
+      accepted, would gain on all four, and case advice would show it as harm-free.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_every_defensive_desideratum_but_fix_first_is_in_a_vendors_scope`
+      asserts the contested four;
+      `test/measure/baselines/test_defensive.py::test_closing_a_report_never_accepted_gains_on_every_fix_first`
+      asserts the gain that keeps them out;
+      `test/measure/scoring/test_defensive_facts.py::test_a_recorded_case_scores_no_fix_first_desideratum`
+      asserts a case score holds none of them.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-005
+    adr:
+    - ADR-0228
+  - id: CEH-12-014
+    priority: MUST
+    kind: project
+    statement: >-
+      The implication search MUST report each defensive pair it holds.
+    rationale: >-
+      An original implies its fallback without being the same claim, and the report
+      shows each such pair.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_the_implication_search_reports_each_defensive_pair`
+      asserts each pair and that none is an equivalence.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-003
+    adr:
+    - ADR-0228
+  - id: CEH-12-015
+    priority: MUST
+    kind: project
+    statement: >-
+      Counting once MUST merge only equivalent desiderata, so a fallback and its
+      original both count.
+    rationale: >-
+      Merging an original with the fallback it implies would drop the fallback's
+      credit for a mitigation-only case.
+    verification: >-
+      `test/measure/baselines/test_defensive.py::test_counting_once_keeps_a_fallback_beside_its_original`
+      asserts both of a fallback and its original count.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-003
+    adr:
+    - ADR-0228
+  - id: CEH-12-016
+    priority: MUST
+    kind: project
+    statement: >-
+      A case standing MUST read a group's standing from its members.
+    rationale: >-
+      A standing then names each member a group asks for.
+    verification: >-
+      `test/measure/scoring/test_defensive_facts.py::test_a_standing_reads_a_group_and_its_defensive_facts`
+      asserts a standing names a group's members.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-12-003
+    adr:
+    - ADR-0228
+- id: CEH-13
+  title: Judging a Report Closure
+  specs:
+  - id: CEH-13-001
+    priority: MUST
+    kind: project
+    statement: >-
+      The measures MUST judge each report closure against the closer's completion
+      events in the history. A closure breaks the goal when one occurs after it.
+    rationale: >-
+      A case can live long after public awareness, so the time of a close says
+      nothing; a close before the closer's work is done is the failure to find. An
+      event that never occurs is optional, and a report never closed breaks nothing.
+      An event that a recorded event implies counts as in the history: a vendor's
+      fix implies that vendor's awareness, as a forward jump implies the states it
+      skipped.
+    verification: >-
+      `test/measure/preferences/test_completion.py` and
+      `test/measure/baselines/test_completion_goal.py` each score one history of
+      each kind: a close after every completion event, before an optional one that
+      never occurs, before a public exploit or attacks, and a report never closed
+      meet the goal; a close before a completion event that comes later, and one
+      while an embargo is active, announced or not, break it.
+    relationships:
+    - rel_type: depends_on
+      spec_id: CEH-10-005
+    adr:
+    - ADR-0229
+  - id: CEH-13-002
+    priority: MUST
+    kind: project
+    statement: >-
+      A participant's completion events MUST be the union of those of its roles at
+      its close. A vendor has its own fix ready, a deployer its own deployment, a
+      reporter every vendor aware, and a coordinator every completion event of the
+      case. A vendor, a reporter and a coordinator also
+      have public awareness. Every participant has the exit of the embargo in
+      force at its close.
+    rationale: >-
+      A participant is done when its own work is done, and does not wait for
+      others; a coordinator waits for everyone. A vendor's own deployment counts
+      only when it is also a deployer, through the union. A participant that
+      closes during an embargo is out of the loop if the terms change, even when
+      it announced the close as RMB-14-003 asks.
+    verification: >-
+      `test/measure/preferences/test_completion.py::test_each_closer_is_judged_against_its_roles_completion_events`
+      asserts a vendor, a deployer, a reporter and a coordinator that close before
+      the same later events are each broken by their own set;
+      `test/measure/preferences/test_completion.py::test_a_participant_with_several_roles_takes_the_union`
+      asserts the union.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-001
+    adr:
+    - ADR-0229
+  - id: CEH-13-003
+    priority: MUST_NOT
+    kind: project
+    statement: >-
+      A public exploit, observed attacks and deployment that the case does not
+      record MUST NOT be completion events.
+    rationale: >-
+      A close before X or A is good, and the case cannot complete a deployment it
+      does not see; most deployers are not participants.
+    verification: >-
+      `test/measure/preferences/test_completion.py::test_a_close_before_an_exploit_or_attacks_meets_it`
+      and
+      `test/measure/baselines/test_completion_goal.py::test_neither_a_public_exploit_nor_attacks_is_a_completion_event`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-002
+    adr:
+    - ADR-0229
+  - id: CEH-13-004
+    priority: MUST
+    kind: project
+    statement: >-
+      For the vendor, the goal MUST be two desiderata in the case-advice list,
+      scored over the one-vendor chance model, in the end part: its own completion
+      events before its close, and public awareness and the embargo exit before its
+      close, scoped to the histories in which the vendor learned of the vul before
+      the public.
+    rationale: >-
+      The one-vendor model holds the vendor's report management and no other
+      participant's. The vendor's own events, its fix and, for a vendor that also
+      deploys, its deployment, need its awareness. Public awareness and the
+      embargo exit do not, but the close does, so in a history in which the public
+      learns before the vendor they come before the close by necessity; the scope
+      (CEH-10-006) keeps that necessity from scoring as skill, so a notice to an
+      unaware vendor costs neither desideratum anything. A pure vendor's own
+      events leave out its deployment: no walk ends before the model's D, and the
+      history reads no deployment for it (CEH-04-004).
+    verification: >-
+      `test/measure/baselines/test_completion_goal.py::test_the_vendors_goal_is_two_end_desiderata_with_one_vendor_baselines`,
+      `test/measure/baselines/test_completion_goal.py::test_a_notice_leaves_each_completion_value_at_its_chance_value`,
+      `test/measure/advice/test_goal_pathologies.py::test_a_notice_is_neutral_or_better_on_both_completion_parts`,
+      `test/measure/baselines/test_completion_goal.py::test_a_deploying_vendor_reads_its_deployment_in_its_own_goal`,
+      `test/measure/baselines/test_completion_goal.py::test_closing_while_a_completion_event_is_possible_has_a_negative_shift`
+      and
+      `test/measure/baselines/test_completion_goal.py::test_closing_once_every_completion_event_has_occurred_shifts_nothing`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-001
+    adr:
+    - ADR-0229
+  - id: CEH-13-005
+    priority: MUST
+    kind: project
+    statement: >-
+      For every closer but the Case Owner, the goal MUST be a path preference that
+      records which events broke the close.
+    rationale: >-
+      The Case Owner's close is a conformance ordering: nothing is recorded after a
+      full close (CM-23-013). A participant whose only role is CASE_MANAGER closes
+      as part of that full close.
+    verification: >-
+      `test/measure/preferences/test_completion.py::test_a_break_names_the_event_and_whose_it_is`
+      and
+      `test/measure/preferences/test_completion.py::test_the_case_owner_and_the_case_manager_are_not_judged`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-13-001
+    adr:
+    - ADR-0229

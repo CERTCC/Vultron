@@ -51,10 +51,16 @@ deferral) changes nothing.
 
 The submodules group the walk by concern: :mod:`.model` (the model and a walk
 partway), :mod:`.query` (orderings), :mod:`.solver` (the private solution),
-:mod:`.chance` (an ordering's chance), :mod:`.counts` (expected counts) and
+:mod:`.chance` (an ordering's chance), :mod:`.bounds` (the best and worst
+score a walk can still end with), :mod:`.counts` (expected counts) and
 :mod:`.size` (what a model holds).  Import the public names from this package.
 """
 
+from vultron.measure.baselines.walk.bounds import (
+    Bounds,
+    WeightedQuery,
+    outcome_bounds,
+)
 from vultron.measure.baselines.walk.chance import (
     ChanceReading,
     ChanceValues,
@@ -63,8 +69,12 @@ from vultron.measure.baselines.walk.chance import (
     expected_outcome,
     frequency,
     implies,
+    join_queries,
+    left_scope,
     ordering,
     reachable_ends,
+    reachable_outcomes,
+    settled_by_history,
 )
 from vultron.measure.baselines.walk.counts import (
     ExpectedCounts,
@@ -92,6 +102,9 @@ from vultron.measure.baselines.walk.size import (
 from vultron.measure.baselines.walk.solver import WalkNeverEndsError
 
 __all__ = [
+    "Bounds",
+    "WeightedQuery",
+    "outcome_bounds",
     "ChanceModel",
     "ChanceReading",
     "ChanceValues",
@@ -111,10 +124,14 @@ __all__ = [
     "find_step",
     "frequency",
     "implies",
+    "join_queries",
+    "left_scope",
     "model_size",
     "ordering",
     "reachable_ends",
+    "reachable_outcomes",
     "reachable_states",
     "replay",
+    "settled_by_history",
     "take_step",
 ]

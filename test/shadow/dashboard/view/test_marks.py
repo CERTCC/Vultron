@@ -17,13 +17,19 @@ grade (#6672, ADR-0235)."""
 from typing import Any
 
 import pytest
+from pydantic import ValidationError
 
 from test.shadow.dashboard.view._support import NAMES, VENDOR, narrative_line
 from test.shadow.wording import MARK_ICONS
 from vultron.core.states.cs import CS
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.rm import RM
-from vultron.measure.advice import HindsightMark, NarrativeMark
+from vultron.measure.advice import (
+    HindsightMark,
+    NarrativeMark,
+    Premise,
+    given_text,
+)
 from vultron.measure.advice.goals import Mark, Move, Zone
 from vultron.measure.advice.hindsight import (
     CONSENT_ONLY,
@@ -137,8 +143,9 @@ def _change(
 ) -> GoalChange:
     return GoalChange(
         desideratum=r"$\evF \prec \evP$",
-        first=EventKind.F,
+        first=(EventKind.F,),
         second=EventKind.P,
+        each=False,
         vendor=VENDOR,
         before=DesideratumStatus.IN_PLAY,
         after=after,
@@ -169,8 +176,9 @@ _INSIDE = _change(
 )
 _EXPOSED = GoalChange(
     desideratum=r"$\evP \prec \evX$",
-    first=EventKind.P,
+    first=(EventKind.P,),
     second=EventKind.X,
+    each=False,
     vendor=VENDOR,
     before=DesideratumStatus.IN_PLAY,
     after=DesideratumStatus.BROKEN,
@@ -278,6 +286,26 @@ def test_a_beaten_line_names_each_option_that_beat_it_and_where() -> None:
     )
 
 
+@pytest.mark.spec("SHD-09-025")
+@pytest.mark.parametrize(
+    ("event", "words"),
+    [("Mpub", "Mitigation Published"), ("P", "Public Awareness")],
+)
+def test_a_beating_shared_event_no_listed_option_makes_reads_in_words(
+    event: str, words: str
+) -> None:
+    """A shared event that beat a step, which no listed option makes, such
+    as a published mitigation (ADR-0228), reads as its fact in words, not
+    its code."""
+    goals = StepGoals(
+        verdict=Verdict.BEATEN,
+        beaten_by=(BeatingOption(event=event, better_on=(_MET,)),),
+    )
+    mark = _marked(mark=HindsightMark.BEATEN, option=_RM_ACCEPT, goals=goals)
+    note = view.goals_note(mark, NAMES)
+    assert note.startswith(f"beaten by {words}, better on")
+
+
 def test_a_line_with_no_goal_by_goal_grade_shows_none() -> None:
     mark = _marked(mark=HindsightMark.CHANCE, note="by chance")
     assert view.goals_note(mark, NAMES) == ""
@@ -290,4 +318,25 @@ def test_only_a_graded_line_is_graded_goal_by_goal() -> None:
             option=_RM_ACCEPT,
             note=KEEPS_EVERY_STATE,
             goals=StepGoals(verdict=Verdict.NOT_BEATEN),
+        )
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_a_change_taken_as_given_names_its_premise_in_full() -> None:
+    """A step taken as given to advance a desideratum says so, with its
+    premise in full words (ADR-0240)."""
+    change = _INSIDE.model_copy(
+        update={"premise": Premise.EMBARGO_LOWERS_PUBLICATION}
+    )
+    text = view.goal_change_text(change, NAMES)
+    assert text.endswith(
+        f"; {given_text(Premise.EMBARGO_LOWERS_PUBLICATION)})"
+    )
+
+
+def test_a_change_off_play_is_taken_as_given_under_no_premise() -> None:
+    """Only an in-play desideratum has odds left to take as given."""
+    with pytest.raises(ValidationError, match="taken as given"):
+        GoalChange.model_validate(
+            _MET.model_dump() | {"premise": Premise.EMBARGO_LOWERS_PUBLICATION}
         )

@@ -30,8 +30,9 @@ else (:func:`case_prefix`).
 * **The history** is one step per event, in the order the case reached them:
   each vendor's ``V``, ``F`` and ``D`` and the case's ``P``, ``X`` and ``A``
   where the vendor's sequence places them (CEH-05-009), each vendor's other
-  report-management options, and each embargo start, revision and exit.  The
-  history records no embargo proposal; no desideratum reads one.
+  report-management options, each embargo start, revision and exit, and
+  each defensive fact (ADR-0228) where the history records it.  The history
+  records no embargo proposal; no desideratum reads one.
 
 An option is scored by the joint step it names (:func:`joint_step`): the step
 whose event the option's event or report-management option is, or, for an EM
@@ -74,12 +75,19 @@ from vultron.measure.history import (
     EventKind as HistoryKind,
 )
 from vultron.measure.scoring import (
+    RECORDED_DEFENSE_EVENTS,
     NotAJointStateError,
     joint_state_problems,
+    recorded_defenses,
     recorded_vendor_path,
+    vendor_deploys,
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
-from vultron.measure.standing.options import CSOption, EMOption, RMOption
+from vultron.measure.standing.options import (
+    EMOption,
+    RMOption,
+    StepOption,
+)
 
 type CasePrefix = WalkPrefix[JointState, Event]
 
@@ -216,6 +224,9 @@ def _case_step(
             EventKind.REVISION_SETTLED if active else EventKind.EMBARGO_START
         )
         return frozenset({Event(kind)})
+    defense = RECORDED_DEFENSE_EVENTS.get(event.kind)
+    if defense is not None:
+        return frozenset({Event(defense)})
     return frozenset()
 
 
@@ -252,7 +263,14 @@ def _vendor_paths(
         # reaches the same public state, and it places the case's.
         public = cs_dimensions(replay_cs_history(sequence.kinds))[2]
     paths.extend(
-        VendorPath(RM.START, CS_vf.vf, CS_d.d, accepted=False) for _ in unaware
+        VendorPath(
+            RM.START,
+            CS_vf.vf,
+            CS_d.d,
+            accepted=False,
+            deployer=vendor_deploys(history, vendor),
+        )
+        for vendor in unaware
     )
     if public is None:
         raise ValueError(
@@ -318,16 +336,35 @@ def case_prefix(
             key = (exit_.log_index, position, 0)
             keyed[key] = keyed.get(key, set()) | _exit_events(end)
     paths, public = _vendor_paths(history, vendors, rm_of, unaware, pxa)
-    state = JointState(paths, public, em, end)
+    state = JointState(paths, public, em, end, recorded_defenses(history))
     return WalkPrefix(
         state, tuple(frozenset(keyed[key]) for key in sorted(keyed))
     )
 
 
+def defense_step(
+    prefix: CasePrefix, kind: EventKind
+) -> Step[JointState, Event]:
+    """The joint step from *prefix*'s state that causes the optional
+    defensive fact *kind* (ADR-0228).
+
+    Raises:
+        NoJointStep: the case's joint model holds no such step from here:
+            the fact is already published, or the state requires one event
+            next (CEH-12-011).
+    """
+    state = prefix.state
+    wanted = Event(kind)
+    for step in case_model(len(state.vendors)).steps(state):
+        if step.event == wanted:
+            return step
+    raise NoJointStep(f"the case's joint model allows no {kind} from here")
+
+
 def joint_step(
     prefix: CasePrefix,
     numbers: dict[str, int],
-    option: RMOption | CSOption | EMOption,
+    option: StepOption,
 ) -> Step[JointState, Event]:
     """The joint step *option* names from *prefix*'s state.
 

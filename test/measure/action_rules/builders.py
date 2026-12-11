@@ -78,7 +78,10 @@ def checking(rule: AuthoredRule, **fields: Any) -> AuthoredRule:
     and *fields* replacing its fields: the rule as it would stand without its
     premises, which the chance model cannot judge."""
     data = {name: getattr(rule, name) for name in AuthoredRule.model_fields}
-    data["desiderata"] = rule.named_desiderata
+    data["desiderata"] = (
+        *rule.desiderata,
+        *(goal.desideratum for goal in rule.asserted),
+    )
     data["asserted"] = ()
     data.update(fields)
     return AuthoredRule(**data)

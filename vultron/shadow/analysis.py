@@ -64,6 +64,7 @@ from vultron.measure.history import (
     case_narrative,
     derive_case,
     derive_case_steps,
+    holds_deployer_role,
 )
 from vultron.measure.ledger import (
     CaseLedger,
@@ -186,13 +187,14 @@ def _margins(
     """Each scored vendor's desiderata margins, read from the interval
     query over the events the reading holds (CEH-07), and every event the
     scoring places where the ledger records none, once each."""
-    scored = [p.participant for p in scored_vendors(standing.participants)]
+    scored = scored_vendors(standing.participants)
     if not scored:
         return {}, ()
     as_of = margin_as_of(narrative)
     margins: dict[str, tuple[DesideratumMargin, ...]] = {}
     missing: dict[MissingEntry, None] = {}
-    for participant in scored:
+    for vendor in scored:
+        participant = vendor.participant
         own = missing_entries(history, participant, unobservable=unobservable)
         missing.update(dict.fromkeys(own))
         margins[participant] = desiderata_margins(
@@ -201,6 +203,7 @@ def _margins(
             as_of=as_of,
             unobservable=unobservable,
             missing=own,
+            deployer=holds_deployer_role(vendor.roles),
         )
     return margins, tuple(missing)
 

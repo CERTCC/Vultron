@@ -18,6 +18,7 @@
 Spec: `specs/cs-behavior.yaml` CSB-17.  Decision: ADR-0060.
 """
 
+from collections.abc import Mapping
 from enum import StrEnum
 
 from vultron.core.states.cs import (
@@ -50,6 +51,16 @@ class CSEvent(StrEnum):
     A = "A"
     """Attacks are observed."""
 
+
+CS_EVENT_NAMES: Mapping[CSEvent, str] = {
+    CSEvent.V: "Vendor Awareness",
+    CSEvent.F: "Fix Ready",
+    CSEvent.D: "Fix Deployed",
+    CSEvent.P: "Public Awareness",
+    CSEvent.X: "Exploit Public",
+    CSEvent.A: "Attacks Observed",
+}
+"""Each CS event's name, as the CS model pages spell it."""
 
 CS_EVENTS: tuple[CSEvent, ...] = tuple(CSEvent)
 """All six CS events in canonical (`VFDPXA`) order."""

@@ -30,6 +30,7 @@ from __future__ import annotations
 from collections.abc import Mapping, Sequence
 
 from vultron.core.states.cs_invariants import CSEvent
+from vultron.measure.advice import given_text
 from vultron.measure.advice.hindsight import (
     BeatingOption,
     GoalChange,
@@ -38,9 +39,13 @@ from vultron.measure.advice.hindsight import (
     StepGoals,
     owns_state,
 )
+from vultron.measure.baselines import EventKind
 from vultron.measure.history import NarrativeLine
 from vultron.measure.standing import AllowedOption
-from vultron.shadow.dashboard.view.desiderata import ordering_label
+from vultron.shadow.dashboard.view.desiderata import (
+    DESIDERATUM_EVENT_LABELS,
+    ordering_label,
+)
 from vultron.shadow.dashboard.view.labels import Row, actor_label, option_label
 from vultron.shadow.dashboard.view.narrative import narrative_rows
 
@@ -105,7 +110,7 @@ def goal_text(change: GoalChange, names: Mapping[str, str]) -> str:
     """The desideratum *change* is about, and its vendor, in words: ``Fix
     Ready before Public Awareness for Vendor``."""
     return (
-        f"{ordering_label(change.first, change.second)} for"
+        f"{ordering_label(change.first, change.second, each=change.each)} for"
         f" {actor_label(change.vendor, names)}"
     )
 
@@ -124,6 +129,8 @@ def goal_change_text(change: GoalChange, names: Mapping[str, str]) -> str:
         moved += f", {change.mark}"
     if change.move is not None:
         moved = f"{change.move}: {moved}"
+    if change.premise is not None:
+        moved += f"; {given_text(change.premise)}"
     return f"{goal_text(change, names)} ({moved})"
 
 
@@ -141,11 +148,23 @@ def trade_text(goals: StepGoals, names: Mapping[str, str]) -> str:
     return f"a trade: traded {named(goals.lost)} for {named(goals.gained)}"
 
 
+def _unlisted_text(event: str) -> str:
+    """A beating option no listed option makes, by its event: any shared
+    :class:`~vultron.measure.baselines.EventKind`, such as a published
+    mitigation or public awareness, in words; a vendor-indexed event as
+    its code, such as ``F_2``."""
+    try:
+        kind = EventKind(event)
+    except ValueError:
+        return event
+    return DESIDERATUM_EVENT_LABELS[kind]
+
+
 def _beating_text(beating: BeatingOption, names: Mapping[str, str]) -> str:
     """An option that beat the step, and its own state change on each
     desideratum on which it does better."""
     option = (
-        beating.event
+        _unlisted_text(beating.event)
         if beating.option is None
         else _option_text(beating.option, names)
     )

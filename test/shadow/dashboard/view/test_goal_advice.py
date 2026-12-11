@@ -8,6 +8,7 @@ Spec: SHD-03-011, SHD-03-012, SHD-03-018, SHD-03-020 to SHD-03-023.
 
 from __future__ import annotations
 
+from dataclasses import replace
 from fractions import Fraction
 
 import pytest
@@ -15,30 +16,38 @@ import pytest
 from test.measure.advice.cases import CASES
 from test.measure.history.builders import (
     CM,
+    EMBARGO_2,
     OWNER,
     VENDOR,
     VENDOR_2,
     Ledger,
     coordinating_vendor_ledger,
+    invited_proposal_ledger,
     seat_unnotified_vendor,
     seat_vendor,
     two_vendors_ledger,
 )
+from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.measure.advice import (
     COORDINATOR,
     GROUP_ORDER,
     LOSING_MOVES,
     NOBODY,
+    TAKEN_AS_GIVEN,
     CaseGoals,
     Concern,
     GoalJudgment,
     Group,
     Move,
     OptionJudgment,
+    Premise,
+    case_desiderata,
     case_goals,
+    given_text,
     vendor_controller,
 )
 from vultron.measure.baselines import (
+    PUBLIC_COMPLETION,
     Desideratum,
     Event,
     EventKind,
@@ -46,9 +55,14 @@ from vultron.measure.baselines import (
     scope_desiderata,
 )
 from vultron.measure.history import derive_case
-from vultron.measure.standing import DesideratumStatus, case_standing
+from vultron.measure.standing import (
+    DesideratumStatus,
+    PECOption,
+    case_standing,
+)
 from vultron.shadow.dashboard.view import goal_advice as gv
 from vultron.shadow.dashboard.view.desiderata import DESIDERATUM_BADGES
+from vultron.shadow.dashboard.view.goal_advice.rows import change_text
 from vultron.shadow.dashboard.view.goal_advice.text import GIVE_UP_LEADS
 
 NAMES = {OWNER: "Owner", VENDOR: "Vendor A", VENDOR_2: "Vendor B"}
@@ -104,13 +118,27 @@ def test_the_pick_changes_the_options_and_not_the_desiderata(
     assert fix not in _labels(vendor_a)
     assert all(label.startswith("Vendor A: ") for label in _labels(vendor_a))
     assert set(_labels(vendor_a)) < set(_labels(case))
-    rows = {
-        tuple((r["Desideratum"], r["For"]) for r in o.goals)
+    # Each option reads alike in every view.  Which vendors share a row can
+    # differ between options: a published fix needs the vendor's own fix
+    # in its projection, so an option may move one vendor's reading of
+    # (Fpub ∨ Mpub) ≺ X and not another's (#6909).
+    by_option = {
+        o.label: frozenset((r["Desideratum"], r["For"]) for r in o.goals)
+        for g in case
+        for o in g.options
+    }
+    for groups in (vendor_a, vendor_b):
+        for g in groups:
+            for o in g.options:
+                rows = frozenset((r["Desideratum"], r["For"]) for r in o.goals)
+                assert rows == by_option[o.label]
+    judged = {
+        frozenset(r["Desideratum"] for r in o.goals)
         for groups in (case, vendor_a, vendor_b)
         for g in groups
         for o in g.options
     }
-    assert len({frozenset(r) for r in rows}) == 1
+    assert len(judged) == 1
 
 
 @pytest.mark.spec("SHD-03-011")
@@ -368,6 +396,69 @@ def test_a_controller_is_named_by_the_participants_that_hold_it() -> None:
     assert gv.Names(goals, NAMES).controller(NOBODY) == gv.NOBODY_LABEL
 
 
+@pytest.mark.spec("SHD-03-026")
+def test_an_answer_to_an_invite_is_named_by_its_participant_and_embargo() -> (
+    None
+):
+    """A participant's answers to its open embargo Invite are listed in its
+    view and in the whole case's, each named by the participant and the
+    embargo it answers (#6677)."""
+    goals = _goals(invited_proposal_ledger())
+    whole = _labels(gv.goal_group_views(goals, None, NAMES))
+    mine = _labels(gv.goal_group_views(goals, VENDOR, NAMES))
+    agree = f"Vendor A: Agree to the embargo ({EMBARGO_2})"
+    decline = f"Vendor A: Decline the embargo ({EMBARGO_2})"
+    assert {agree, decline} <= set(mine)
+    assert {
+        agree,
+        decline,
+        f"Owner: Agree to the embargo ({EMBARGO_2})",
+    } <= set(whole)
+    assert not [label for label in mine if label.startswith("Owner:")]
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_an_agreement_shows_its_premise_in_full_words() -> None:
+    """A goal an agreement is taken as given to advance shows the premise
+    in full words, never a short label (ADR-0240); a decline shows none."""
+    goals = _goals(invited_proposal_ledger())
+    names = gv.Names(goals, NAMES)
+    by_trigger = {
+        j.option.trigger: j
+        for j in goals.judgments
+        if isinstance(j.option, PECOption) and j.option.participant == VENDOR
+    }
+    given = given_text(Premise.EMBARGO_LOWERS_PUBLICATION)
+    agreed = [
+        r["Change"] for r in gv.goal_rows(by_trigger[PEC_Trigger.AGREE], names)
+    ]
+    declined = [
+        r["Change"]
+        for r in gv.goal_rows(by_trigger[PEC_Trigger.DECLINE], names)
+    ]
+    assert sum(given in str(c) for c in agreed) == 2
+    assert not any(TAKEN_AS_GIVEN in str(c) for c in declined)
+
+
+@pytest.mark.spec("SHD-03-029")
+def test_a_walk_move_and_a_premise_are_both_shown() -> None:
+    """A goal the walk moves and an option is also taken as given to
+    advance shows the walk's move, then the premise in full words."""
+    goal = GoalJudgment(
+        case_desiderata(1)[0],
+        DesideratumStatus.IN_PLAY,
+        DesideratumStatus.IN_PLAY,
+        likelihood=Fraction(9, 10),
+        chance=Fraction(1, 2),
+        premise=Premise.EMBARGO_LOWERS_PUBLICATION,
+    )
+    assert change_text(goal) == (
+        f"{Move.IMPROVES_ODDS.value};"
+        f" {given_text(Premise.EMBARGO_LOWERS_PUBLICATION)}"
+    )
+    assert change_text(replace(goal, premise=None)) == Move.IMPROVES_ODDS.value
+
+
 def test_a_notice_names_the_vendor_it_reaches() -> None:
     """A notice is the coordinator's to send, so its label names the
     vendor it reaches; the case manager and the owner both hold the
@@ -381,7 +472,8 @@ def test_a_notice_names_the_vendor_it_reaches() -> None:
     (notice,) = [
         j.option
         for j in goals.judgments
-        if j.option.event == Event(EventKind.V, 2)
+        if not isinstance(j.option, PECOption)
+        and j.option.event == Event(EventKind.V, 2)
     ]
     assert goals.holders(COORDINATOR) == (CM, OWNER)
     assert named.option(notice) == (
@@ -474,3 +566,10 @@ def test_a_row_says_its_move_and_an_in_zone_move_shows_only_its_mark(
     assert "Embargo Exit on Its Own Terms before Public" not in (
         proposal.gives_up
     )
+
+
+def test_a_goal_of_several_orderings_names_each_first_event() -> None:
+    assert gv.goal_label(PUBLIC_COMPLETION) == (
+        "Public Awareness, Embargo Exit before Report Closure"
+    )
+    assert gv.goal_code(PUBLIC_COMPLETION) == "P, Ex ≺ C"

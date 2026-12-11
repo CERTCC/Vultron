@@ -22,7 +22,7 @@ every option it is given stays in the list, in its order, and the good
 practices follow (SHD-06-011).  An expectation is never listed: it checks an
 option, and never adds or removes one.  An option entry carries what the
 matching expectations assert under a premise the chance model leaves out,
-taken as given with each premise in full words (ADR-0240, SHD-05-048).
+taken as given with each premise in full words (ADR-0240, SHD-05-052).
 
 :func:`participant_next_actions` reads both from a standing.  A vendor's good
 practices read its own position; any other participant's read each vendor's
@@ -139,7 +139,7 @@ def next_actions(
     asserted: Mapping[str, tuple[AssertedGoal, ...]] | None = None,
 ) -> tuple[NextAction, ...]:
     """*options*, in order, then *practices*: one list (SHD-06-010).  Each
-    option carries the goals *asserted* gives its name (SHD-05-048).
+    option carries the goals *asserted* gives its name (SHD-05-052).
 
     Raises:
         ValueError: an entry of *practices* is not a good practice.
@@ -177,7 +177,7 @@ def participant_next_actions(
     """*participant*'s list of next actions in *record*: each option the
     record allows it, in the record's order, less the events no participant
     chooses (a public exploit, observed attacks), each with what the
-    authored expectations on it assert (SHD-05-048), then each good practice of
+    authored expectations on it assert (SHD-05-052), then each good practice of
     *practices*, by default the authored table's, that matches a position it
     reads and that its roles may take (SHD-06-010).
 

@@ -15,7 +15,7 @@
 """One list of what a participant could do next: its options, then the
 matching good practices (ADR-0235).
 
-Spec: SHD-06-010, SHD-06-011, SHD-05-048.
+Spec: SHD-06-010, SHD-06-011, SHD-05-052.
 """
 
 from __future__ import annotations
@@ -30,7 +30,6 @@ from test.measure.history.builders import (
     two_vendors_ledger,
 )
 from vultron.measure.action_rules import (
-    PREMISES,
     MatchStatus,
     case_positions,
     covered_rules,
@@ -40,6 +39,7 @@ from vultron.measure.action_rules import (
 )
 from vultron.measure.action_rules.premises import (
     EMBARGO_LOWERS_PUBLICATION,
+    PREMISE_TEXT,
     asserted,
 )
 from vultron.measure.advice.options import is_chance_option
@@ -199,7 +199,7 @@ def test_each_entry_reads_as_one_row(standing: StandingRecord) -> None:
     assert label.startswith(f"Vendor One ({options} option")
 
 
-@pytest.mark.spec("SHD-05-048")
+@pytest.mark.spec("SHD-05-052")
 @pytest.mark.parametrize("participant", [BUILT_VENDOR, BUILT_OWNER])
 def test_an_option_shows_what_its_expectations_take_as_given(
     standing: StandingRecord, participant: str
@@ -221,12 +221,13 @@ def test_an_option_shows_what_its_expectations_take_as_given(
     (row,) = view.next_action_rows([propose], _NAMES)
     why = row["Why"]
     assert isinstance(why, str)
-    assert why.startswith("NONE → PROPOSED; D≺P taken as given, because: ")
-    assert PREMISES[EMBARGO_LOWERS_PUBLICATION].text in why
-    assert EMBARGO_LOWERS_PUBLICATION not in why
+    assert why.startswith("NONE → PROPOSED; D≺P taken as given: ")
+    assert PREMISE_TEXT[EMBARGO_LOWERS_PUBLICATION] in why
+    assert EMBARGO_LOWERS_PUBLICATION.name not in why
+    assert EMBARGO_LOWERS_PUBLICATION.value not in why
 
 
-@pytest.mark.spec("SHD-05-048")
+@pytest.mark.spec("SHD-05-052")
 def test_a_good_practice_entry_carries_no_assertion(
     standing: StandingRecord,
 ) -> None:

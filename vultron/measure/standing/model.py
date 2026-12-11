@@ -60,6 +60,7 @@ from vultron.measure.history import (
     CaseEventHistory,
     PxaName,
     UnreadableEntry,
+    holds_deployer_role,
 )
 from vultron.measure.ledger import UnusableRow
 from vultron.measure.preferences import PathPreferences
@@ -77,6 +78,7 @@ from vultron.measure.standing.options import (
     CSOption,
     EMOption,
     RMOption,
+    StepOption,
     cs_options,
     em_options,
     rm_options,
@@ -176,7 +178,11 @@ class ParticipantStanding(BaseModel):
         score."""
         if self.scope is None:
             return ()
-        return desiderata_standing(self.scope, self.case.unobservable)
+        return desiderata_standing(
+            self.scope,
+            self.case.unobservable,
+            deployer=holds_deployer_role(self.roles),
+        )
 
     @computed_field
     @property
@@ -260,7 +266,7 @@ class ScoredOption(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    option: RMOption | CSOption | EMOption
+    option: StepOption
     changes: tuple[DesideratumChange, ...] | None = None
     unscored: NonEmptyString | None = None
 

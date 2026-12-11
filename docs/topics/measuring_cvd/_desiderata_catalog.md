@@ -12,6 +12,16 @@ Do not edit by hand: change the catalog, then re-run the command.
 | $\evF \prec \evX$ | Defense | ordering desideratum | one vendor | 2021 report |
 | $\evF \prec \evA$ | Defense | ordering desideratum | one vendor | 2021 report |
 | $\evF_i \prec \evP$ | Defense | ordering desideratum | one vendor | process models |
+| $(\evF \lor \evM) \prec \evP$ | Defense | ordering desideratum | one vendor | defensive facts |
+| $(\evF \lor \evM) \prec \evX$ | Defense | ordering desideratum | one vendor | defensive facts |
+| $(\evF \lor \evM) \prec \evA$ | Defense | ordering desideratum | one vendor | defensive facts |
+| $(\evFpub \lor \evMpub) \prec \evX$ | Defense | ordering desideratum | one vendor | defensive facts |
+| $(\evFpub \lor \evMpub) \prec \evA$ | Defense | ordering desideratum | one vendor | defensive facts |
+| $\evDtpub \prec \evA$ | Defense | ordering desideratum | one vendor | defensive facts |
+| $\evF \prec \evM$ (contested, outside every scope) | Defense | ordering desideratum | one vendor | defensive facts |
+| $\evF \prec \evDt$ (contested, outside every scope) | Defense | ordering desideratum | one vendor | defensive facts |
+| $\evFpub \prec \evMpub$ (contested, outside every scope) | Defense | ordering desideratum | one vendor | defensive facts |
+| $\evFpub \prec \evDtpub$ (contested, outside every scope) | Defense | ordering desideratum | one vendor | defensive facts |
 | $\evV \prec \evP$ | Awareness | ordering desideratum | one vendor | 2021 report |
 | $\evV \prec \evX$ | Awareness | ordering desideratum | one vendor | 2021 report |
 | $\evV \prec \evA$ | Awareness | ordering desideratum | one vendor | 2021 report |
@@ -31,3 +41,6 @@ Do not edit by hand: change the catalog, then re-run the command.
 | $\evF_i \prec \evExOwn$ | Embargo | ordering desideratum | one vendor | process models |
 | $\evAc_i \prec \evF_i$ | Handling | ordering desideratum | one vendor | process models |
 | $\evV_i \prec \evF_j$ (contested, outside every scope) | Handling | ordering desideratum | two vendors | process models |
+| $\evF_i \prec \evC_i$ | Handling | ordering desideratum | one vendor | process models |
+| $\evF_i, \evD_i \prec \evC_i$ | Handling | ordering desideratum | one vendor | process models |
+| $\evP, \evEx \prec \evC_i$ | Handling | ordering desideratum | one vendor | process models |

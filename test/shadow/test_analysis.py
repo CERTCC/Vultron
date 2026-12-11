@@ -54,6 +54,7 @@ from vultron.measure.history.reached import ReachedState
 from vultron.measure.ledger import CaseLedger, read_case_ledgers
 from vultron.measure.standing import (
     DesideratumStatus,
+    PECOption,
     StandingGap,
     StandingRecord,
     case_point,
@@ -192,7 +193,7 @@ def test_a_desideratum_over_an_unobservable_event_is_not_scored() -> None:
         d
         for p in standing.participants
         for d in p.desiderata
-        if EventKind.D in (d.before, d.after)
+        if EventKind.D in (*d.before, d.after)
     ]
     assert over_d
     assert all(
@@ -209,7 +210,7 @@ def test_no_desideratum_about_the_fix_is_broken_when_fix_readiness_is_unseen() -
     assert standing is not None
     for p in standing.participants:
         for d in p.desiderata:
-            fix = {EventKind.F, EventKind.D} & {d.before, d.after}
+            fix = {EventKind.F, EventKind.D} & {*d.before, d.after}
             unknown = d.status is DesideratumStatus.UNKNOWN
             assert unknown == bool(fix), d.notation
 
@@ -353,7 +354,7 @@ def test_an_unobservable_event_reads_as_unknown_at_every_point() -> None:
             d
             for p in standing.participants
             for d in p.desiderata
-            if {CSEvent.F, CSEvent.D} & {d.before, d.after}
+            if {CSEvent.F, CSEvent.D} & {*d.before, d.after}
         ]
         assert over_fix, f"no desideratum over F or D after {count} entries"
         assert all(d.status is DesideratumStatus.UNKNOWN for d in over_fix)
@@ -487,11 +488,12 @@ def test_the_case_made_public_before_its_embargo_ended_is_chance() -> None:
     )
 
 
+@pytest.mark.spec("SHD-09-016")
 def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
-    """#6888 AC-1, AC-2: a note is neutral; a consent answer, which
-    changes only a consent state the advice does not weigh, and the first
-    entry that changes a state, with no advice before it, are not graded,
-    each with its reason."""
+    """#6888 AC-1, AC-2, #6677 AC-3: a note is neutral; a participant's
+    own answer to an open embargo Invite is graded against the options open
+    before it; and the first entry that changes a state, with no advice
+    before it, is not graded, with its reason."""
     reading = VultronCaseReader(root=RECORDINGS_DIR).read_case(str(_RECORDING))
     narrative = analyse(reading).narrative
     marks = narrative_marks(reading)
@@ -503,9 +505,14 @@ def test_every_line_of_a_recorded_case_has_a_mark_with_its_reason() -> None:
     assert by_type["add_note_to_case"] == {
         (HindsightMark.NEUTRAL, NO_STATE_CHANGE)
     }
-    assert by_type["accept_invite_to_embargo_on_case"] == {
-        (HindsightMark.NOT_GRADED, CONSENT_ONLY)
-    }
+    answers = by_type["accept_invite_to_embargo_on_case"]
+    assert answers
+    assert {mark for mark, _ in answers} <= GRADED
+    assert all(
+        isinstance(mark.option, PECOption)
+        for line, mark in zip(narrative, marks, strict=True)
+        if line.semantic_type == "accept_invite_to_embargo_on_case"
+    )
     first_change = next(
         mark
         for line, mark in zip(narrative, marks, strict=True)

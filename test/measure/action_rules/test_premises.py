@@ -11,7 +11,7 @@
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """The premises the chance model leaves out, and the desiderata a rule
-asserts under them (ADR-0240, SHD-05-045, SHD-05-049)."""
+asserts under them (ADR-0240, SHD-05-049, SHD-05-053)."""
 
 from __future__ import annotations
 
@@ -22,7 +22,6 @@ from pydantic import ValidationError
 
 from test.measure.action_rules.builders import ACTION_RULES_GROUP, make_rule
 from vultron.measure.action_rules import (
-    PREMISES,
     AssertedGoal,
     authored_rules,
     case_advice_desiderata,
@@ -31,37 +30,40 @@ from vultron.measure.action_rules.goals import PathPreference
 from vultron.measure.action_rules.premises import (
     EMBARGO_LOWERS_PUBLICATION,
     MORE_TIME_TO_DEPLOY,
+    PREMISE_TEXT,
     TAKEN_AS_GIVEN,
+    Premise,
     asserted,
 )
 
 pytestmark = ACTION_RULES_GROUP
 
 
-@pytest.mark.spec("SHD-05-045")
-def test_the_list_holds_the_two_premises_each_in_plain_words() -> None:
-    """The list starts with the embargo premise and the time premise; each
-    says what practice holds and what the chance model leaves out."""
-    assert list(PREMISES) == [EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY]
-    embargo = PREMISES[EMBARGO_LOWERS_PUBLICATION]
-    assert "less likely than no embargo would" in embargo.holds
-    assert "participant" in embargo.holds
-    assert "outside" in embargo.holds
-    assert "one source" in embargo.left_out
-    assert PREMISES[MORE_TIME_TO_DEPLOY].left_out == (
-        "The chance model has no clock."
-    )
-    for premise in PREMISES.values():
-        assert premise.text == f"{premise.holds} {premise.left_out}"
-        assert premise.holds.endswith(".")
-        assert premise.left_out.endswith(".")
-
-
 @pytest.mark.spec("SHD-05-049")
+def test_the_list_holds_the_two_premises_each_in_plain_words() -> None:
+    """The one list, which case advice names too, holds the embargo premise
+    and the time premise; each says, in full sentences, what practice holds
+    and what the chance model leaves out."""
+    assert list(Premise) == [EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY]
+    assert set(PREMISE_TEXT) == set(Premise)
+    embargo = PREMISE_TEXT[EMBARGO_LOWERS_PUBLICATION]
+    assert "less likely than no embargo would" in embargo
+    assert "participant" in embargo
+    assert "outside" in embargo
+    assert embargo.endswith(
+        "The chance model holds public awareness as one source, with the"
+        " same weight with or without an embargo."
+    )
+    assert PREMISE_TEXT[MORE_TIME_TO_DEPLOY].endswith(
+        ". The chance model has no clock."
+    )
+
+
+@pytest.mark.spec("SHD-05-053")
 @pytest.mark.parametrize(
     ("premises", "problem"),
     [
-        (("an embargo is good",), "not a premise on the list"),
+        (("an embargo is good",), "Input should be"),
         ((), "at least 1 item"),
         (
             (EMBARGO_LOWERS_PUBLICATION, EMBARGO_LOWERS_PUBLICATION),
@@ -74,34 +76,46 @@ def test_an_assertion_names_listed_premises_each_once(
     premises: tuple[str, ...], problem: str
 ) -> None:
     with pytest.raises(ValidationError, match=problem):
-        AssertedGoal(desideratum="D≺P", premises=premises)
+        AssertedGoal.model_validate(
+            {"desideratum": "D≺P", "premises": premises}
+        )
 
 
-@pytest.mark.spec("SHD-05-048")
+@pytest.mark.spec("SHD-05-052")
 def test_an_asserted_desideratum_reads_as_taken_as_given_in_full_words() -> (
     None
 ):
     goal = asserted("D≺P", EMBARGO_LOWERS_PUBLICATION, MORE_TIME_TO_DEPLOY)
-    texts = tuple(PREMISES[k].text for k in goal.premises)
+    texts = tuple(PREMISE_TEXT[k] for k in goal.premises)
     assert goal.premise_texts == texts
-    assert goal.label == (
-        f"D≺P {TAKEN_AS_GIVEN}, because: {texts[0]} {texts[1]}"
-    )
-    assert EMBARGO_LOWERS_PUBLICATION not in goal.label
+    assert goal.label == f"D≺P {TAKEN_AS_GIVEN}: {texts[0]} {texts[1]}"
+    for key in goal.premises:
+        assert key.name not in goal.label
+        assert key.value not in goal.label
 
 
 _TAKEN = (asserted("D≺P", EMBARGO_LOWERS_PUBLICATION),)
 
 
-@pytest.mark.spec("SHD-05-004", "SHD-05-049")
+@pytest.mark.spec("SHD-05-004", "SHD-05-053")
 @pytest.mark.parametrize(
     ("fields", "problem"),
     [
         (
-            {"asserted": (asserted("V≺Q", EMBARGO_LOWERS_PUBLICATION),)},
+            {
+                "asserted": (
+                    {
+                        "desideratum": "V≺Q",
+                        "premises": (EMBARGO_LOWERS_PUBLICATION,),
+                    },
+                )
+            },
             "not in the case-advice desiderata list",
         ),
-        ({"desiderata": ("D≺P",), "asserted": _TAKEN}, "checked and asserted"),
+        (
+            {"desiderata": ("D≺P",), "asserted": _TAKEN},
+            "one claim per desideratum: D≺P",
+        ),
         (
             {"asserted": _TAKEN * 2, "desiderata": ()},
             "named more than once",
@@ -130,7 +144,7 @@ def test_a_rule_names_each_desideratum_once_as_checked_or_asserted(
         make_rule(**fields)
 
 
-@pytest.mark.spec("SHD-05-045")
+@pytest.mark.spec("SHD-05-049")
 def test_each_authored_assertion_names_listed_premises() -> None:
     """Every assertion of the authored table names a desideratum of the
     case-advice list, and only premises on the list."""
@@ -139,4 +153,4 @@ def test_each_authored_assertion_names_listed_premises() -> None:
     assert assertions
     for goal in assertions:
         assert goal.desideratum in listed
-        assert set(goal.premises) <= set(PREMISES)
+        assert set(goal.premises) <= set(Premise)

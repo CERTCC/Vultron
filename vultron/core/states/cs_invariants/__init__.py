@@ -73,6 +73,7 @@ Grouped by concern (CS-18-005):
 """
 
 from vultron.core.states.cs_invariants.events import (
+    CS_EVENT_NAMES,
     CS_EVENT_TO_PXA_TRIGGER,
     CS_EVENTS,
     PXA_EVENTS,
@@ -102,6 +103,7 @@ from vultron.core.states.cs_invariants.transitions import (
 __all__ = [
     "CSEvent",
     "CS_EVENTS",
+    "CS_EVENT_NAMES",
     "CS_EVENT_TO_PXA_TRIGGER",
     "PXA_EVENTS",
     "VFD_EVENTS",
