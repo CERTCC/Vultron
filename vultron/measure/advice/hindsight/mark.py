@@ -130,7 +130,7 @@ NO_STATED_PUBLISHER = (
     " publisher, so no participant's option names the step."
 )
 """Why a first published mitigation or detection whose reference states no
-publisher is not graded: no publisher is inferred (CM-05-031, SHD-09-032)."""
+publisher is not graded: no publisher is inferred (CM-05-031, SHD-09-033)."""
 
 REGISTER_PROBLEM = (
     "The embargo register this entry leaves gives no EM state, so no EM"

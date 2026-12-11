@@ -159,7 +159,7 @@ class DefensiveFacts:
         if public and publisher is None and tags & PUBLISHER_STATING_TAGS:
             problems.append(
                 "a public mitigation or detection reference states no"
-                " publisher (CM-05-031)"
+                " publisher (CM-05-031, CEH-04-036)"
             )
         events: list[CaseEvent] = []
         for tag, available, published in _DEFENSES:

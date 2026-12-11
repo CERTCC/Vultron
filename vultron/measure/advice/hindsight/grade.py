@@ -303,7 +303,7 @@ def _defense_mark(
     """The mark of a recorded publication of a mitigation or a detection,
     credited to the *publisher* its reference states, never to the entry's
     acting actor; a publication whose reference states none is not graded
-    (SHD-09-032, CEH-04-035).
+    (SHD-09-032, SHD-09-033, CEH-04-035).
     Publishing never makes the case public (CEH-12-009), so it is no
     chance."""
     if publisher is None and defenses & PUBLISHED_DEFENSE_FACTS:
@@ -396,7 +396,7 @@ def hindsight_mark(
             published mitigation or detection states
             (:func:`~.recorded.recorded_defense_publishers`, CEH-04-035).  A
             graded publication is credited to it, never to the entry's
-            acting actor; with none stated, it is not graded (SHD-09-032).
+            acting actor; with none stated, it is not graded (SHD-09-033).
 
     Raises:
         ValueError: *point_before* gives no joint point for a step that took

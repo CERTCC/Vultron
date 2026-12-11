@@ -1370,12 +1370,10 @@ groups:
     - ADR-0228
     - ADR-0229
     statement: >-
-      A defensive fact MUST name the publisher its admitted reference states in
-      `attributedTo` (CM-05-030), and none when the reference states none. It MUST
-      NOT name the sender of the reference offer, nor the reporter of the status
-      whose evidence held the reference, in the publisher's place. A public
-      reference tagged `mitigation` or `signature` that states no publisher MUST be
-      reported as an unreadable entry.
+      A defensive fact MUST name as its publisher only the actor its admitted
+      reference states in `attributedTo` (CM-05-030), never the sender of the
+      reference offer nor the reporter of the status whose evidence held the
+      reference, and none when the reference states none.
     rationale: >-
       The completion goal and the hindsight marks credit a publication to its
       publisher (CEH-13-002, SHD-09-032), and the one passing a link along is often
@@ -1387,7 +1385,6 @@ groups:
       `test/measure/history/test_defense.py::test_a_defensive_fact_names_the_stated_publisher_not_the_offerer`,
       `test/measure/history/test_defense.py::test_a_lifted_evidence_reference_names_its_stated_publisher`,
       `test/measure/history/test_defense.py::test_a_private_reference_stating_no_publisher_names_none`,
-      `test/measure/history/test_defense.py::test_a_public_defense_stating_no_publisher_is_reported`,
       `test/measure/history/test_defense.py::test_a_fix_published_at_public_awareness_names_the_patchs_publisher`,
       `test/measure/history/test_defense.py::test_a_public_patch_stating_no_publisher_is_not_reported`,
       `test/measure/history/test_defense.py::test_a_patch_added_once_the_case_is_public_names_its_publisher`
@@ -1398,6 +1395,22 @@ groups:
       spec_id: CM-05-030
     - rel_type: refines
       spec_id: CEH-04-033
+  - id: CEH-04-036
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      The layer MUST report as an unreadable entry an admitted public reference
+      tagged `mitigation` or `signature` that states no publisher.
+    rationale: >-
+      Such a reference cannot be built (CM-05-031), so only a malformed ledger holds
+      one. The history reports it rather than infer a publisher (CEH-04-035).
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_public_defense_stating_no_publisher_is_reported`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-035
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:

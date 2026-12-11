@@ -653,7 +653,7 @@ def test_a_private_reference_stating_no_publisher_names_none() -> None:
     assert history.unreadable_entries == []
 
 
-@pytest.mark.spec("CEH-04-035")
+@pytest.mark.spec("CEH-04-036")
 def test_a_public_defense_stating_no_publisher_is_reported() -> None:
     """Only a malformed ledger holds one (CM-05-031): its facts name no
     publisher, none is inferred, and the entry is reported unreadable."""

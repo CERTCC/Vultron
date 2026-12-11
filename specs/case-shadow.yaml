@@ -2608,8 +2608,6 @@ groups:
       An entry recording the case's first published mitigation or detection
       MUST be graded against the options open before it, by the option that
       publishes it, credited to the publisher its reference states (CEH-04-035).
-      An entry whose reference states no publisher MUST be marked not graded,
-      saying so.
     relationships:
     - rel_type: refines
       spec_id: SHD-09-002
@@ -2638,9 +2636,25 @@ groups:
       `test/measure/advice/test_hindsight_defense.py::test_a_first_publication_is_credited_to_its_stated_publisher`
       asserts a vendor's publication is named for the vendor,
       `test/measure/advice/test_hindsight_defense.py::test_a_publishers_credit_scores_as_the_coordinators_option`
-      that the credit changes no goal, and
-      `test/measure/advice/test_hindsight_defense.py::test_a_publication_stating_no_publisher_is_not_graded`
-      that a publication stating none is not graded.
+      that the credit changes no goal.
+    stories:
+    - story_2026_105
+  - id: SHD-09-033
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    statement: >-
+      An entry recording the case's first published mitigation or detection whose
+      reference states no publisher MUST be marked not graded, saying so.
+    relationships:
+    - rel_type: refines
+      spec_id: SHD-09-032
+    rationale: >-
+      No publisher is inferred, from the admitting CASE_MANAGER or anyone else
+      (CM-05-031, CEH-04-035). Only a malformed ledger holds such an entry.
+    verification: >-
+      `test/measure/advice/test_hindsight_defense.py::test_a_publication_stating_no_publisher_is_not_graded`.
     stories:
     - story_2026_105
   - id: SHD-09-017

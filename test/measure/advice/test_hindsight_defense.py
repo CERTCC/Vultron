@@ -488,7 +488,7 @@ def test_a_publishers_credit_scores_as_the_coordinators_option(
     assert vendor_line.goals == cm_line.goals
 
 
-@pytest.mark.spec("SHD-09-032")
+@pytest.mark.spec("SHD-09-033")
 def test_a_publication_stating_no_publisher_is_not_graded(
     tmp_path: Path,
 ) -> None:
