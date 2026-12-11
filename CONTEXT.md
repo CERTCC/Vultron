@@ -113,7 +113,7 @@ record is always true as a record of what X said, whether or not Foo is. A case 
 every author's claim side by side, a later claim superseding only its own author's
 earlier one, and the CASE_MANAGER admits a claim on checks alone, never judging
 whether it is true. A reader decides whose word to use, and may show which author is
-the vendor of the product a claim is about. A Product Status is one kind (ADR-0220).
+the vendor of the product a claim is about. A product status is one kind (ADR-0220).
 *Avoid*: fact (for a claim), verified status, mediated claim
 
 ---

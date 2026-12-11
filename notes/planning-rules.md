@@ -75,12 +75,11 @@ work to Later.
 ## Planning Horizon
 
 - **Plan only a move or two ahead.** Vultron is a research project: what one step
-  teaches shapes the steps after it, so a plan names the steps visible from here and
-  no fixed count beyond them (`notes/roadmap-2027q1.md`).
+  teaches shapes the steps after it, so a plan names only the steps visible from
+  here, not a fixed number of steps (`notes/roadmap-2027q1.md`).
 - **Hold a mid-quarter review**, around week 6. It re-plans objectives that have
-  finished and takes in demand that arrived since the quarter began. In 2026Q4
-  every main milestone closed six weeks early and the CRA arrived mid-quarter, and
-  neither had a place to go.
+  finished and takes in demand that arrived since the quarter began, so neither
+  waits for the next quarter's plan.
 - **Size and timing claims come from measured throughput**, such as the
   `velocity-report` skill's issue and PR rates, never from a guess. An unmeasured
   size is stated as unmeasured.

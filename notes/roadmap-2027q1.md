@@ -3,18 +3,17 @@ title: Roadmap 2027Q1 — Year Goal and This Quarter's Objectives
 status: draft
 kind: plan
 tracks:
-  - "#7114"
   - "#7294"
   - "#7293"
   - "#7271"
   - "#7268"
-  - "#6423"
   - "#7256"
   - "#7197"
   - "#6653"
   - "#5140"
   - "#7196"
   - "#7292"
+  - "#2682"
   - "#3796"
   - "#5416"
   - "#6278"
@@ -29,7 +28,9 @@ tracks:
   - "#7350"
   - "#7352"
   - "#7355"
+  - "#1160"
   - "#7365"
+  - "#7364"
 description: >
   Draft. The year goal (Vultron piloted on CERT/CC's own case work and available
   for others to try) with its path revised for 2027, and the 2027Q1 objectives:
@@ -82,13 +83,12 @@ The case shadow tool's analysis holds up on real VINCE cases. Finish line:
 - a checked set of real VINCE cases, each with a coverage number;
 - case advice marks, goal by goal, which judgments rest on inferred times;
 - compound desiderata, which judge presence and order together (#7294), so a missing
-  event earns credit only where that is right;
-- #7114 closed.
+  event earns credit only where that is right.
 
 VINCE does not expose fix ready (F) or fix deployed (D), so about half the
 desiderata come out unknown on a VINCE case. A request to the VINCE project for
-more API data runs in parallel; this objective does not wait on it. Measures work
-counts toward this objective where its finish line needs it.
+more API data runs in parallel; this objective does not wait on it. Work on the
+measures counts toward this objective where its finish line needs it.
 
 Open, decided when the task starts: where the checked cases come from (sanitized
 production cases, cases cleared by id under ADR-0189, or both) and who checks each
@@ -106,10 +106,10 @@ The CSAF TC work (#6865) continues as engagement, not as an objective.
 
 ### Spec Draft 2
 
-Spec Draft 2 is tagged. Its plan is revisited early in the quarter (#7349): scope,
-finish rule, length (under 1,000 pages printed), organization, readability, and a check
-that no known contradiction among protocol requirements ships in it. Draft 2
-describes these decided rules:
+Spec Draft 2 is tagged (#7348). Its plan is revisited early in the quarter (#7349):
+scope, finish rule, length (under 1,000 pages printed), organization, readability,
+and a check that no known contradiction among protocol requirements ships in it.
+Draft 2 describes these decided rules:
 
 - a participant builds its case only from the case ledger (#7197);
 - two validly signed CASE_MANAGER entries at one ledger index are an incident: the
@@ -124,7 +124,7 @@ findings go to whichever draft is open.
 Vultron learns what a connection to an outside system other than VINCE would look
 like. Finish line: a GHSA research spike (#7350: its APIs, and what coordinating a case
 with a GHSA user would look like), with any mapping recorded through the ontology
-(#7256), and #6423 closed.
+(#7256).
 
 ### Health (budget)
 
@@ -135,14 +135,15 @@ After them come #3796, then #5416.
 ## Direction Decisions These Objectives Rest On
 
 - **Fix grain.** The protocol can track F per product and D per product and
-  deployer (#5140). The prototype holds per-product facts as Product Statuses and
+  deployer (#5140). The prototype holds per-product facts as product statuses and
   rolls F up per vendor (ADR-0220). The rule for rolling D up is open. A
   roll-up the prototype uses is a prototype implementation choice, not a protocol
   requirement.
 - **Attributed claims.** A claim is always true as a record: X said Foo. The case
   keeps every author's claim, and readers choose whose word to use.
-- **The case manager is spawned per case.** The receiver's "create case" starts it
-  from the case proposal. This is a deployment pattern, not a protocol change.
+- **A Case Actor is spawned per case** to hold the CASE_MANAGER role. The receiver's
+  "create case" starts it from the case proposal. This is a deployment pattern, not
+  a protocol change.
 - **Scenarios** demonstrate common and uncommon CVD situations, show how the
   measures play out in them, and serve as the protocol's integration tests. They do
   not wait for outside users. The first new one is a "Murphy's Law" case (#7355).
