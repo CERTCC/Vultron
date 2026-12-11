@@ -154,9 +154,9 @@ CLOSURES_NOTE = (
     " it.  Only the events the history holds, or that a recorded event"
     " implies (a fix implies its vendor's awareness), count, so an event"
     " that never came breaks nothing.  A published mitigation or detection"
-    " is a completion event of the participant that offered it to the"
-    " case, and a vendor also waits for the case's published fix,"
-    " whoever offered it.  The Case Owner's close and that of a"
+    " is a completion event of the publisher its reference states, not"
+    " of the participant that offered it, and every vendor also waits for"
+    " the case's published fix.  The Case Owner's close and that of a"
     " participant who is only the case manager are not judged: theirs is"
     " the full case close, and nothing is recorded after it."
 )

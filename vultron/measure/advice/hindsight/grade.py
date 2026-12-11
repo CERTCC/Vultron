@@ -394,7 +394,7 @@ def hindsight_mark(
             (CEH-12-009), so it is never a public-state change.
         defense_publisher: The publisher the reference of the entry's
             published mitigation or detection states
-            (:func:`~.defense.recorded_defense_publishers`, CEH-04-035).  A
+            (:func:`~.recorded.recorded_defense_publishers`, CEH-04-035).  A
             graded publication is credited to it, never to the entry's
             acting actor; with none stated, it is not graded (SHD-09-032).
 
@@ -440,12 +440,12 @@ def hindsight_mark(
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
-    # A deliberate publication is named only by its publisher's own option
-    # (ADR-0236).
     if machine is Machine.DEFENSE:
         return _defense_mark(
             log_index, point, before, after, defenses, defense_publisher
         )
+    # A deliberate publication is named only by its publisher's own option
+    # (ADR-0236).
     taken = taken_option(
         point.options,
         before,

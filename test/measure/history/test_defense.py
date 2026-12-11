@@ -727,3 +727,24 @@ def test_only_a_defensive_fact_names_a_publisher() -> None:
             committed_at=datetime.fromisoformat(stamp(7)),
             published_by=VENDOR,
         )
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_patch_added_once_the_case_is_public_names_its_publisher() -> None:
+    """The fix published is emitted at the patch's own ``Add`` when the case
+    is already public, and names the publisher that patch states."""
+    ledger = _ledger()
+    publish(ledger, "Pxa")
+    reference = case_reference(
+        "urn:uuid:ref-late-patch",
+        "patch",
+        visibility="public_not_disclosing",
+        publisher=VENDOR,
+    )
+    added = add_reference(ledger, reference)
+
+    (fix,) = ledger.history().of_kind(EventKind.FIX_PUBLISHED)
+
+    assert fix.log_index == added
+    assert fix.published_by == VENDOR
+    assert fix.reference_id == "urn:uuid:ref-late-patch"

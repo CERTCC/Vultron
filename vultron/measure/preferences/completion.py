@@ -212,8 +212,8 @@ class CompletionBreak(BaseModel):
             vendor's fix ready, and, for the embargo exit, the recorded exit
             or the public-state event that ends the embargo.
         participant: The participant the event belongs to: for a
-            published mitigation or detection, the participant that offered
-            its reference, when the history names one.  ``None`` for the
+            published mitigation or detection, the publisher its reference
+            states (``published_by``, CEH-04-035), when it states one.  ``None`` for the
             case's public awareness, embargo exit and published fix.
     """
 

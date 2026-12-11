@@ -336,7 +336,7 @@ def invalidity_of(reference: CaseReference) -> str | None:
 
     The one source of the reason :class:`CaseReference` raises at
     construction, so a sender's trigger, the parse edge and any other
-    builder refuse it with the same words (CM-34-015, CM-34-016,
+    builder refuse it with the same words (CM-34-015,
     CM-05-031).
     """
     reasons = [

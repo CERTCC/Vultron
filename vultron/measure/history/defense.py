@@ -50,6 +50,7 @@ from typing import Any
 
 from vultron.core.models.case_reference import (
     CVE_REFERENCE_TAG_RELS,
+    PUBLISHER_STATING_TAGS,
     CaseReferenceVisibility,
 )
 from vultron.core.states.cs_invariants import CSEvent
@@ -155,7 +156,7 @@ class DefensiveFacts:
         publisher = actor_uri(
             first_present(reference, "attributedTo", "attributed_to")
         )
-        if public and publisher is None and tags - {_PATCH}:
+        if public and publisher is None and tags & PUBLISHER_STATING_TAGS:
             problems.append(
                 "a public mitigation or detection reference states no"
                 " publisher (CM-05-031)"

@@ -1389,7 +1389,8 @@ groups:
       `test/measure/history/test_defense.py::test_a_private_reference_stating_no_publisher_names_none`,
       `test/measure/history/test_defense.py::test_a_public_defense_stating_no_publisher_is_reported`,
       `test/measure/history/test_defense.py::test_a_fix_published_at_public_awareness_names_the_patchs_publisher`,
-      `test/measure/history/test_defense.py::test_a_public_patch_stating_no_publisher_is_not_reported`
+      `test/measure/history/test_defense.py::test_a_public_patch_stating_no_publisher_is_not_reported`,
+      `test/measure/history/test_defense.py::test_a_patch_added_once_the_case_is_public_names_its_publisher`
       and
       `test/measure/history/test_defense.py::test_only_a_defensive_fact_names_a_publisher`.
     relationships:
