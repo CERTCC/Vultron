@@ -313,7 +313,7 @@ def test_add_from_a_non_owner_is_refused(
     case: _RemovalCase, caplog: pytest.LogCaptureFixture
 ) -> None:
     """The sender guard refuses it: nothing committed, one refusal notice to
-    the non-Owner participant (CLP-05-006), and one WARNING line naming the
+    the non-Owner participant (CLP-05-010), and one WARNING line naming the
     act and the sender."""
     case.remove(VENDOR)
     before = len(case.ledger())

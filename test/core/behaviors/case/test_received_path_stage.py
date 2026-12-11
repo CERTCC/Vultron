@@ -490,7 +490,7 @@ def test_the_door_guards_run_in_the_clp_10_010_order() -> None:
         "ReceivedPathNode",
         "CaseOpenToExternalWritesNode",
         # The composed SenderRuleGuard, in the stage that answers a refused
-        # participant (CLP-05-006).
+        # participant (CLP-05-010).
         "PreconditionGuardStage",
     ]
 

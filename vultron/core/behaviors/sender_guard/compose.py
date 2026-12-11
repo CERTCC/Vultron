@@ -74,7 +74,7 @@ def sender_guard_refused(root: py_trees.behaviour.Behaviour) -> bool:
     """True when a received tree's run ended at its composed sender guard.
 
     The factory places the guard, inside the refusal stage that answers a
-    refused participant (CLP-05-006), as one child of the tree's root
+    refused participant (CLP-05-010), as one child of the tree's root
     Sequence (HP-01-025); the run ended there when the first child that
     failed is that guard or that stage.  A sender node deeper in the tree,
     which picks an effect after admission, is not it.  A handler that
@@ -95,7 +95,7 @@ def composed_sender_guard_in(
     """The composed sender guard *node* is or wraps, else ``None``.
 
     The factory wraps the guard in the refusal stage that answers a refused
-    participant (CLP-05-006), whose ``guards`` Sequence holds it; a guard
+    participant (CLP-05-010), whose ``guards`` Sequence holds it; a guard
     composed outside the factory (a test's) stands alone.
     """
     if is_composed_sender_guard(node):

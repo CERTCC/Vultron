@@ -3,8 +3,9 @@
 The Case Owner sends the CASE_MANAGER its own act, naming the actor:
 ``Remove(<Actor>, origin=<case>)`` (CM-31-004) or
 ``Add(<Actor>, target=<case>)`` (CM-31-011).  The CASE_MANAGER refuses an act
-from a sender that does not hold ``CASE_OWNER`` with no refusal notice
-(CLP-05-006), refuses an Owner's act that breaks the rules with one, or
+from a sender that does not hold ``CASE_OWNER``, with a refusal notice to a
+participant of the case (CLP-05-010) and none to any other sender
+(CLP-05-006), refuses an Owner's act that breaks the rules with a notice, or
 admits it as the move's one ledger entry, changes the record and announces
 the act to the actor it names with ``Announce(<the Owner's act>)``.  It sends
 no ``Accept`` and makes no act of its own.  The announced actor's replica
@@ -190,8 +191,9 @@ class ReinstateParticipantInCaseReceivedUseCase(
     """The Case Owner reinstates a removed participant (CM-31-011).
 
     At the CASE_MANAGER: a sender that does not hold ``CASE_OWNER`` is
-    ``REFUSED`` with nothing committed and no refusal notice (CM-31-043,
-    CLP-05-006); the received runner logs it at WARNING (SL-03-002).  A
+    ``REFUSED`` with nothing committed (CM-31-043): a participant of the case
+    is sent the refusal notice (CLP-05-010), any other sender nothing
+    (CLP-05-006).  The received runner logs it at WARNING (SL-03-002).  A
     reinstatement naming the CASE_MANAGER, the Case Owner, an actor with no
     record on the case, one that never joined, or one that is not removed
     (CM-31-036), is ``REFUSED`` with a refusal notice and nothing
@@ -246,8 +248,9 @@ class RemoveParticipantFromCaseReceivedUseCase(
     """The Case Owner removes a participant from active participation (CM-31-004).
 
     At the CASE_MANAGER: a sender that does not hold ``CASE_OWNER`` is
-    ``REFUSED`` with nothing committed and no refusal notice (CLP-05-006);
-    the received runner logs it at WARNING (SL-03-002).  A removal naming
+    ``REFUSED`` with nothing committed: a participant of the case is sent
+    the refusal notice (CLP-05-010), any other sender nothing (CLP-05-006).
+    The received runner logs it at WARNING (SL-03-002).  A removal naming
     the CASE_MANAGER, the Case Owner or an actor with no record on the case
     is ``REFUSED`` with a refusal notice and nothing committed; removing an
     already-removed participant is ``SKIPPED`` (CM-31-022).  An admitted

@@ -205,7 +205,7 @@ class SenderIsInviteeNode(SenderEntitlementConditionNode):
         else:
             # The reason may reach the sender as a refusal notice, so it
             # names only the sender's own standing; the invitee is logged
-            # here (CLP-05-006, ADR-0141).
+            # here (CLP-05-010, ADR-0141).
             self.logger.debug(
                 "%s: Invite '%s' was addressed to '%s'",
                 self.name,

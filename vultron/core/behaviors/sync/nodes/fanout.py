@@ -103,8 +103,10 @@ _COLLECTOR_REMAPPINGS: dict[str, str] = {
 class CollectLogEntryRecipientsNode(DataLayerActionWithPorts):
     """Collect a ledger entry's fan-out recipients: the active participants.
 
-    Every participant entitled to case content except the sender
-    (CM-10-004, SYNC-02-003), chosen by the shared selection (CM-10-007).
+    Every participant entitled to case content except the CASE_MANAGER
+    itself, which sends the entry (CM-10-004, SYNC-02-003), chosen by the
+    shared selection (CM-10-007).  The actor whose admitted activity the
+    entry records is not left out: it receives the entry too (CM-06-005).
     A participant at RM ``CLOSED`` is left out unless the entry records its
     own closure (CM-23-004, CM-23-031): the leaver receives its
     ``close_case`` entry and its closure steps, and nothing after them.  The

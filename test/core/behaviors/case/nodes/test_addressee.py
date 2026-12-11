@@ -425,7 +425,7 @@ def test_the_factory_places_it_first_ahead_of_the_seen_before_door() -> None:
     assert tree.children[1].name == "ActivityNotSeenBeforeNode"
     assert isinstance(unscoped(tree.children[2]), CaseOpenToExternalWritesNode)
     # The sender guard, in the stage that answers a refused participant
-    # (CLP-05-006).
+    # (CLP-05-010).
     guard = composed_sender_guard_in(tree.children[3])
     assert guard is not None
     assert guard.name == "SenderIsParticipantNode"

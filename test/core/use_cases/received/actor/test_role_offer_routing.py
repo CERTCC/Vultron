@@ -658,7 +658,7 @@ def test_offer_from_a_participant_that_is_not_the_owner_is_refused(
     make_payload: Callable[..., Any],
 ) -> None:
     """Only the Case Owner hands out roles; a participant that is not is
-    told why, and nothing else is sent (CLP-05-006)."""
+    told why, and nothing else is sent (CLP-05-010)."""
     dl = _store(_CASE_MANAGER_ID)
 
     result = _deliver_offer(dl, make_payload, _offer(sender=_BYSTANDER_ID))
@@ -791,7 +791,7 @@ def test_accept_from_a_participant_that_is_not_the_target_is_refused(
     assert _semantic_types(dl) == entries_before
     assert not _target_holds(dl, CVDRole.VENDOR)
     # A participant with no standing is told why, and nothing else is sent
-    # (CLP-05-006).
+    # (CLP-05-010).
     assert len(_notices_to(dl, queued_before, _BYSTANDER_ID)) == 1
     assert len(dl.outbox_list()) == len(queued_before) + 1
 
@@ -1412,7 +1412,7 @@ def _deliver_altered_answer(
             0,
         ),
         # The sender guard refuses it, and the sender is a participant of
-        # the case, so it is told why (CLP-05-006).
+        # the case, so it is told why (CLP-05-010).
         ({"object_": None}, "names no role Offer", 1),
     ],
     ids=["unheld-case", "no-offer"],

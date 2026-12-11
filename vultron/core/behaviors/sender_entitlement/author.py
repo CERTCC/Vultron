@@ -120,7 +120,7 @@ class SenderIsNoteAuthorNode(SenderEntitlementConditionNode):
 
         # The reason may reach the sender as a refusal notice, so it names
         # only the sender's own standing; the author is logged here
-        # (CLP-05-006, ADR-0141).
+        # (CLP-05-010, ADR-0141).
         self.logger.debug(
             "%s: note '%s' is attributed to '%s'",
             self.name,
@@ -215,7 +215,7 @@ class SenderIsProposalAuthorNode(SenderEntitlementConditionNode):
             if same_actor_id(proposer, self.sender_actor_id):
                 continue
             # The reason may reach the sender as a refusal notice, so it
-            # names only the sender's own standing (CLP-05-006).
+            # names only the sender's own standing (CLP-05-010).
             self.logger.debug(
                 "%s: CaseProposal '%s' is recorded for '%s'",
                 self.name,
