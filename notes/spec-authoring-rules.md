@@ -23,7 +23,7 @@ description: >
   (MS-10-005 to MS-10-009, MS-10-016); a clause that states the property and
   names no test, since the marker is the only link, an `Untestable:` clause, and
   the older checks on a clause that still names a path (MS-10-009 to MS-10-011,
-  MS-10-030 to MS-10-033, ADR-0237); every `MUST` or `SHOULD` requirement
+  MS-10-043, MS-10-030 to MS-10-033, ADR-0237); every `MUST` or `SHOULD` requirement
   has a check, a `MUST` gap fixed in its own PR, a `SHOULD` gap deferrable
   through review (MS-10-034); one
   obligation per requirement in plain sentences, how to split a compound
@@ -386,7 +386,7 @@ reason fails review.
 A clause that still names a test path is held to the older checks: `spec-lint`
 resolves a named test (MS-10-010), a `protocol` or `foundation` clause naming
 test files needs the marker in one of them (MS-10-011), and one naming only a
-test directory fails (MS-10-009). Name a test the way pytest does —
+test directory fails (MS-10-043). Name a test the way pytest does —
 `file.py::Class::method` — if you keep such a path.
 
 ---
@@ -515,7 +515,9 @@ breaks the search from spec to docs to code.
 
 When a change adds an exception to a requirement, reverses it, or lets an actor do
 what another rule forbids, find every requirement that restates or forbids the old
-behavior, and amend each one in the same change. Search for the old rule's key
+behavior, and amend each one in the change that makes the rule change; a plan for
+that change names each one as an acceptance criterion of the issue that makes it.
+Search for the old rule's key
 phrases and their other wordings (for an exception to verbatim recording:
 *verbatim*, *patched*, *proof*), and grep `specs/` for the changed ID to find the
 requirements that cite it. Otherwise the restating requirements keep the old rule,
@@ -574,11 +576,13 @@ example, or restate a requirement it cites.
 State what is done. A sentence that says what an actor does needs no "…, never
 \<the other form\>" or "…, not \<Y\>" after it: the positive statement already
 excludes the other form, and the contrast keeps a replaced design in the reader's
-head. Use *only* for exclusivity, and keep `MUST NOT` or *never* for a prohibition
-that no positive statement implies, such as "a timeout never stands in for a
-participant's judgement". So when a split leaves a "never" half, delete it if the
-main duty implies it, and fold it in if not. The same holds for rationales and
-ADR prose (#6664).
+head. Use *only* for exclusivity. A prohibition that no positive statement
+implies, such as "a timeout does not stand in for a participant's judgement",
+is a duty: in a statement it is a `MUST NOT`, folded into the keyword sentence or
+given its own ID. So when a split leaves a "never" half, delete it if the main duty
+implies it, and fold it in if not. Rationales and ADR prose follow the same rule
+and say "does not", keeping "never" for a permanent prohibition the maintainer
+decided (`.agents/skills/shared/notes-writing-guide.md`; #6664).
 
 Write the statement plainly, without losing meaning: at most 25 words per
 sentence (MS-03-003, a `--changed-since` warning), active voice that names the

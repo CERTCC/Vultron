@@ -1055,8 +1055,8 @@ groups:
       The reviewer reports a FAIL when either answer is no
       (`.agents/skills/pr-triage`). The existence
       of a named path is enforced by MS-15-001, of a named test by MS-10-010, and of a
-      protocol requirement's marker in a named test by MS-10-011, and a `protocol` or
-      `foundation` clause that names only a test directory is refused by MS-10-043.
+      protocol requirement's marker in a named test by MS-10-011. MS-10-043 refuses a
+      `protocol` or `foundation` clause that names only a test directory.
     relationships:
     - rel_type: refines
       spec_id: MS-10-003

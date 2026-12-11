@@ -94,7 +94,7 @@ Each answer is recorded here so a later scan does not raise it again.
 
 ### 7) Evidence
 
-- `docs/reference/codebase/.codebase-scan.txt` (2026-12-11 scan, untracked); churn from `git log --since=90.days --name-only` and `git log --since=30.days` on 2026-12-11; the production TODO list was derived with `git grep -nE "TODO|FIXME|HACK" -- 'vultron/*.py'`, which finds no open TODO, only notes that earlier TODOs were removed and the PR-body linter's `<TODO>` placeholder checks
+- The untracked scan output `.codebase-scan.txt` (2026-12-11 scan); churn from `git log --since=90.days --name-only` and `git log --since=30.days` on 2026-12-11; the production TODO list was derived with `git grep -nE "TODO|FIXME|HACK" -- 'vultron/*.py'`, which finds no open TODO, only notes that earlier TODOs were removed and the PR-body linter's `<TODO>` placeholder checks
 - `git log --since=30.days --name-only -- vultron/` and `git log --since=90.days --name-only -- 'vultron/*.py'` (production churn)
 - `git ls-files 'vultron/*.py' | xargs wc -l` (module sizes)
 - `test/architecture/test_core_no_adapter_imports.py`

@@ -12,8 +12,6 @@ related_notes:
   - notes/parallel-development.md
   - notes/agentic-workflow.md
   - notes/specs-vs-adrs.md
-  - notes/devcontainer-tooling.md
-  - notes/flaky-tests.md
   - notes/ci-workflow-authoring.md
 related_specs:
   - specs/project-documentation.yaml
