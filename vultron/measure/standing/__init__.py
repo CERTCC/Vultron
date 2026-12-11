@@ -47,6 +47,15 @@ from vultron.measure.standing.consent import (
     ConsentRow,
     case_consent,
 )
+from vultron.measure.standing.defense import (
+    COORDINATOR_ROLES,
+    DEFENSE_OPTION_FACTS,
+    DEFENSE_TRIGGER_EVENTS,
+    DefenseOption,
+    DefenseTrigger,
+    defense_facts,
+    defense_options,
+)
 from vultron.measure.standing.desiderata import (
     DesideratumStanding,
     DesideratumStatus,
@@ -84,20 +93,14 @@ from vultron.measure.standing.model import (
 )
 from vultron.measure.standing.options import (
     ANSWER_TRIGGERS,
-    COORDINATOR_ROLES,
-    DEFENSE_OPTION_FACTS,
-    DEFENSE_TRIGGER_EVENTS,
     AllowedOption,
     CSOption,
-    DefenseOption,
-    DefenseTrigger,
     EMOption,
     PECOption,
     RMOption,
     StepOption,
     answer_options,
     cs_options,
-    defense_options,
     em_options,
     rm_options,
 )
@@ -123,6 +126,7 @@ __all__ = [
     "DEFENSE_TRIGGER_EVENTS",
     "DefenseOption",
     "DefenseTrigger",
+    "defense_facts",
     "defense_options",
     "ActionAdvice",
     "AllowedOption",

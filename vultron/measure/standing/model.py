@@ -71,6 +71,7 @@ from vultron.measure.sequences import (
     CaseStatePrefix,
     UnprojectableParticipant,
 )
+from vultron.measure.standing.defense import DefenseOption, defense_options
 from vultron.measure.standing.desiderata import (
     DesideratumStanding,
     desiderata_standing,
@@ -78,12 +79,10 @@ from vultron.measure.standing.desiderata import (
 from vultron.measure.standing.options import (
     CSName,
     CSOption,
-    DefenseOption,
     EMOption,
     RMOption,
     StepOption,
     cs_options,
-    defense_options,
     em_options,
     rm_options,
 )

@@ -40,12 +40,11 @@ from vultron.measure.baselines import (
 from vultron.measure.baselines.answers import HOLDING_EM, answer_model, follow
 from vultron.measure.baselines.values import CasePrefix, case_model
 from vultron.measure.standing.consent import CaseConsent
-from vultron.measure.standing.options import (
+from vultron.measure.standing.defense import (
     DEFENSE_TRIGGER_EVENTS,
-    CSOption,
     DefenseTrigger,
-    PECOption,
 )
+from vultron.measure.standing.options import CSOption, PECOption
 
 type Option = Step[JointState, Event] | PECOption
 """An open option: one step of the case's joint model, or a participant's

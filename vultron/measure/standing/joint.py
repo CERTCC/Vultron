@@ -85,13 +85,11 @@ from vultron.measure.scoring import (
     vendor_deploys,
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
-from vultron.measure.standing.options import (
+from vultron.measure.standing.defense import (
     DEFENSE_TRIGGER_EVENTS,
     DefenseOption,
-    EMOption,
-    RMOption,
-    StepOption,
 )
+from vultron.measure.standing.options import EMOption, RMOption, StepOption
 
 type CasePrefix = WalkPrefix[JointState, Event]
 

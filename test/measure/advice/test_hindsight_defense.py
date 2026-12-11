@@ -31,6 +31,14 @@ from pathlib import Path
 import pytest
 from pydantic import ValidationError
 
+from test.measure.advice.hindsight_cases import (
+    _ACCEPTED,
+    _BEFORE,
+    _EMBARGO,
+    _FIXED,
+    _PUBLIC,
+    _state,
+)
 from test.measure.history.builders import (
     CM,
     OWNER,
@@ -44,6 +52,7 @@ from test.measure.history.builders import (
     status,
 )
 from vultron.core.states.cs import CS_pxa
+from vultron.core.states.embargo_register import EmbargoRegisterStatus
 from vultron.enums.roles import CVDRole
 from vultron.measure.advice import HindsightMark, NarrativeMark, case_goals
 from vultron.measure.advice.hindsight import (
@@ -295,14 +304,28 @@ def test_a_defensive_change_no_one_option_makes_is_not_graded(
 
 
 @pytest.mark.spec("SHD-09-003")
-def test_the_defensive_facts_decide_only_after_every_other_machine() -> None:
-    """A defensive fact recorded with a public-state change leaves the
-    public state to decide; alone, the defensive facts decide."""
-    before, after = ReachedState(), ReachedState(pxa=CS_pxa.Pxa)
+@pytest.mark.parametrize(
+    ("after", "machine"),
+    [
+        (_PUBLIC, Machine.PUBLIC),
+        (_FIXED, Machine.FIX_PATH),
+        (
+            _state(register={_EMBARGO: EmbargoRegisterStatus.ACTIVE}),
+            Machine.EMBARGO,
+        ),
+        (_ACCEPTED, Machine.REPORT),
+    ],
+    ids=["public", "fix-path", "embargo", "report"],
+)
+def test_the_defensive_facts_decide_only_after_every_other_machine(
+    after: ReachedState, machine: Machine
+) -> None:
+    """A defensive fact recorded with a change to any other machine leaves
+    that machine to decide; alone, the defensive facts decide."""
     facts = frozenset({K.MITIGATION_PUBLISHED})
-    assert first_changed(before, after, facts) is Machine.PUBLIC
-    assert first_changed(before, before, facts) is Machine.DEFENSE
-    assert first_changed(before, before) is None
+    assert first_changed(_BEFORE, after, facts) is machine
+    assert first_changed(_BEFORE, _BEFORE, facts) is Machine.DEFENSE
+    assert first_changed(_BEFORE, _BEFORE) is None
 
 
 @pytest.mark.spec("SHD-09-025")

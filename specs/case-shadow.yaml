@@ -2293,7 +2293,7 @@ groups:
       `test/measure/advice/test_hindsight.py::test_a_step_that_changes_no_state_is_neutral_and_reads_no_point`
       asserts the neutral mark and its note,
       `test/measure/advice/test_hindsight_chance.py::test_a_later_publication_changes_no_state_and_is_neutral`
-      asserts a second publication is neutral, and
+      asserts a second publication is neutral,
       `test/measure/advice/test_hindsight_defense.py::test_a_repeat_publication_grades_nothing`
       asserts a second published mitigation or detection is neutral, and
       `test/measure/advice/test_hindsight_defense.py::test_a_fix_published_alone_changes_nothing_graded`
@@ -2489,6 +2489,8 @@ groups:
       `test/measure/advice/test_hindsight_defense.py::test_a_defensive_change_no_one_option_makes_is_not_graded`
       asserts a private mitigation and two publications in one entry are not
       graded.
+    stories:
+    - story_2026_105
   - id: SHD-09-017
     priority: MUST
     kind: project
