@@ -20,3 +20,6 @@ need a wrap; at 120, 36 lines in 22 files.
 **Corroboration to look for.** After #7033, pre-commit should catch overlong
 doc lines in about a second, and the custom 88 ratchet should report only lines
 between 89 and 100.
+
+**Already closed**: 2026-12-11 — #7033 is closed: ruff W505 runs at `max-doc-length = 100` (PD-10-007) beside the 88 added-line ratchet.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

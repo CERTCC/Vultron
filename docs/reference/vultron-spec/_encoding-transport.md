@@ -39,8 +39,8 @@ Every object an Activity embeds carries its own `id` too, at any depth, and a re
 An object inside a case preview is the exception: the preview shows what its sender chose, so the receiver reads such an object as sent, with or without its `id` or `published` ([MV-12-006](requirements/messages.md#mv-12-006)).
 A Link, such as a `Mention` in `tag`, is not an object: it needs no `id` and names its resource by `href`.
 Every `id`, every `href`, and every ActivityStreams property that names another object by a string, such as `actor`, `object` or `to`, holds a full URI, such as `https://…` or `urn:uuid:…`, at any depth.
-A receiver refuses a message that holds any other string there, such as `vendor`, and names where each one sits ([MV-05-001](requirements/foundation.md#mv-05-001)).
-The public collection's short name `Public` is the one exception, because ActivityStreams defines it as a spelling of that collection's URI.
+A receiver refuses a message, or an object it fetches, that holds any other string there, such as `vendor`, and names where each one sits ([MV-05-001](requirements/foundation.md#mv-05-001)).
+The public collection's short names `Public` and `as:Public` are the one exception, because ActivityStreams defines them as spellings of that collection's URI.
 A receiver still refuses a message addressed to the public collection, in any spelling and in any of `to`, `cc`, `bto`, `bcc` and `audience`, and names public addressing as the reason ([IE-11-005](requirements/transport-security.md#ie-11-005)).
 Case messages go from one actor to another and are often under embargo, so a case message sent to everyone is a confidentiality failure.
 

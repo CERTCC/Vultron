@@ -31,6 +31,7 @@ from vultron.measure.action_rules.model import (
     SourcePair,
 )
 from vultron.measure.action_rules.options import ACTION_OPTIONS
+from vultron.measure.action_rules.premises import AssertedGoal
 
 
 def carry(
@@ -41,6 +42,7 @@ def carry(
     action: Actions | str | None = None,
     roles: Roles = ANY_ROLE,
     desiderata: tuple[str, ...] = (),
+    asserted: tuple[AssertedGoal, ...] = (),
     breaks_none: tuple[str, ...] = (),
     preference: PathPreference | None = None,
     cs: str | None = None,
@@ -52,7 +54,8 @@ def carry(
     """One carried-over rule from the pair *source*, *source_action*.
 
     *action* defaults to *source_action*, and the CS part *cs* to the
-    source pattern.
+    source pattern.  *desiderata* are checked; *asserted* are taken as given
+    under their premises (ADR-0240).
     """
     return AuthoredRule(
         pattern=RulePattern(cs=cs or source, rm=rm, em=em, proposal=proposal),
@@ -60,6 +63,7 @@ def carry(
         action=source_action if action is None else action,
         reason=reason,
         desiderata=desiderata,
+        asserted=asserted,
         breaks_none=breaks_none,
         preference=preference,
         source=SourcePair(pattern=source, action=source_action),

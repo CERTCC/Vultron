@@ -32,7 +32,6 @@ from collections.abc import Mapping
 from types import MappingProxyType
 from typing import NamedTuple
 
-from vultron.enums.roles import CVDRole
 from vultron.measure.advice.invite_goals import GoalKey
 from vultron.measure.advice.judgment import (
     CaseJudgment,
@@ -50,16 +49,12 @@ from vultron.measure.advice.options import open_options
 from vultron.measure.history import CaseEventHistory
 from vultron.measure.scoring import NotAJointStateError
 from vultron.measure.standing import (
+    COORDINATOR_ROLES,
     CaseConsent,
     StandingRecord,
     case_consent,
     standing_prefix,
 )
-
-COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
-    {CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER}
-)
-"""The roles that hold the coordinator's controller of the joint model."""
 
 NO_VENDOR = "The case has no vendor, so no option can be judged."
 """Why a case with no vendor has no option judged."""

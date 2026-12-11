@@ -7,16 +7,20 @@ tracks:
   - "#6917"   # the completion goal over the core events
   - "#6918"   # published fix, mitigation and detection as completion events
   - "#6969"   # epic: the measures tell a close too early from one after the work
+  - "#7293"   # epic: how the measures credit an event that never occurs
+  - "#7326"   # the vendor's walk goal takes its published fix, under #7293
 description: >
   The plan for ADR-0229: a participant's close is judged against its own
   completion events, a Coordinator's against every participant's, and the Case
   Owner's close is a conformance ordering; the goal's scope is the events the
   history contains; the end of an active embargo counts
-  for every participant; a public exploit, observed attacks and global
-  deployment do not, and the measures record no attacks after a close. Close
-  rules claim that they break no goal (SHD-05-048). Holds each ruling with
-  its reason, the completion sets, the order of the remaining work and the
-  requirement text each remaining Task adds.
+  for every participant; a published fix counts for every vendor, and a
+  published mitigation or detection for the publisher its reference states; a
+  public exploit, observed attacks and global deployment do not, and the
+  measures record no attacks after a close. Close rules claim that they
+  break no goal (SHD-05-048). Holds each ruling with its reason, the
+  completion sets, the order of the remaining work and the requirement text
+  each remaining Task adds.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -88,11 +92,11 @@ than one role takes the union.
 
 | Closer | Completion events |
 |---|---|
-| Vendor | its fix ready, its fix published, P, embargo exit |
+| Vendor | its fix ready, the case's fix published, P, embargo exit |
 | Deployer | its own deployment, embargo exit |
 | Reporter or Finder | every vendor aware, P, embargo exit |
 | Coordinator | every completion event in the case |
-| Any participant | each mitigation or detection it published |
+| Any participant | the case's first published mitigation and detection, when it published them |
 
 The Case Owner waits for every completion event in the case, but its close is a
 conformance ordering, not a measure: no entry follows a full close (CM-23-002,
@@ -142,16 +146,32 @@ CM-23-013), and the Case Owner cannot close while an embargo is active
 - **The walk allows A after D because the model's D is local.** If D meant global
   deployment, `D ≺ A` would be enforced by logic and would measure no skill. The
   desiderata page says so.
-- **Publication events wait for the defensive facts** (#6908). The goal first
-  lands over fix ready, deployment, P, vendor awareness and embargo exit.
+- **A published fix counts for every vendor.** Reason: the history emits one
+  fix published per case (CEH-04-031), and its patch reference names no vendor
+  whose fix it is (CM-05-031).
+- **Only the case's first published mitigation and detection count.** Reason:
+  the history emits only the first of each (CEH-04-030), so a later one
+  another participant publishes is not seen.
+- **A mitigation or detection's publisher is the actor its reference states**
+  in `attributedTo` (CEH-04-035, CM-05-030), never the participant that offered
+  the reference. Reason: the one passing a link along is often not its
+  publisher, and a reference is declarative (ADR-0228); a public one must state
+  it (CM-05-031), so the measures infer none.
+- **The walk's goal holds no publication yet.** `Fpub` is optional and never
+  keeps a walk going, so most walks never reach it; scoped to its occurrence,
+  `Fpub ≺ C_i` lowers the vendor's baseline from 13/16 to about 0.776 and so
+  raises the weight a case with no published fix earns by that absence. How
+  absent events are credited is Epic #7293's, and Task #7326 adds the fix
+  under its rule; the walk names no publisher of a mitigation or detection, so
+  neither is in the walk's goal.
 
 ## Order of the Work
 
-1. The publication events (#6918) follow the defensive facts (#6908).
+1. The walk's goal takes the published fix, after Epic #7293 (#7326).
 
 ## Requirement Text the Work Adds
 
 IDs are proposals; each Task takes the next free ID in the named group.
 
-The measures' text is in CEH-13 of `specs/case-event-history.yaml`. #6918 adds
-the publication events to `VENDOR_OWN_COMPLETION_EVENTS` and `ROLE_COMPLETION`.
+The measures' text is in CEH-13 of `specs/case-event-history.yaml`, and the
+publisher of a defensive fact in CEH-04-035.

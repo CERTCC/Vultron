@@ -142,3 +142,75 @@ def test_the_reference_trigger_answers_an_ambiguous_reference_422() -> None:
     assert "mark it 'public_disclosing'" in message
     assert "drop the 'exploit' tag" in message
     assert dl.outbox_list() == []
+
+
+_PUBLISHER = "https://vendor.example/actors/vendor"
+
+
+@pytest.mark.spec("CM-05-030")
+@pytest.mark.parametrize(
+    "publisher", [_PUBLISHER, None], ids=["stated", "none"]
+)
+def test_the_reference_route_passes_on_the_publisher(
+    monkeypatch: pytest.MonkeyPatch, publisher: str | None
+) -> None:
+    """The route hands the trigger the publisher its body states, and none
+    when it states none: the offerer is never read in its place."""
+    captured: list[object] = []
+
+    def _run_trigger(request: object, **_: object) -> None:
+        captured.append(request)
+
+    monkeypatch.setattr(trigger_content_offer, "run_trigger", _run_trigger)
+    body = OfferCaseReferenceToCaseRequest.model_validate(
+        {
+            "case_id": _CASE,
+            "url": {"href": "https://example.org/advisories/a1"},
+            "visibility": "private",
+            **({} if publisher is None else {"attributed_to": publisher}),
+        }
+    )
+
+    trigger_content_offer.trigger_offer_case_reference_to_case(
+        _ACTOR,
+        body,
+        cast(BackgroundTasks, None),
+        dispatcher=cast(TriggerDispatcher, None),
+        actor_dl=cast(DataLayer, None),
+    )
+
+    (request,) = captured
+    assert isinstance(request, OfferCaseReferenceToCaseTriggerRequest)
+    assert request.attributed_to == publisher
+    assert request.offered_fields["attributed_to"] == publisher
+
+
+@pytest.mark.spec("CM-05-031")
+@pytest.mark.spec("CM-34-016")
+@pytest.mark.parametrize("tag", ["mitigation", "signature"])
+def test_the_reference_trigger_answers_a_public_defense_with_no_publisher_422(
+    tag: str,
+) -> None:
+    """A public mitigation or detection stating no publisher cannot be
+    built, so the trigger's refusal is answered 422 with the reason, and
+    nothing is queued."""
+    (reference_kind,) = [kind for kind in KINDS if kind.name == "reference"]
+    dl = store(OFFERER_ID)
+
+    with pytest.raises(HTTPException) as raised, domain_error_translation():
+        run_offer_trigger(
+            dl,
+            reference_kind,
+            OFFERER_ID,
+            visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+            url=CaseReferenceLink(
+                href="https://example.org/workarounds/w",
+                rel=[CVE_REFERENCE_TAG_RELS[tag]],
+            ),
+        )
+
+    assert raised.value.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT
+    message = cast(dict[str, Any], raised.value.detail)["message"]
+    assert "states no publisher" in message
+    assert "'attributedTo'" in message
+    assert dl.outbox_list() == []

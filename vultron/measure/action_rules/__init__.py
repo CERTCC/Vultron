@@ -28,6 +28,10 @@ mark (ADR-0230).
   judgement at every valid position of one vendor its pattern matches.
 * :mod:`.grouping` — positions grouped into patterns, as the expectations
   page states them.
+* :mod:`.premises` — the premises the chance model leaves out, under which
+  a rule asserts a desideratum rather than have it checked (ADR-0240).
+* :mod:`.blind_spots` — the open issues of the chance model's blind spots
+  that a rule may cite.
 * :mod:`.goals` — the path preferences a rule may name in place of
   desiderata: the terms goal.
 * :mod:`.terms` — a live case's terms marks at one point, which a
@@ -82,6 +86,7 @@ from vultron.measure.action_rules.grouping import (
 )
 from vultron.measure.action_rules.kinds import (
     RuleKind,
+    asserted_goals,
     changes_state,
     expectations,
     good_practices,
@@ -120,6 +125,7 @@ from vultron.measure.action_rules.options import (
     option_names,
     trigger_of,
 )
+from vultron.measure.action_rules.premises import AssertedGoal
 from vultron.measure.action_rules.results import (
     CONSENT_UNDECIDED,
     FLAGGED,
@@ -147,6 +153,8 @@ from vultron.measure.action_rules.walk import (
 )
 
 __all__ = [
+    "AssertedGoal",
+    "asserted_goals",
     "ACTION_OPTIONS",
     "DEFENSE_OPTION_EVENTS",
     "DETECTION_PUBLICATIONS",

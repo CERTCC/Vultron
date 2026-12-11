@@ -46,10 +46,9 @@ event, only its consent answer.
 from __future__ import annotations
 
 import logging
-from collections.abc import Callable, Iterable, Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime
-from pathlib import Path
 from typing import Any
 
 from vultron.core.models.embargo_termination import TerminationCauseKind
@@ -90,7 +89,6 @@ from vultron.measure.history.kinds import (
 )
 from vultron.measure.history.model import (
     CaseEvent,
-    CaseEventHistories,
     CaseEventHistory,
     ExcludedState,
     GapLabel,
@@ -117,7 +115,6 @@ from vultron.measure.ledger import (
     dimension_state,
     first_present,
     payload_of,
-    read_case_ledgers,
 )
 
 logger = logging.getLogger(__name__)
@@ -406,7 +403,8 @@ class _Deriver:
 
     def _on_reference_added(self, context: _Entry, reference: object) -> None:
         """An admitted case reference: the defensive facts it records
-        (CEH-04-029 to CEH-04-032)."""
+        (CEH-04-029 to CEH-04-032), each naming the publisher it states
+        (CEH-04-035)."""
         events, problems = self.defense.reference(context, reference)
         for problem in problems:
             self._unreadable(context.log_index, problem)
@@ -1042,22 +1040,3 @@ def derive_case_steps(
         last_committed_at=deriver.last_committed_at,
     )
     return history, recorder.steps
-
-
-def read_case_event_histories(paths: Iterable[Path]) -> CaseEventHistories:
-    """Read the ledger files the caller names and derive each case's history.
-
-    The layer globs for nothing: *paths* is the whole input (CEH-02-003,
-    CEH-02-010).
-
-    Raises:
-        LedgerReadError: When a named file cannot be read at all.
-    """
-    read = read_case_ledgers(paths)
-    return CaseEventHistories(
-        histories={
-            case_id: case_event_history(ledger)
-            for case_id, ledger in read.cases.items()
-        },
-        unusable_rows=read.unusable_rows,
-    )

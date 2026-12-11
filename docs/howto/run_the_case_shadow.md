@@ -192,8 +192,9 @@ The page shows the case as it stands at its last ledger entry, unless you pick a
   A good practice applies when its pattern matches a Vendor's position and its roles include one of the participant's roles.
   A Vendor's list reads its own position; any other participant's list reads every Vendor's position, and the **Vendor** column names the Vendor.
   The list leaves out the events that no participant chooses, such as an exploit going public, and a good practice that reads an event the source cannot observe.
-  It also leaves out publishing a mitigation or a detection: **Case advice, goal by goal** lists those, but no state machine holds them.
+  A participant with the Case Owner or Case Manager role also has publishing a mitigation and publishing a detection, as **Case advice, goal by goal** offers them, until the case has published that fact.
   A good practice never removes an option from the list.
+  The **Why** cell of an option can say that a desideratum is taken as given, with its premise in full words, as [Expectations and Good Practices](../topics/measuring_cvd/expectations_and_good_practices.md#a-desideratum-taken-as-given) describes.
 - **Terms-goal rules** lists, for each Vendor, the authored action rules that name the terms goal and match the Vendor's position, as [Recommended Action Rules for CVD](../topics/other_uses/action_rules.md) numbers them.
   Such a rule names an embargo decision, such as the Case Owner's rule to reject a proposed embargo.
   Each rule is judged on the terms mark of the decision it names made from the point you look at, read from the case's own dates, under **Option** and **Who**: an agreement (✅) when the mark is good, a rule disagreement (⚠️) when it is bad, and the mark in **Note**.
@@ -239,7 +240,7 @@ The tool reads each line from the ledger; nobody writes it by hand.
 | 👎 bad | A deliberate publication by a participant bound by the embargo in force. |
 | ➖ neutral | An option that keeps every state, such as a second embargo proposal, or an entry that changes no state, such as a note. |
 | 🎲 chance | An event no participant of the case chose under an embargo it agreed to: an exploit made public, attacks observed, a public awareness that no participant says it caused on purpose, or a deliberate publication by a participant that had not agreed to the embargo in force. |
-| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone that is not its own answer to an open embargo Invite, such as the invitation itself; a change no single listed option makes; an option the chance model holds no step for; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
+| 🔘 not graded | A state change the case advice does not grade: a change to a participant's consent to an embargo alone that is not its own answer to an open embargo Invite, such as the invitation itself; a change no single listed option makes, such as a mitigation made available only to the participants; an option the chance model holds no step for; an embargo change that leaves the embargo register with no EM state; or a change with no case advice open before it, at the case's first entry or after a gap in the ledger, such as a missing entry. |
 
 The icons differ in shape, so you can read them without color.
 A participant can say, in its own status, that it made the vul public itself, and whether it did so deliberately, unintentionally, or in a way it does not know.
@@ -260,6 +261,13 @@ So the entry that makes the case public is 🎲, except after an embargo that en
 That entry is graded as a participant's publication.
 A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲, whatever any participant states.
 A later publication changes no state, so it is ➖ neutral.
+
+The entry that records the case's first published mitigation or detection is graded like any other step, by the option that publishes it.
+The line names the publisher that the reference states, such as the Vendor that published a workaround, even when the Case Owner or Case Manager is the one that lists the option in the case advice.
+A publication is the same step whoever makes it, so its grade does not depend on who the publisher is.
+An entry whose reference states no publisher is 🔘 not graded, and its note says so.
+Publishing a mitigation or a detection never makes the case public.
+A later publication of the same kind records no new fact, so it is ➖ neutral too.
 
 **Hindsight goals** compares the step with every option that was open just before the entry, desideratum by desideratum, over every desideratum of the case.
 The step is **not beaten** when no open option beats it, and **beaten** when one does.

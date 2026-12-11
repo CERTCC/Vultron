@@ -372,3 +372,115 @@ class TestWireAlias:
         )
 
         assert as_CaseReference is CaseReference
+
+
+_PUBLISHER = "https://vendor.example/actors/vendor"
+_PUBLIC = [
+    CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+    CaseReferenceVisibility.PUBLIC_DISCLOSING,
+]
+
+
+def _tagged(
+    visibility: CaseReferenceVisibility, *tags: str, **fields: object
+) -> CaseReference:
+    return make(
+        CaseReference,
+        url={"href": _HREF, "rel": [CVE_REFERENCE_TAG_RELS[t] for t in tags]},
+        visibility=visibility,
+        **fields,
+    )
+
+
+class TestAPublicDefenseStatesItsPublisher:
+    """A public mitigation or detection states, in ``attributedTo``, the
+    actor that published it (CM-05-030, CM-05-031, ADR-0228)."""
+
+    @pytest.mark.spec("CM-05-031")
+    @pytest.mark.parametrize("visibility", _PUBLIC, ids=str)
+    @pytest.mark.parametrize("tag", ["mitigation", "signature"])
+    def test_one_stating_no_publisher_fails_to_construct(
+        self, visibility: CaseReferenceVisibility, tag: str
+    ) -> None:
+        with pytest.raises(ValidationError) as exc_info:
+            _tagged(visibility, tag)
+
+        message = str(exc_info.value)
+        assert "states no publisher" in message, message
+        assert "'attributedTo'" in message, message
+        assert f"'{tag}'" in message, message
+
+    @pytest.mark.spec("CM-05-031")
+    @pytest.mark.parametrize("visibility", _PUBLIC, ids=str)
+    @pytest.mark.parametrize("tag", ["mitigation", "signature"])
+    def test_one_stating_its_publisher_constructs(
+        self, visibility: CaseReferenceVisibility, tag: str
+    ) -> None:
+        reference = _tagged(visibility, tag, attributed_to=_PUBLISHER)
+
+        assert reference.attributed_to == _PUBLISHER
+
+    @pytest.mark.spec("CM-05-031")
+    @pytest.mark.parametrize("tag", ["mitigation", "signature", "patch"])
+    def test_a_private_reference_needs_no_publisher(self, tag: str) -> None:
+        """A private resource is not published (CM-05-029)."""
+        reference = _tagged(CaseReferenceVisibility.PRIVATE, tag)
+
+        assert reference.attributed_to is None
+
+    @pytest.mark.spec("CM-05-031")
+    @pytest.mark.parametrize("visibility", _PUBLIC, ids=str)
+    def test_a_public_patch_needs_no_publisher(
+        self, visibility: CaseReferenceVisibility
+    ) -> None:
+        """A fix published counts for every vendor (CEH-13-002), so its
+        reference credits no publisher."""
+        assert _tagged(visibility, "patch").attributed_to is None
+
+    @pytest.mark.spec("CM-05-031")
+    def test_dropping_the_publisher_by_assignment_is_refused(self) -> None:
+        """Assignment re-validates (CM-27-001)."""
+        reference = _tagged(
+            CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+            "mitigation",
+            attributed_to=_PUBLISHER,
+        )
+
+        with pytest.raises(ValidationError, match="states no publisher"):
+            reference.attributed_to = None
+
+    @pytest.mark.spec("CM-05-031")
+    def test_a_reference_breaking_both_rules_names_both(self) -> None:
+        """Every violation is reported at once (EH-07-001)."""
+        with pytest.raises(ValidationError) as exc_info:
+            _tagged(
+                CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
+                "exploit",
+                "signature",
+            )
+
+        message = str(exc_info.value)
+        assert "no single claim" in message, message
+        assert "states no publisher" in message, message
+
+    @pytest.mark.spec("CM-05-031")
+    def test_the_wire_alias_carries_the_publisher(self) -> None:
+        """A received reference states it as ``attributedTo``."""
+        reference = CaseReference.model_validate(
+            with_times(
+                CaseReference,
+                {
+                    "type": "CaseReference",
+                    "url": {
+                        "href": _HREF,
+                        "rel": [CVE_REFERENCE_TAG_RELS["mitigation"]],
+                    },
+                    "visibility": "public_disclosing",
+                    "attributedTo": _PUBLISHER,
+                },
+            )
+        )
+
+        assert reference.attributed_to == _PUBLISHER
+        dumped = reference.model_dump(by_alias=True, exclude_none=True)
+        assert dumped["attributedTo"] == _PUBLISHER

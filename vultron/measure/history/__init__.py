@@ -23,7 +23,8 @@ Read through :mod:`vultron.measure.ledger`, never beside it:
 * :mod:`~vultron.measure.history.derive` — the derivation:
   :func:`case_event_history` for one selected case ledger,
   :func:`derive_case` for that history with the states reached,
-  :func:`derive_case_steps` for it with the states reached at each entry, and
+  :func:`derive_case_steps` for it with the states reached at each entry.
+* :mod:`~vultron.measure.history.reading` —
   :func:`read_case_event_histories` for the files a caller names.
 * :mod:`~vultron.measure.history.intervals` — the interval between two
   case events, done, open, cut off by a close or unknown
@@ -41,7 +42,6 @@ from vultron.measure.history.derive import (
     case_event_history,
     derive_case,
     derive_case_steps,
-    read_case_event_histories,
 )
 from vultron.measure.history.intervals import (
     CaseEventInterval,
@@ -92,6 +92,7 @@ from vultron.measure.history.reached import (
     is_owner_or_relay,
     roles_at,
 )
+from vultron.measure.history.reading import read_case_event_histories
 from vultron.measure.history.render import (
     HistoryFormat,
     case_history_report,

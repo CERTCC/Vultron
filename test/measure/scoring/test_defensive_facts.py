@@ -109,7 +109,10 @@ def test_the_record_reads_each_defensive_fact_at_its_entry() -> None:
     public = add_reference(
         ledger,
         case_reference(
-            "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
+            "urn:uuid:ref-m",
+            "mitigation",
+            visibility="public_not_disclosing",
+            publisher=VENDOR,
         ),
     )
     history = ledger.history()

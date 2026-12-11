@@ -22,7 +22,17 @@ close and does not break it (CEH-10-001).
 
 The completion events of a closer follow its roles at the close
 (:data:`ROLE_COMPLETION`), and a closer with several roles takes the union.
-Every closer also has the exit of the embargo in force at its close.  The
+Every closer also has the exit of the embargo in force at its close, and
+the case's first published mitigation and first published detection when
+it published them: the history emits only the first of each
+(CEH-04-030).  The publisher of a defensive fact is the actor its
+reference states in ``attributedTo``
+(:attr:`~vultron.measure.history.CaseEvent.published_by`, CEH-04-035,
+CM-05-030), never the participant that offered the reference.  A
+published fix is the case's: the history emits one per case, and its patch
+reference states no vendor whose fix it is, so it counts for every
+vendor.  Like every completion event, a
+publication that never occurs breaks nothing (ADR-0229).  The
 Case Owner's close is not judged: nothing is recorded after a full close
 (CM-23-013), so it is a conformance ordering.  A participant whose only role
 is CASE_MANAGER closes as part of that full close, and is not judged either.
@@ -90,10 +100,22 @@ class CompletionEventKind(StrEnum):
     PUBLIC_AWARENESS = "public_awareness"
     #: The embargo in force at the close ends.
     EMBARGO_EXIT = "embargo_exit"
+    #: The vul and a fix for it are both public (``Fpub``).
+    FIX_PUBLISHED = "fix_published"
+    #: A mitigation is first public (``Mpub``).
+    MITIGATION_PUBLISHED = "mitigation_published"
+    #: A detection is first public (``Dtpub``).
+    DETECTION_PUBLISHED = "detection_published"
 
 
 class Whose(StrEnum):
-    """Whose events of a participant-scoped completion kind count."""
+    """Whose events of a completion kind count.
+
+    A participant-scoped kind is read for its participant; a published
+    mitigation or detection, for the publisher its reference states
+    (:attr:`~vultron.measure.history.CaseEvent.published_by`).  A
+    case event no participant owns counts for every closer that holds it.
+    """
 
     #: The closer's own.
     OWN = "own"
@@ -111,6 +133,7 @@ ROLE_COMPLETION: Mapping[str, frozenset[tuple[CompletionEventKind, Whose]]] = (
             CVDRole.VENDOR.name: frozenset(
                 {
                     (CompletionEventKind.FIX_READY, Whose.OWN),
+                    (CompletionEventKind.FIX_PUBLISHED, Whose.EVERY),
                     (CompletionEventKind.PUBLIC_AWARENESS, Whose.EVERY),
                 }
             ),
@@ -129,15 +152,33 @@ ROLE_COMPLETION: Mapping[str, frozenset[tuple[CompletionEventKind, Whose]]] = (
                     (CompletionEventKind.DEPLOYED, Whose.EVERY),
                     (CompletionEventKind.VENDOR_AWARE, Whose.EVERY),
                     (CompletionEventKind.PUBLIC_AWARENESS, Whose.EVERY),
+                    (CompletionEventKind.FIX_PUBLISHED, Whose.EVERY),
+                    (CompletionEventKind.MITIGATION_PUBLISHED, Whose.EVERY),
+                    (CompletionEventKind.DETECTION_PUBLISHED, Whose.EVERY),
                 }
             ),
         }
     )
 )
 
-#: The completion event of every closer, whatever its roles.
+#: The completion events of every closer, whatever its roles: the embargo
+#: exit, and the case's first published mitigation and detection when it
+#: published them.
 _EVERY_CLOSER: frozenset[tuple[CompletionEventKind, Whose]] = frozenset(
-    {(CompletionEventKind.EMBARGO_EXIT, Whose.EVERY)}
+    {
+        (CompletionEventKind.EMBARGO_EXIT, Whose.EVERY),
+        (CompletionEventKind.MITIGATION_PUBLISHED, Whose.OWN),
+        (CompletionEventKind.DETECTION_PUBLISHED, Whose.OWN),
+    }
+)
+
+#: The defensive fact each publication completion kind reads.
+_PUBLISHED_KIND: Mapping[CompletionEventKind, EventKind] = MappingProxyType(
+    {
+        CompletionEventKind.FIX_PUBLISHED: _K.FIX_PUBLISHED,
+        CompletionEventKind.MITIGATION_PUBLISHED: _K.MITIGATION_PUBLISHED,
+        CompletionEventKind.DETECTION_PUBLISHED: _K.DETECTION_PUBLISHED,
+    }
 )
 
 #: The case-state event each participant-scoped completion kind reads.
@@ -150,6 +191,8 @@ _CS_KIND: Mapping[CompletionEventKind, CSEvent] = MappingProxyType(
 )
 
 _THREAT_SIGNALS = frozenset({CSEvent.P, CSEvent.X, CSEvent.A})
+
+_PUBLISHED_FACTS = frozenset(_PUBLISHED_KIND.values())
 
 #: The earlier case states of the same participant that each case-state
 #: event implies happened, observed or not: only a vendor's fix is ready.
@@ -168,8 +211,10 @@ class CompletionBreak(BaseModel):
             vendor's awareness the history does not record earlier, that
             vendor's fix ready, and, for the embargo exit, the recorded exit
             or the public-state event that ends the embargo.
-        participant: The participant the event belongs to; ``None`` for
-            the case's public awareness and embargo exit.
+        participant: The participant the event belongs to: for a
+            published mitigation or detection, the publisher its reference
+            states (``published_by``, CEH-04-035), when it states one.  ``None`` for the
+            case's public awareness, embargo exit and published fix.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -210,11 +255,18 @@ def completion_kinds(
     roles: tuple[str, ...],
 ) -> frozenset[tuple[CompletionEventKind, Whose]]:
     """The completion events a closer holding *roles* is judged against: the
-    union of its roles' sets, with the embargo exit every closer has."""
+    union of its roles' sets, with the embargo exit and the case's first
+    published mitigation and detection when it published them, which every
+    closer has.  A kind held both as the closer's own and as every
+    participant's is held once, as every participant's."""
     found = set(_EVERY_CLOSER)
     for role in roles:
         found |= ROLE_COMPLETION.get(role, frozenset())
-    return frozenset(found)
+    return frozenset(
+        (kind, whose)
+        for kind, whose in found
+        if whose is Whose.EVERY or (kind, Whose.EVERY) not in found
+    )
 
 
 @dataclass
@@ -234,6 +286,9 @@ class _CaseReading:
     own: dict[tuple[str, CSEvent], CaseEvent] = field(default_factory=dict)
     #: The first public awareness, placed no later than a public exploit.
     public: CaseEvent | None = None
+    #: The first event of each published defensive fact (CEH-04-030,
+    #: CEH-04-031).
+    published: dict[EventKind, CaseEvent] = field(default_factory=dict)
     #: Each embargo that was in force, by start, with how it ended.
     embargoes: list[tuple[int, _Embargo]] = field(default_factory=list)
     #: The public-state signals seen so far.
@@ -259,6 +314,8 @@ class _CaseReading:
             if isinstance(kind, CSEvent):
                 for state in (kind, *_IMPLIED.get(kind, ())):
                     self.own.setdefault((event.participant, state), event)
+        elif isinstance(kind, EventKind) and kind in _PUBLISHED_FACTS:
+            self.published.setdefault(kind, event)
         elif kind in _THREAT_SIGNALS:
             self._signal(event, CSEvent(kind))
         elif kind is _K.EMBARGO_START:
@@ -326,10 +383,41 @@ def _occurrences(
         elif kind is CompletionEventKind.PUBLIC_AWARENESS:
             if reading.public is not None:
                 yield CompletionBreak(kind=kind, event=reading.public)
+        elif (fact := _PUBLISHED_KIND.get(kind)) is not None:
+            yield from _publication(reading, closer, kind, whose, fact)
         else:
             embargo = reading.in_force_at(close.log_index)
             if embargo is not None and embargo.end is not None:
                 yield CompletionBreak(kind=kind, event=embargo.end)
+
+
+def _publication(
+    reading: _CaseReading,
+    closer: str,
+    kind: CompletionEventKind,
+    whose: Whose,
+    fact: EventKind,
+) -> Iterator[CompletionBreak]:
+    """The case's first *fact*, when it counts for *closer*.
+
+    A published fix is the case's: the history emits one per case, and its
+    patch reference states no vendor whose fix it is, so it counts for
+    every closer holding it.  A published mitigation or detection is its
+    publisher's, the actor its reference states (CEH-04-035):
+    :attr:`Whose.OWN` counts it only for that participant, and a publisher
+    outside the case is no closer's own.
+    """
+    event = reading.published.get(fact)
+    if event is None:
+        return
+    publisher = (
+        None
+        if kind is CompletionEventKind.FIX_PUBLISHED
+        else event.published_by
+    )
+    if whose is Whose.OWN and publisher != closer:
+        return
+    yield CompletionBreak(kind=kind, event=event, participant=publisher)
 
 
 def close_completions(history: CaseEventHistory) -> list[CloseCompletion]:

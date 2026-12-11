@@ -55,6 +55,7 @@ from vultron.measure.baselines import (
     EXTENDED,
     ORIGINAL,
     PUBLIC_COMPLETION,
+    Availability,
     ChanceReading,
     Event,
     EventKind,
@@ -109,7 +110,12 @@ _SCENARIOS = sorted(
 )
 
 
-_CASE = CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa)
+_CASE = CaseStanding(
+    em=EM.NONE,
+    pxa=CS_pxa.pxa,
+    mitigation=Availability.NONE,
+    detection=Availability.NONE,
+)
 
 #: The extended part of a vendor read from a bare case-state history, which
 #: no joint walk reads.
@@ -752,7 +758,12 @@ def test_a_case_cut_mid_revision_stands_in_revise(tmp_path: Path) -> None:
     """rcv-embargo proposes a second embargo at 23 and activates it at 33."""
     record = case_standing(_cut("rcv-embargo", 30, tmp_path))
     assert record.case is not None
-    assert record.case == CaseStanding(em=EM.REVISE, pxa=record.case.pxa)
+    assert record.case == CaseStanding(
+        em=EM.REVISE,
+        pxa=record.case.pxa,
+        mitigation=Availability.NONE,
+        detection=Availability.NONE,
+    )
     owner = record.for_participant(_actor("actor2"))
     assert owner is not None
     assert {m.trigger for m in owner.em_options} == set(EM_Trigger)
@@ -890,7 +901,12 @@ def test_a_gap_names_a_hole() -> None:
 
 def test_a_record_holds_a_reading_or_its_gap() -> None:
     gap = StandingGap(missing_log_indices=[3])
-    case = CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa)
+    case = CaseStanding(
+        em=EM.NONE,
+        pxa=CS_pxa.pxa,
+        mitigation=Availability.NONE,
+        detection=Availability.NONE,
+    )
     with pytest.raises(ValidationError, match="holds no reading"):
         StandingRecord(case_id="c", end_confirmed=False, gap=gap, case=case)
     with pytest.raises(ValidationError, match="holds the case's standing"):
@@ -1142,7 +1158,12 @@ def test_every_participant_stands_in_the_cases_own_state() -> None:
                 ParticipantStanding(
                     participant=VENDOR,
                     rm=RM.START,
-                    case=CaseStanding(em=EM.ACTIVE, pxa=CS_pxa.pxa),
+                    case=CaseStanding(
+                        em=EM.ACTIVE,
+                        pxa=CS_pxa.pxa,
+                        mitigation=Availability.NONE,
+                        detection=Availability.NONE,
+                    ),
                     unscored=UnprojectableParticipant(
                         participant=VENDOR,
                         reason=UnprojectableReason.NO_CASE_STATE_EVENTS,

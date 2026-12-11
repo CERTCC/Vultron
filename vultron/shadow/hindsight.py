@@ -40,6 +40,8 @@ from vultron.measure.advice.hindsight import (
     made_public,
     own_publication,
     recorded_answers,
+    recorded_defense_facts,
+    recorded_defense_publishers,
 )
 from vultron.measure.history import ReachedState, derive_case_steps
 from vultron.measure.ledger import actor_uri, payload_of
@@ -69,9 +71,12 @@ def narrative_marks(
     entry that makes the public aware is graded by its publisher's own
     deliberate publication, when a participant's own status states one
     (:func:`~vultron.measure.advice.hindsight.own_publication`, ADR-0236).
-    A case's first entries are the same in every longer reading of it, so a
-    caller whose *point_of* keeps its results, as the page's does, works out
-    a followed case's new entries alone.
+    The first published mitigation or detection is graded by the option
+    that publishes it, credited to the publisher its reference states
+    (ADR-0228, CEH-04-035).  A case's first entries are the same in
+    every longer reading of it, so a caller whose *point_of* keeps its
+    results, as the page's does, works out a followed case's new entries
+    alone.
     """
     ledger = reading_ledger(reading)
     if ledger is None:
@@ -80,6 +85,8 @@ def narrative_marks(
     reached = [ReachedState(), *steps]
     unobservable = reading.unobservable_events
     consent = consent_entries(history)
+    defenses = recorded_defense_facts(history)
+    publishers = recorded_defense_publishers(history)
     marks: list[NarrativeMark] = []
     for count, row in enumerate(ledger.rows):
         before, after = reached[count], reached[count + 1]
@@ -98,6 +105,8 @@ def narrative_marks(
                 publication=own_publication(history, row.log_index)
                 if made_public(before, after)
                 else None,
+                defenses=defenses.get(row.log_index, frozenset()),
+                defense_publisher=publishers.get(row.log_index),
             )
         )
     return tuple(marks)

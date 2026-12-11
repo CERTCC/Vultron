@@ -32,7 +32,9 @@ every desideratum of the case, and reads each desideratum the rule names:
   break nowhere passes unless the option breaks it or raises the risk to it
   (ADR-0229): a ``−`` inside a zone keeps its mark but does not fail;
 * a named desideratum already met, broken or no longer applying there is
-  **settled**: no option can move it, so it is shown and not checked.
+  **settled**: no option can move it, so it is shown and not checked;
+* a desideratum the rule asserts under a premise the chance model leaves out
+  (:mod:`.premises`) is never checked, at any position (ADR-0240).
 
 The result is **met** when the option passes every checked desideratum and
 **failed** when it fails one.  A failure of an expectation that cites an open
@@ -40,8 +42,9 @@ blind-spot issue (:data:`~.blind_spots.OPEN_BLIND_SPOTS`) is a **blind spot**: i
 is listed, and the suite passes (SHD-05-042, SHD-05-043).  The check is **not made**
 where the rule's option is the step the state model forces next, where the
 state machines allow no such option, where the chance model holds no step
-for it, where the rule names no desideratum or names the terms goal, or
-where every desideratum it names is settled; and it is **undecided** where
+for it, where the rule names no desideratum or names the terms goal, where
+every desideratum it names is asserted, or where every one it checks is
+settled; and it is **undecided** where
 the pattern is (SHD-05-003).
 
 The check changes no rule (SHD-05-013).
@@ -110,8 +113,15 @@ TERMS_GOAL_CHECK = (
 )
 """Why a terms-goal expectation is not checked here."""
 
-ALL_SETTLED = "every desideratum it names is already settled here"
-"""Why an expectation whose named desiderata are all settled is not
+ALL_ASSERTED = (
+    "every desideratum it names is taken as given under a premise the"
+    " chance model leaves out (ADR-0240)"
+)
+"""Why an expectation that asserts every desideratum it names is not
+checked."""
+
+ALL_SETTLED = "every desideratum it checks is already settled here"
+"""Why an expectation whose checked desiderata are all settled is not
 checked: no option can move them."""
 
 NO_JOINT_STEP = "the chance model holds no step for its option here"
@@ -157,8 +167,9 @@ class ExpectationResult(BaseModel):
             with several.
         outcome: Met, failed, a blind spot, not checked or undecided.
         option: The option the rule's action is here, if any.
-        goals: Each desideratum the rule names, judged after the option;
-            empty when the option was not judged.
+        goals: Each desideratum the rule checks, judged after the option;
+            empty when the option was not judged.  A desideratum the rule
+            asserts is never among them (ADR-0240).
         reason: Why it was not checked or is undecided; set exactly then.
     """
 
@@ -201,7 +212,7 @@ class ExpectationResult(BaseModel):
         """The outcome as text: a met result by the claims it held (``met
         or improved odds``, ``broke no goal``); otherwise with the issue a
         blind spot cites and the desiderata it fails, or the reason:
-        ``failed at a blind spot (#7245): D≺P not met or improved odds``,
+        ``failed at a blind spot (#N): D≺P not met or improved odds``,
         ``failed: P, Ex≺C_i broken or at higher risk``."""
         if self.reason is not None:
             return f"{self.outcome}: {self.reason}"
@@ -243,7 +254,7 @@ def judged_goals(
     rule: AuthoredRule, judgment: OptionJudgment
 ) -> tuple[NamedGoal, ...]:
     """Each desideratum *rule* names, with its claim, from *judgment* of its
-    option, for the one vendor.
+    option, for the one vendor; the desiderata it asserts are not read.
 
     Raises:
         KeyError: *judgment* does not judge a desideratum the rule names.
@@ -349,7 +360,8 @@ def check_expectation(
     if rule.preference is not None:
         return unjudged(Outcome.NOT_CHECKED, TERMS_GOAL_CHECK, option=option)
     if not rule.measured:
-        return unjudged(Outcome.NOT_CHECKED, NO_DESIDERATUM, option=option)
+        why = ALL_ASSERTED if rule.asserted else NO_DESIDERATUM
+        return unjudged(Outcome.NOT_CHECKED, why, option=option)
     try:
         step = walk_step(prefix, option, consent)
     except OptionNotAllowed:
@@ -422,6 +434,7 @@ def suite_failures(
 
 
 __all__ = [
+    "ALL_ASSERTED",
     "ALL_SETTLED",
     "NO_DESIDERATUM",
     "NO_JOINT_STEP",

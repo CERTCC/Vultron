@@ -26,11 +26,13 @@ import pytest
 from test.measure.history.builders import (
     CM,
     OWNER,
+    REPORTER,
     VENDOR,
     Ledger,
     add_reference,
     answer_reference_offer,
     case_reference,
+    case_status,
     offer_reference,
     publish,
     stamp,
@@ -570,3 +572,180 @@ def test_p_and_x_raised_together_release_the_patch_as_public_awareness() -> (
     assert fix.scope is EventScope.CASE
     assert fix.participant is None
     assert fix.gaps == [GapLabel.STAMPED_AT_ADOPTION]
+
+
+# ---------------------------------------------------------------------------
+# The publisher the reference states (CEH-04-035)
+# ---------------------------------------------------------------------------
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_defensive_fact_names_the_stated_publisher_not_the_offerer() -> None:
+    """A reporter offers a workaround its vendor published: the facts name
+    the vendor, whoever offered the reference."""
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-m",
+        "mitigation",
+        visibility="public_not_disclosing",
+        publisher=VENDOR,
+    )
+    offer = offer_reference(ledger, REPORTER, reference)
+    answer_reference_offer(ledger, offer, admit=True)
+    add_reference(ledger, reference)
+
+    history = ledger.history()
+
+    assert [e.published_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
+        VENDOR,
+        VENDOR,
+    ]
+    assert history.unreadable_entries == []
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_lifted_evidence_reference_names_its_stated_publisher() -> None:
+    """The CASE_MANAGER lifts a status's evidence as its own ``Add``
+    (CM-34-013); the fact names the publisher the reference states, not
+    the reporter of the status."""
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-lifted",
+        "signature",
+        visibility="public_disclosing",
+        publisher=OWNER,
+    )
+    reported = {
+        "signal": "P",
+        "madePublicBy": "SENDER",
+        "evidence": [reference],
+    }
+    ledger.add_status(
+        VENDOR,
+        status(
+            "vendor-P",
+            VENDOR,
+            "ACCEPTED",
+            vf="Vf",
+            roles=("VENDOR",),
+            case_status=case_status("vendor-cs-P", "Pxa", bases=[reported]),
+        ),
+    )
+    add_reference(ledger, reference)
+
+    (published,) = ledger.history().of_kind(EventKind.DETECTION_PUBLISHED)
+
+    assert published.published_by == OWNER
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_private_reference_stating_no_publisher_names_none() -> None:
+    """A private mitigation needs no publisher (CM-05-031), so its
+    available fact names none and nothing is reported."""
+    ledger = _ledger()
+    add_reference(ledger, case_reference("urn:uuid:ref-p", "mitigation"))
+
+    history = ledger.history()
+
+    (available,) = history.of_kind(*DEFENSIVE_KINDS)
+    assert available.kind is EventKind.MITIGATION_AVAILABLE
+    assert available.published_by is None
+    assert history.unreadable_entries == []
+
+
+@pytest.mark.spec("CEH-04-036")
+@pytest.mark.parametrize("tag", ["mitigation", "signature"])
+def test_a_public_defense_stating_no_publisher_is_reported(tag: str) -> None:
+    """Only a malformed ledger holds one (CM-05-031): its facts name no
+    publisher, none is inferred, and the entry is reported unreadable."""
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-m", tag, visibility="public_not_disclosing"
+    )
+    offer = offer_reference(ledger, REPORTER, reference)
+    answer_reference_offer(ledger, offer, admit=True)
+    added = add_reference(ledger, reference)
+
+    history = ledger.history()
+
+    assert [e.published_by for e in history.of_kind(*DEFENSIVE_KINDS)] == [
+        None,
+        None,
+    ]
+    (problem,) = history.unreadable_entries
+    assert problem.log_index == added
+    assert "states no publisher" in problem.reason
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_fix_published_at_public_awareness_names_the_patchs_publisher() -> (
+    None
+):
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-patch",
+        "patch",
+        visibility="public_not_disclosing",
+        publisher=VENDOR,
+    )
+    add_reference(ledger, reference)
+    publish(ledger, "Pxa")
+
+    (fix,) = ledger.history().of_kind(EventKind.FIX_PUBLISHED)
+
+    assert fix.published_by == VENDOR
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_public_patch_stating_no_publisher_is_not_reported() -> None:
+    """A patch needs no publisher (CM-05-031): its fix published counts for
+    every vendor."""
+    ledger = _ledger()
+    publish(ledger, "Pxa")
+    add_reference(
+        ledger,
+        case_reference(
+            "urn:uuid:ref-late-patch",
+            "patch",
+            visibility="public_not_disclosing",
+        ),
+    )
+
+    history = ledger.history()
+
+    (fix,) = history.of_kind(EventKind.FIX_PUBLISHED)
+    assert fix.published_by is None
+    assert history.unreadable_entries == []
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_only_a_defensive_fact_names_a_publisher() -> None:
+    with pytest.raises(ValueError, match="names its reference's publisher"):
+        CaseEvent(
+            kind=CSEvent.P,
+            semantic_type=MessageSemantics.ADD_CASE_STATUS_TO_CASE,
+            log_index=3,
+            committed_at=datetime.fromisoformat(stamp(7)),
+            published_by=VENDOR,
+        )
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_patch_added_once_the_case_is_public_names_its_publisher() -> None:
+    """The fix published is emitted at the patch's own ``Add`` when the case
+    is already public, and names the publisher that patch states."""
+    ledger = _ledger()
+    publish(ledger, "Pxa")
+    reference = case_reference(
+        "urn:uuid:ref-late-patch",
+        "patch",
+        visibility="public_not_disclosing",
+        publisher=VENDOR,
+    )
+    added = add_reference(ledger, reference)
+
+    (fix,) = ledger.history().of_kind(EventKind.FIX_PUBLISHED)
+
+    assert fix.log_index == added
+    assert fix.published_by == VENDOR
+    assert fix.reference_id == "urn:uuid:ref-late-patch"

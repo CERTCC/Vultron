@@ -84,6 +84,7 @@ related_notes:
   - notes/devcontainer-tooling.md
   - notes/ci-workflow-authoring.md
   - notes/codebase-structure.md
+  - notes/property-based-testing-plan.md
 relevant_packages:
   - pytest
   - pytest-xdist

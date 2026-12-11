@@ -18,7 +18,7 @@
 from pydantic import Field, model_validator
 
 from vultron.core.behaviors.act_inputs import declare_seeds
-from vultron.core.behaviors.act_keys import OBJECT_ID
+from vultron.core.behaviors.act_keys import ATTRIBUTED_TO, OBJECT_ID
 from vultron.core.models.base import NonEmptyString
 from vultron.core.models.public_state_basis import PublicStateBasis
 from vultron.core.models.use_case_result import (
@@ -232,6 +232,12 @@ class OfferCaseReferenceToCaseTriggerRequest(
     TriggerRequest[ActivityResult], OfferCaseReferenceToCaseRequest
 ):
     """Trigger request for a participant to offer a new reference (CM-34-003)."""
+
+
+# The body's ``attributed_to`` is the publisher of the referenced resource
+# (CM-05-030), which the tree reads from ``offered_fields``; it is not the
+# act's ``attributedTo``, so the same-named act key is withheld.
+declare_seeds(OfferCaseReferenceToCaseTriggerRequest, {ATTRIBUTED_TO: None})
 
 
 class OfferVulnerabilityItemUpdateTriggerRequest(

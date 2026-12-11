@@ -26,3 +26,6 @@ lines, 11 of them among the most-changed files of the quarter.
 **Corroboration to look for.** After #6730 merges, the baseline should shrink as
 modules are split, and a stale entry (a listed module no longer over 500 lines)
 should fail the ratchet.
+
+**Already closed**: 2026-12-11 — #6730 is closed: the size guards fail a module that grows past 500 lines and an AGENTS.md that grows in bytes.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

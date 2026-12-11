@@ -150,6 +150,12 @@ class CaseEvent(BaseModel):
             was read from (CEH-04-033).  A fix published at the entry that
             makes the case public names the earlier ``patch`` reference.
             Required there and absent on every other kind.
+        published_by: For a defensive fact, the actor that published the
+            resource its reference points at, as the reference states it in
+            ``attributedTo`` (CEH-04-035, CM-05-030).  A published mitigation
+            or detection always states one (CM-05-031); an available fact
+            or a fix published names one only when its reference states it.
+            Absent on every other kind.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -172,6 +178,7 @@ class CaseEvent(BaseModel):
     exit_cause: dict[str, JsonValue] | None = None
     bases: list[PublicStateBasis] = Field(default_factory=list)
     reference_id: NonEmptyString | None = None
+    published_by: NonEmptyString | None = None
 
     #: Every time serializes in the one fixed form (CS-13-007, ADR-0167).
     _serialize_times = timestamp_serializer(
@@ -260,7 +267,7 @@ class _FieldRule:
 
 #: The kind-bound fields of a :class:`CaseEvent`, each on the kinds it
 #: belongs to (CEH-04-009, CEH-04-017, CEH-04-024 to CEH-04-027,
-#: CEH-04-033).
+#: CEH-04-033, CEH-04-035).
 _KIND_FIELD_RULES: tuple[_FieldRule, ...] = (
     _FieldRule(
         "embargo_id",
@@ -315,6 +322,12 @@ _KIND_FIELD_RULES: tuple[_FieldRule, ...] = (
         DEFENSIVE_KINDS,
         "a {kind} event must name the case reference it was read from",
         "only a defensive fact names a case reference",
+    ),
+    _FieldRule(
+        "published_by",
+        DEFENSIVE_KINDS,
+        "",
+        "only a defensive fact names its reference's publisher",
     ),
 )
 

@@ -29,3 +29,6 @@ it clears the author's pending assertion. CM-06-005's verification names only
 **How to apply.** Until `learn` settles the wording, read the exclusion as
 covering a separate note copy only, not the ledger entry. Do not narrow the
 entry's recipients to leave out the author.
+
+**Promoted**: 2026-12-11 — CM-06-005 now sends the note's ledger entry to every active participant, the author included (PCR-03-001).
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

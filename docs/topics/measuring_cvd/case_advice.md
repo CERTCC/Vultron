@@ -339,6 +339,10 @@ The step is **not beaten** when no open option beat it.
 It is **beaten** when an open option beat it, and the mark names each such option, with that option's change on each desideratum on which it does better.
 The comparison is the one on this page, over every desideratum of the case and every open option of the case's joint model.
 A participant's own answer to an open embargo Invite is graded in the same way, against the options open before it.
+The first published mitigation or detection that the case records is graded in the same way, as the option that publishes it.
+The grade names the publisher that the reference states, not the participant that offered the reference.
+Publishing it never makes the case public.
+A later publication of the same kind records no new fact, so it changes no state and its line is neutral.
 
 Every beaten or not-beaten mark says what the step gained and what it lost, each desideratum with its change:
 
@@ -358,7 +362,7 @@ Some lines grade no option:
   With no embargo in force, such a publication is graded by the publisher's own options only: one that no open option of the publisher makes is not graded.
   Public awareness with or after a public exploit is chance, whatever any participant states.
   Public awareness after an embargo that ended on its own terms, with no exploit public before it, is graded as a participant's publication.
-- **Not graded** marks a change that the advice does not grade, and it gives the reason, such as a change to a participant's embargo consent alone that is not that participant's own answer to an open Invite.
+- **Not graded** marks a change that the advice does not grade, and it gives the reason, such as a change to a participant's embargo consent alone that is not that participant's own answer to an open Invite, or a mitigation made available only to the participants.
 - **Neutral** marks a line whose entry changes no state, such as a note, or an option that keeps every state.
 
 [Run the Case Shadow](../../howto/run_the_case_shadow.md) lists every mark that the tool shows.
@@ -369,9 +373,10 @@ Some lines grade no option:
 
 The case shadow tool shows, for each participant, one list of what it could do next.
 The list holds the options that the participant's state machines allow it, then the good practices that apply to it.
-Publishing a mitigation or a detection is an open option of the goal-by-goal advice, but no state machine holds it, so this list does not show it.
+Publishing a mitigation and publishing a detection are on the list of each participant with the Case Owner or Case Manager role, as the goal-by-goal advice offers them to the coordinator, until the case has published that fact.
 A good practice is an action that changes no state that the chance model holds, such as monitoring for attacks.
 A good practice never removes an option from the list.
+An option can show a desideratum that an authored rule takes as given, with its premise in full words ([A desideratum taken as given](expectations_and_good_practices.md#a-desideratum-taken-as-given)).
 
 An authored action rule for an action that changes a state is not a second list.
 It is an expectation: a test that its option meets or improves the odds of the desiderata it names.

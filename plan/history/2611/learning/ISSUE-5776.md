@@ -51,3 +51,6 @@ artifact A, generate B, generate A again, assert A is unchanged — because the
 committed-equals-generated check cannot see it. Related: the same gap in the
 other direction is `notes/testing-pitfalls.md` § assertion-quality traps, where
 pinning a value makes a comparison unfallible.
+
+**Archived unreproduced**: 2026-12-11 — single witness older than 30 days (BW-07-007). The only other seeded generator, `SeededUuid4` behind the scenario recordings, is a counter-witness: its position-dependence is the contract (DEMOCI-11-018); full-recording rewrites trace to field and hash-chain changes.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

@@ -26,7 +26,12 @@ it agreed to was in force: **bad**, whatever the options open (ADR-0236).
 
 A participant's own answer to an embargo Invite open before its entry, an
 entry that changes only that consent row, is graded goal by goal like any
-other open option (#6677).
+other open option (#6677).  So is the first published mitigation or
+detection an entry records: it is graded as the option that publishes it,
+credited to the publisher its reference states (ADR-0228, #7328, #7331),
+and it never makes the case public.  A later
+publication of the same kind records no fact, so it changes no state and
+grades nothing.
 
 Three marks grade nothing.  **Neutral** marks an entry that changes no
 state, such as a note, and an option that keeps every state, which is
@@ -39,7 +44,8 @@ deliberate publication by a participant that had not agreed to the embargo
 in force.  **Not graded** marks every other state change: one that changes
 only embargo consent and is not a participant's own answer to an Invite open
 before it, such as an invitation or a timeout, one whose change no single
-open option makes, one whose option the chance model
+open option makes, such as a mitigation made available only to the
+participants, one whose option the chance model
 holds no step for, an embargo change that leaves the register with no EM
 state, and one with no advice open before it, at the case's first entry or
 after a gap in the ledger.  Every line has a mark, and every line that grades
@@ -74,11 +80,11 @@ and grades nothing.
 
 An entry is one step, so it gets one mark.  When it changes several machines,
 the first machine in this order decides: the public state, a fix path, the
-embargo, report management.  A case-state event drives the others, as a
-publication ends an embargo, never the reverse.  Only an option of that machine
-is the step: a change no single option makes, such as report management
-passing two states in one entry, grades nothing, and is never passed over
-for a later machine's change.
+embargo, report management, the defensive facts.  A case-state event drives
+the others, as a publication ends an embargo, never the reverse.  Only an
+option of that machine is the step: a change no single option makes, such
+as report management passing two states in one entry, grades nothing, and
+is never passed over for a later machine's change.
 
 The package has one module per concern, and every name is imported from
 here:
@@ -94,6 +100,9 @@ here:
   (:func:`own_publication`).
 * :mod:`~vultron.measure.advice.hindsight.beaten` — the step graded goal
   by goal: beaten or not beaten (:func:`point_goals`).
+* :mod:`~vultron.measure.advice.hindsight.recorded` — what the history
+  records that a mark reads: consent answers, and a published mitigation
+  or detection with the publisher its reference states (:func:`credited_to`).
 * :mod:`~vultron.measure.advice.hindsight.grade` — the mark itself
   (:func:`hindsight_mark`).
 """
@@ -114,10 +123,7 @@ from vultron.measure.advice.hindsight.chance import (
 )
 from vultron.measure.advice.hindsight.grade import (
     PointBefore,
-    RecordedAnswer,
-    consent_entries,
     hindsight_mark,
-    recorded_answers,
     ungraded_reason,
 )
 from vultron.measure.advice.hindsight.mark import (
@@ -131,6 +137,7 @@ from vultron.measure.advice.hindsight.mark import (
     NO_ADVISED_OPTION,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
+    NO_STATED_PUBLISHER,
     REGISTER_PROBLEM,
     UNBOUND_PUBLISHER,
     VERDICT_MARKS,
@@ -143,6 +150,14 @@ from vultron.measure.advice.hindsight.publisher import (
     OwnPublication,
     PublisherStanding,
     own_publication,
+)
+from vultron.measure.advice.hindsight.recorded import (
+    RecordedAnswer,
+    consent_entries,
+    credited_to,
+    recorded_answers,
+    recorded_defense_facts,
+    recorded_defense_publishers,
 )
 from vultron.measure.advice.hindsight.taken import (
     PUBLIC_EVENTS,
@@ -188,6 +203,9 @@ __all__ = [
     "owns_state",
     "point_goals",
     "recorded_answers",
+    "credited_to",
+    "recorded_defense_facts",
+    "recorded_defense_publishers",
     "register_trigger",
     "step_goals",
     "taken_option",

@@ -51,6 +51,7 @@ from vultron.measure.preferences import (
 from vultron.measure.scoring import (
     CaseScoreSummary,
     NotAJointStateError,
+    recorded_defenses,
     score_case,
 )
 from vultron.measure.sequences import (
@@ -223,8 +224,14 @@ def scored_option(
 def _options_of(
     standing: ParticipantStanding,
 ) -> tuple[StepOption, ...]:
-    """Every option *standing* allows, RM first, then CS, then EM."""
-    return (*standing.rm_options, *standing.cs_options, *standing.em_options)
+    """Every option *standing* allows, RM first, then CS, then EM, then a
+    published defense."""
+    return (
+        *standing.rm_options,
+        *standing.cs_options,
+        *standing.em_options,
+        *standing.defense_options,
+    )
 
 
 def _unaware_vendors(
@@ -374,7 +381,14 @@ def case_point(
         return CasePoint(_gapped(history, gap), None, {})
     sequences = case_state_sequences(history)
     scores = score_case(history)
-    case = CaseStanding(em=em, pxa=reached.pxa, unobservable=unobservable)
+    defenses = recorded_defenses(history)
+    case = CaseStanding(
+        em=em,
+        pxa=reached.pxa,
+        unobservable=unobservable,
+        mitigation=defenses.mitigation,
+        detection=defenses.detection,
+    )
     participants = [
         _participant(p, case, scores) for p in reached.participants
     ]

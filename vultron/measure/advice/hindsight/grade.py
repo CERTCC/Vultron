@@ -12,8 +12,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """Grading the step an entry took goal by goal: the entry's hindsight mark
-(#6672, #6888, ADR-0235), and a participant's own deliberate publication by
-whether the embargo in force bound it (ADR-0236).
+(#6672, #6888, ADR-0235), a participant's own deliberate publication by
+whether the embargo in force bound it (ADR-0236), and a published
+mitigation or detection by the option that publishes it (ADR-0228, #7328).
 """
 
 from __future__ import annotations
@@ -21,7 +22,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
-from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.measure.advice.hindsight.beaten import (
     JudgedPoint,
     judged_point,
@@ -41,6 +41,7 @@ from vultron.measure.advice.hindsight.mark import (
     NO_ADVICE,
     NO_ADVISED_OPTION,
     NO_STATE_CHANGE,
+    NO_STATED_PUBLISHER,
     REGISTER_PROBLEM,
     UNBOUND_PUBLISHER,
     VERDICT_MARKS,
@@ -54,6 +55,11 @@ from vultron.measure.advice.hindsight.publisher import (
     OwnPublication,
     PublisherStanding,
 )
+from vultron.measure.advice.hindsight.recorded import (
+    PUBLISHED_DEFENSE_FACTS,
+    RecordedAnswer,
+    credited_to,
+)
 from vultron.measure.advice.hindsight.taken import (
     Machine,
     first_changed,
@@ -61,13 +67,10 @@ from vultron.measure.advice.hindsight.taken import (
     taken_option,
 )
 from vultron.measure.advice.options import is_chance_option
+from vultron.measure.baselines import EventKind
 from vultron.measure.history import (
-    CaseEventHistory,
-    CaseEventKind,
-    EventKind as HistoryKind,
     ReachedState,
 )
-from vultron.measure.history.kinds import CONSENT_KINDS
 from vultron.measure.standing import (
     CasePoint,
     PECOption,
@@ -234,37 +237,6 @@ def _publication_rule(
     return None, publication
 
 
-class RecordedAnswer(NamedTuple):
-    """A participant's answer to an embargo Invite, as an entry records it:
-    whose row, for which embargo, and whether it agreed or declined."""
-
-    participant: str
-    embargo_id: str
-    trigger: PEC_Trigger
-
-
-#: The consent events that record an answer, and the answer each is.
-_ANSWER_TRIGGERS: dict[CaseEventKind, PEC_Trigger] = {
-    HistoryKind.CONSENT_AGREED: PEC_Trigger.AGREE,
-    HistoryKind.CONSENT_DECLINED: PEC_Trigger.DECLINE,
-}
-
-
-def recorded_answers(
-    history: CaseEventHistory, log_index: int
-) -> tuple[RecordedAnswer, ...]:
-    """Each consent answer the entry at *log_index* records, in history
-    order (CEH-04-008)."""
-    return tuple(
-        RecordedAnswer(event.participant, event.embargo_id, trigger)
-        for event in history.events
-        if event.log_index == log_index
-        and (trigger := _ANSWER_TRIGGERS.get(event.kind)) is not None
-        and event.participant is not None
-        and event.embargo_id is not None
-    )
-
-
 def _open_answer(
     answers: tuple[RecordedAnswer, ...],
     actor: str | None,
@@ -320,15 +292,40 @@ def _consent_mark(
     )
 
 
-def consent_entries(history: CaseEventHistory) -> frozenset[int]:
-    """The log indices of the entries that change a participant's embargo
-    consent: each caused an embargo invitation, a consent answer or a
-    timed-out invitation in *history* (CEH-04-008, CEH-04-017)."""
-    return frozenset(
-        event.log_index
-        for event in history.events
-        if event.kind in CONSENT_KINDS
+def _defense_mark(
+    log_index: int,
+    point: PointBefore,
+    before: ReachedState,
+    after: ReachedState,
+    defenses: frozenset[EventKind],
+    publisher: str | None,
+) -> NarrativeMark:
+    """The mark of a recorded publication of a mitigation or a detection,
+    credited to the *publisher* its reference states, never to the entry's
+    acting actor; a publication whose reference states none is not graded
+    (SHD-09-032, SHD-09-033, CEH-04-035).
+    Publishing never makes the case public (CEH-12-009), so it is no
+    chance."""
+    if publisher is None and defenses & PUBLISHED_DEFENSE_FACTS:
+        return NarrativeMark(
+            log_index=log_index,
+            mark=HindsightMark.NOT_GRADED,
+            note=NO_STATED_PUBLISHER,
+        )
+    taken = taken_option(
+        point.options,
+        before,
+        after,
+        publisher,
+        ungraded_reason,
+        defenses=defenses,
     )
+    credited = (
+        None
+        if taken is None or publisher is None
+        else credited_to(taken, publisher)
+    )
+    return _taken_mark(log_index, credited, point, chance=False)
 
 
 def hindsight_mark(
@@ -342,6 +339,8 @@ def hindsight_mark(
     changes_consent: bool = False,
     answers: tuple[RecordedAnswer, ...] = (),
     publication: OwnPublication | None = None,
+    defenses: frozenset[EventKind] = frozenset(),
+    defense_publisher: str | None = None,
 ) -> NarrativeMark:
     """The hindsight mark of the entry at *log_index* (#6672, #6888,
     ADR-0235).
@@ -386,6 +385,19 @@ def hindsight_mark(
             options with no embargo in force (SHD-09-027 to SHD-09-030).
             A public exploit forcing the awareness still makes it chance
             (SHD-09-013).
+        defenses: The defensive facts the entry records, as a published
+            defense causes them (:func:`recorded_defense_facts`); a fix
+            published is none of them.  An entry that changes no other
+            state the advice weighs is graded by the published defense
+            that causes exactly these facts, and is otherwise not graded
+            (SHD-09-032).  Publishing never makes the case public
+            (CEH-12-009), so it is never a public-state change.
+        defense_publisher: The publisher the reference of the entry's
+            published mitigation or detection states
+            (:func:`~.recorded.recorded_defense_publishers`, CEH-04-035).  A
+            graded publication is credited to it, never to the entry's
+            acting actor (SHD-09-032); with none stated, it is not graded
+            (SHD-09-033).
 
     Raises:
         ValueError: *point_before* gives no joint point for a step that took
@@ -395,7 +407,7 @@ def hindsight_mark(
     def with_no_option(mark: HindsightMark, note: str) -> NarrativeMark:
         return NarrativeMark(log_index=log_index, mark=mark, note=note)
 
-    machine = first_changed(before, after)
+    machine = first_changed(before, after, defenses)
     if machine is None:
         if changes_consent:
             return _consent_mark(log_index, answers, actor, point_before)
@@ -429,6 +441,10 @@ def hindsight_mark(
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
+    if machine is Machine.DEFENSE:
+        return _defense_mark(
+            log_index, point, before, after, defenses, defense_publisher
+        )
     # A deliberate publication is named only by its publisher's own option
     # (ADR-0236).
     taken = taken_option(
@@ -438,15 +454,13 @@ def hindsight_mark(
         actor if graded_publication is None else graded_publication.publisher,
         ungraded_reason,
         own_only=graded_publication is not None,
+        defenses=defenses,
     )
     return _taken_mark(log_index, taken, point, chance)
 
 
 __all__ = [
     "PointBefore",
-    "RecordedAnswer",
-    "consent_entries",
     "hindsight_mark",
-    "recorded_answers",
     "ungraded_reason",
 ]
