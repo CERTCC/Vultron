@@ -11330,9 +11330,9 @@ groups:
       not hold `CASE_OWNER`, committing nothing.
     rationale: >-
       Reinstatement is the Case Owner's decision, as removal is (CM-31-004). The
-      sender guard refuses it: a sender that is a participant of the case is sent the
-      refusal notice (CLP-05-010) and any other sender nothing (CLP-05-006); the
-      received runner logs the refusal at WARNING (SL-03-002).
+      sender guard refuses it: a sender that is a participant of the case and has not
+      left it is sent the refusal notice (CLP-05-010) and any other sender nothing
+      (CLP-05-006); the received runner logs the refusal at WARNING (SL-03-002).
     verification: >-
       `test_add_from_a_non_owner_is_refused` and
       `test_add_from_a_stranger_is_refused_silently` in

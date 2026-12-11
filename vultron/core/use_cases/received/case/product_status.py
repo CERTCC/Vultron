@@ -52,10 +52,10 @@ class AddProductStatusToParticipantReceivedUseCase:
     CASE_MANAGER or the Case Owner may also state one for a vendor that is
     not active, which the tree's admission check decides (CM-37-003).  The
     sender rule names all three, so anyone else is refused before anything
-    is written (HP-01-006); a participant of the case is sent the refusal
-    notice, anyone else nothing (CLP-05-006, CLP-05-010).  It is sent to the
-    CASE_MANAGER alone: a replica takes product statuses from the ledger
-    (PCR-03-001).
+    is written (HP-01-006); a participant of the case that has not left it
+    is sent the refusal notice, anyone else nothing (CLP-05-006,
+    CLP-05-010).  It is sent to the CASE_MANAGER alone: a replica takes
+    product statuses from the ledger (PCR-03-001).
     """
 
     sender_entitlement: ClassVar[SenderRule] = SenderRule.at_case_manager_only(
