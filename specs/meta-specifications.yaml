@@ -1136,8 +1136,10 @@ groups:
       it exists is MS-15-001's finding, so a spec written before its test still
       passes this check.
     verification: >-
-      The marked tests check that a clause naming only a test directory fails
-      `lint()`, and that one naming a test module passes.
+      The marked tests check that the `verification:` clause of a `protocol` or
+      `foundation` requirement that names only a test directory fails `lint()`,
+      that one naming a test module passes, and that clauses of other kinds are not
+      held.
     relationships:
     - rel_type: verifies
       spec_id: MS-10-009

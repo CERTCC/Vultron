@@ -13,7 +13,7 @@
 """The mechanical half of MS-10-009: tests a ``verification:`` clause names.
 
 A ``verification:`` clause is a claim about the suite. Whether the named check
-*inspects* the property stays a review judgment, but two parts of the claim
+*inspects* the property stays a review judgment, but three parts of the claim
 can be read off the tree:
 
 - **The named test exists** (MS-10-010). A pytest node such as

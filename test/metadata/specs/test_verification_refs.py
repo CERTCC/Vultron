@@ -12,7 +12,7 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 """Tests for :mod:`vultron.metadata.specs.verification_refs`.
 
-Requirements: MS-10-009 through MS-10-011 and MS-10-043.
+Requirements: MS-10-010, MS-10-011 and MS-10-043.
 
 Synthetic spec IDs (``TST-``) are allowed here: SR-04-008 exempts
 ``test/metadata/specs/``.
