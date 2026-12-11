@@ -385,10 +385,10 @@ def setup_canonical_case(
 
     Any exchange that must route through the CaseActor — the ownership-transfer
     handshake (ADR-0053, CM-21-005/006) among them — needs this setup rather
-    than :func:`setup_initialized_case`: a vendor-minted case has **no**
-    ``CASE_MANAGER`` participant, so there is no CaseActor to address and the
-    routing silently degrades to the direct peer-to-peer path it is meant to
-    replace (a failure under CM-24-014).
+    than :func:`setup_initialized_case`: in a vendor-minted case the vendor
+    holds ``CASE_MANAGER`` as well as ``CASE_OWNER`` (CM-02-015), so there is
+    no dedicated CaseActor participant to address, and an exchange that needs
+    the CaseActor as a separate party has no one to route through.
 
     Args:
         client: DataLayerClient for the container hosting all three actors.

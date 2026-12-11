@@ -283,22 +283,6 @@ class TestEmitCloseCaseNode:
         result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
         assert result.status == Status.SUCCESS
 
-    def test_succeeds_when_case_manager_id_missing(
-        self, populated_bridge: BTBridge
-    ) -> None:
-        """Missing case_manager_id on blackboard → WARNING + SUCCESS."""
-        node = EmitCloseCaseNode(case_id=CASE_ID)
-        result = run_tree(populated_bridge, tree=node, actor_id=ACTOR_ID)
-        assert result.status == Status.SUCCESS
-
-    @pytest.mark.xfail(
-        strict=True,
-        reason=(
-            "CM-24-014: EmitCloseCaseNode returns SUCCESS with a warning when "
-            "no CASE_MANAGER was resolved. Tracked by #3964 (Concern #3918, "
-            "ADR-0113)."
-        ),
-    )
     @pytest.mark.spec("CM-24-014", "CM-24-008")
     def test_fails_when_case_manager_id_missing(
         self, populated_dl: SqliteDataLayer
@@ -315,6 +299,7 @@ class TestEmitCloseCaseNode:
         result = run_tree(bridge, tree=node, actor_id=ACTOR_ID)
 
         assert result.status == Status.FAILURE
+        assert "case_actor_id not set" in node.feedback_message
         factory.close_case.assert_not_called()
         assert populated_dl.outbox_list() == []
 

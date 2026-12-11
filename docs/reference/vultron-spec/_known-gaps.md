@@ -302,15 +302,6 @@ print(requirement_callout(
 ))
 ```
 
-### Tracked by [#3918](https://github.com/CERTCC/Vultron/issues/3918) and [#3964](https://github.com/CERTCC/Vultron/issues/3964)
-
-```python exec="true" idprefix=""
-from vultron.metadata.specs.docs_render import requirement_callout
-print(requirement_callout(
-    "CM-24-014",
-))
-```
-
 ### Tracked by [#6984](https://github.com/CERTCC/Vultron/issues/6984)
 
 ```python exec="true" idprefix=""

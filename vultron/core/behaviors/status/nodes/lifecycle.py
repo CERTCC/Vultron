@@ -58,6 +58,9 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
     Returns SUCCESS when the activity is queued successfully or when
     ``trigger_activity_factory`` is absent (best-effort: receive-side paths
     intentionally omit the factory).
+    Returns FAILURE, queuing nothing, when no ``case_actor_id`` was resolved:
+    a case always has a CASE_MANAGER (CM-02-014), so none is a fault, not a
+    path (CM-24-008, CM-24-014).
     Returns FAILURE when the factory refuses the activity (a
     ``VultronError``); any other error leaves the tree (BTND-09-004).
 
@@ -104,12 +107,14 @@ class EmitCloseCaseNode(_EmitSingleActivityBase):
 
         case_manager_id = self.case_manager_id
         if not case_manager_id:
+            # A case always has a CASE_MANAGER (CM-02-014), so none resolved
+            # is a fault, never a silent success (CM-24-008, CM-24-014).
             self.feedback_message = (
                 f"EmitCloseCase: case_actor_id not set on blackboard"
                 f" for case '{self.case_id}' — cannot emit"
             )
             self.logger.warning("%s", self.feedback_message)
-            return Status.SUCCESS
+            return Status.FAILURE
 
         try:
             activity_id, _ = self.trigger_activity_factory.close_case(
