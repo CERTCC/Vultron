@@ -213,8 +213,8 @@ def create_case_content_offer_received_tree(
 
     Only an active participant of the case may offer it content: the
     declared sender rule's guard refuses anyone else before anything is
-    written.  A participant of the case is sent the refusal notice, anyone
-    else nothing (CM-34-009, HP-01-006, CLP-05-006, CLP-05-010).
+    written.  A participant of the case that has not left it is sent the
+    refusal notice, anyone else nothing (CM-34-009, HP-01-006, CLP-05-006, CLP-05-010).
 
     The nodes read ``/case_id`` (BTND-01-008), and the offer is the act
     received.  This factory still seeds the case, and takes the sender for
