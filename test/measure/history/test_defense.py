@@ -654,12 +654,13 @@ def test_a_private_reference_stating_no_publisher_names_none() -> None:
 
 
 @pytest.mark.spec("CEH-04-036")
-def test_a_public_defense_stating_no_publisher_is_reported() -> None:
+@pytest.mark.parametrize("tag", ["mitigation", "signature"])
+def test_a_public_defense_stating_no_publisher_is_reported(tag: str) -> None:
     """Only a malformed ledger holds one (CM-05-031): its facts name no
     publisher, none is inferred, and the entry is reported unreadable."""
     ledger = _ledger()
     reference = case_reference(
-        "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
+        "urn:uuid:ref-m", tag, visibility="public_not_disclosing"
     )
     offer = offer_reference(ledger, REPORTER, reference)
     answer_reference_offer(ledger, offer, admit=True)

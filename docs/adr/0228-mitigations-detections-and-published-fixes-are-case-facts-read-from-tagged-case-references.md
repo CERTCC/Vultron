@@ -20,10 +20,10 @@ status_override: >-
   then answered: "i think the exploit + public and disclosing rule makes sense. but i'd
   also prefer that to be in the validation at the sender side too, so it's an error at
   object creation not just on receipt." (2026-12-10, PR #7275). Revision 5 edited in
-  place in epoch 2 for #7331, under the maintainer's standing answer that revisions to this
-  ADR are edited in place: asked who a published mitigation credits, the maintainer chose
-  option (b), "the reference states its publisher": "I think b holds for exactly the "be
-  declarative" reason" (2026-12-11, Issue #7331).
+  place in epoch 2 for #7331, applying the maintainer's standing answer "update ADRs in
+  place where appropriate is approved" (Epic #6832): asked who a published mitigation
+  credits, the maintainer chose option (b), "the reference states its publisher": "I
+  think b holds for exactly the "be declarative" reason" (2026-12-11, Issue #7331).
 date: 2026-12-03
 created: 2026-12-03
 updated: 2026-12-11

@@ -79,6 +79,9 @@ def test_the_offer_names_the_stated_publisher_not_the_offerer() -> None:
     )
     assert sent["actor"] == OFFERER_ID
     assert sent["object"]["object"]["attributedTo"] == _PUBLISHER
+    # The publisher is the reference's, never the acts' (BT-25-007).
+    assert "attributedTo" not in sent
+    assert "attributedTo" not in sent["object"]
 
     manager = store(CASE_MANAGER_ID)
     offer = parse_activity(sent)

@@ -396,7 +396,8 @@ def hindsight_mark(
             published mitigation or detection states
             (:func:`~.recorded.recorded_defense_publishers`, CEH-04-035).  A
             graded publication is credited to it, never to the entry's
-            acting actor; with none stated, it is not graded (SHD-09-033).
+            acting actor (SHD-09-032); with none stated, it is not graded
+            (SHD-09-033).
 
     Raises:
         ValueError: *point_before* gives no joint point for a step that took
