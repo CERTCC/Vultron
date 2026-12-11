@@ -534,16 +534,6 @@ call sites reach write nodes with no guard (BTND-10-001, BTND-10-003).
 - **EM**: route through `EmbargoLifecycle` (EMB-18-001); see
   [embargo-lifecycle.md](embargo-lifecycle.md).
 
-## Never Construct `CreateParticipantStatusNode` Inside Another Node's `update()`
-
-A node constructed inside another's `update()` never gets `setup()`, so its
-DataLayer and blackboard wiring are empty, and a surrounding `try/except` swallows
-the result. Build it in `__init__` and compose it as a child of the node's own
-subtree, never a nested `BTBridge.execute_with_setup` run (BTND-10-004,
-BT-25-001); `TransitionCStoFixReady` is the pattern. Enforced by
-`test/architecture/test_participant_status_validation.py` and
-`test/architecture/test_nodes_run_no_nested_tree.py`.
-
 ## A Tick-Time `case_id` Comes Only Through the Port
 
 A node that declares an input port for a key of the act-key vocabulary, such as
