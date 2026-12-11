@@ -358,7 +358,7 @@ def test_every_sender_guard_answers_a_refused_participant() -> None:
     in the stage that wraps the guard, and a tree with none holds none.
 
     The notice itself decides, at run time, whether the sender holds a
-    participant record and so is owed it (CLP-05-006).
+    participant record and so is owed it (CLP-05-006, CLP-05-010).
     """
     wrong: list[str] = []
     for (rel, scope), tree in sorted(built_received_trees().items()):
@@ -368,7 +368,7 @@ def test_every_sender_guard_answers_a_refused_participant() -> None:
                 wrong.append(f"{rel}:{scope} [{received.name}]")
     assert wrong == [], (
         f"trees whose sender guard is not answered by exactly one sender"
-        f" refusal notice: {wrong} (CLP-05-006)"
+        f" refusal notice: {wrong} (CLP-05-010)"
     )
 
 

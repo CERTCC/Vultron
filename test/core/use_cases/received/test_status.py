@@ -2114,7 +2114,7 @@ class TestParticipantStatusSubjectIsTheSender:
     @classmethod
     def _assert_one_notice_to(cls, dl: SqliteDataLayer, sender: str) -> None:
         """One refusal notice went out, to the refused participant alone
-        (CLP-05-001, CLP-05-006)."""
+        (CLP-05-001, CLP-05-010)."""
         (notice,) = cls._notices_sent(dl)
         assert [_as_id(t) for t in getattr(notice, "to", None) or []] == [
             sender
@@ -2164,7 +2164,7 @@ class TestParticipantStatusSubjectIsTheSender:
         )
         # A sender refusal: the reporter holds none of the rule's standings,
         # and as a participant of the case it is told why (HP-01-006,
-        # CLP-05-006).
+        # CLP-05-010).
         assert "HP-01-006" in (result.reason or ""), result.reason
         self._assert_one_notice_to(dl, _SUBJ_REPORTER)
 

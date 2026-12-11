@@ -85,7 +85,7 @@ def test_a_fresh_offer_is_recorded_and_held_unanswered(
 @pytest.mark.parametrize(
     ("sender", "notices"),
     # A participant, even one that has not joined, is told why; an actor
-    # off the roster is not answered (CLP-05-006).
+    # off the roster is not answered (CLP-05-006, CLP-05-010).
     [(INVITEE_ID, 1), (STRANGER_ID, 0)],
     ids=["invitee-not-joined", "not-on-the-roster"],
 )

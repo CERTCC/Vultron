@@ -3,13 +3,14 @@
 The Case Owner sends the CASE_MANAGER its own act, naming the actor:
 ``Remove(<Actor>, origin=<case>)`` (CM-31-004) or
 ``Add(<Actor>, target=<case>)`` (CM-31-011).  The CASE_MANAGER refuses an act
-from a sender that does not hold ``CASE_OWNER`` with no refusal notice
-(CLP-05-006), refuses an Owner's act that breaks the rules with one, or
-admits it as the move's one ledger entry, changes the record and announces
-the act to the actor it names with ``Announce(<the Owner's act>)``.  It sends
-no ``Accept`` and makes no act of its own.  The announced actor's replica
-records the ``Announce`` (:class:`AnnounceAdmittedActReceivedUseCase`) and
-takes the change from the ledger entry alone (CM-31-029, CM-31-045).
+from a sender that does not hold ``CASE_OWNER``, with a refusal notice to a
+participant of the case that has not left it (CLP-05-010) and none to any
+other sender (CLP-05-006), refuses an Owner's act that breaks the rules with a
+notice, or admits it as the move's one ledger entry, changes the record and
+announces the act to the actor it names with ``Announce(<the Owner's act>)``.
+It sends no ``Accept`` and makes no act of its own.  The announced actor's
+replica records the ``Announce`` (:class:`AnnounceAdmittedActReceivedUseCase`)
+and takes the change from the ledger entry alone (CM-31-029, CM-31-045).
 """
 
 import logging
@@ -190,17 +191,18 @@ class ReinstateParticipantInCaseReceivedUseCase(
     """The Case Owner reinstates a removed participant (CM-31-011).
 
     At the CASE_MANAGER: a sender that does not hold ``CASE_OWNER`` is
-    ``REFUSED`` with nothing committed and no refusal notice (CM-31-043,
-    CLP-05-006); the received runner logs it at WARNING (SL-03-002).  A
-    reinstatement naming the CASE_MANAGER, the Case Owner, an actor with no
-    record on the case, one that never joined, or one that is not removed
-    (CM-31-036), is ``REFUSED`` with a refusal notice and nothing
-    committed.  An admitted reinstatement commits the Owner's
-    act as the one ledger entry (CM-31-044), clears the removal fact without
-    asking the participant to accept again (CM-31-034, CM-31-035), backfills
-    it once it is active (CM-10-006), announces the Owner's act to it
-    (CM-31-044), and sends it the active embargo's Invite when it is not a
-    signatory to it (CM-31-040).
+    ``REFUSED`` with nothing committed (CM-31-043): a participant of the case
+    that has not left it is sent the refusal notice (CLP-05-010), any other
+    sender nothing (CLP-05-006).  The received runner logs it at WARNING
+    (SL-03-002).  A reinstatement naming the CASE_MANAGER, the Case Owner, an
+    actor with no record on the case, one that never joined, or one that is
+    not removed (CM-31-036), is ``REFUSED`` with a refusal notice and nothing
+    committed.  An admitted reinstatement commits the Owner's act as the one
+    ledger entry (CM-31-044), clears the removal fact without asking the
+    participant to accept again (CM-31-034, CM-31-035), backfills it once it
+    is active (CM-10-006), announces the Owner's act to it (CM-31-044), and
+    sends it the active embargo's Invite when it is not a signatory to it
+    (CM-31-040).
     """
 
     # Re-declared so ``request`` names this handler's own event class, the
@@ -246,8 +248,10 @@ class RemoveParticipantFromCaseReceivedUseCase(
     """The Case Owner removes a participant from active participation (CM-31-004).
 
     At the CASE_MANAGER: a sender that does not hold ``CASE_OWNER`` is
-    ``REFUSED`` with nothing committed and no refusal notice (CLP-05-006);
-    the received runner logs it at WARNING (SL-03-002).  A removal naming
+    ``REFUSED`` with nothing committed: a participant of the case that has
+    not left it is sent the refusal notice (CLP-05-010), any other sender
+    nothing (CLP-05-006).
+    The received runner logs it at WARNING (SL-03-002).  A removal naming
     the CASE_MANAGER, the Case Owner or an actor with no record on the case
     is ``REFUSED`` with a refusal notice and nothing committed; removing an
     already-removed participant is ``SKIPPED`` (CM-31-022).  An admitted

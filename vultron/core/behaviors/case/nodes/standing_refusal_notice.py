@@ -53,7 +53,7 @@ class EmitStandingRefusalNoticeNode(EmitRefusalNoticeNode):
     The sender guard refuses a sender that lacks the standing an activity
     needs.  A sender with a participant record in the case (an inert
     invitee, a removed participant or a former Owner among them) is told
-    why, so its pending request does not wait for a timeout (CLP-05-006,
+    why, so its pending request does not wait for a timeout (CLP-05-010,
     CLP-06-004, ADR-0141).  The notice reveals nothing to it: it is in the
     case already.  Any other sender is answered with silence: a notice
     would confirm to an outsider that the case exists and that this

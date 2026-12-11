@@ -143,7 +143,8 @@ def test_a_join_from_an_actor_never_invited_does_not_admit_it() -> None:
     """An actor off the roster that sends ``Join(VulnerabilityCase)`` is
     refused: the engage-case decision is a participant's RM move, never a
     way onto the case.  It seats nobody, commits nothing, and the
-    non-participant is sent nothing but, at most, a refusal (CLP-05-006)."""
+    non-participant is sent nothing: a notice would tell it the case exists
+    (CLP-05-006)."""
     admission = Admission()
     join = rm_engage_case_activity(
         case_object(), actor=OBSERVER_ID, to=[MANAGER_ID], at=authored_at()
@@ -158,4 +159,4 @@ def test_a_join_from_an_actor_never_invited_does_not_admit_it() -> None:
     assert result.disposition is HandlerDisposition.REFUSED, result
     assert "is not a participant" in (result.reason or "")
     _assert_seats_nobody(admission)
-    refusal_notices_since(admission.dl, [], OBSERVER_ID)
+    assert refusal_notices_since(admission.dl, [], OBSERVER_ID) == []

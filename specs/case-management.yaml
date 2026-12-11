@@ -9234,7 +9234,7 @@ groups:
       `test_a_join_from_an_actor_never_invited_does_not_admit_it` sends
       `Join(VulnerabilityCase)` from an actor that was never invited, through the inbox
       dispatcher, and asserts that the Join is refused because the sender is not a
-      participant, seats nobody, commits nothing and queues only refusal notices
+      participant, seats nobody, commits nothing and queues no refusal notice
       (CLP-05-006). `test_an_add_of_an_observer_record_does_not_admit_it` sends an
       `Add(CaseParticipant)` of an Observer record from the Case Owner, from a
       participant and from the Observer itself, through the inbox dispatcher, and
@@ -11330,9 +11330,9 @@ groups:
       not hold `CASE_OWNER`, committing nothing.
     rationale: >-
       Reinstatement is the Case Owner's decision, as removal is (CM-31-004). The
-      sender guard refuses it: a sender that is a participant of the case is sent the
-      refusal notice (CLP-05-010) and any other sender nothing (CLP-05-006); the
-      received runner logs the refusal at WARNING (SL-03-002).
+      sender guard refuses it: a sender that is a participant of the case and has not
+      left it is sent the refusal notice (CLP-05-010) and any other sender nothing
+      (CLP-05-006); the received runner logs the refusal at WARNING (SL-03-002).
     verification: >-
       `test_add_from_a_non_owner_is_refused` and
       `test_add_from_a_stranger_is_refused_silently` in

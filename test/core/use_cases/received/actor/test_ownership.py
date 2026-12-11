@@ -1480,7 +1480,7 @@ def _assert_one_refusal_notice_to(
     """The only thing queued is one refusal notice to *sender*.
 
     The sender guard refused a participant of the case, which is told why
-    (CLP-05-006); nothing else goes out.
+    (CLP-05-010); nothing else goes out.
     """
     new = [dl.read(i) for i in dl.outbox_list() if i not in outbox_before]
     assert [getattr(a, "type_", None) for a in new] == ["Refuse"], new
@@ -1627,7 +1627,7 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert result.reason is not None
         assert "never recorded" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, [])
-        # The transferee is a participant, so it is told why (CLP-05-006).
+        # The transferee is a participant, so it is told why (CLP-05-010).
         _assert_one_refusal_notice_to(dl, [], _COORDINATOR_ID)
 
     @pytest.mark.spec("CM-21-011")
@@ -1761,7 +1761,7 @@ class TestAcceptIsActedOnOnlyFromTheTransferee:
         assert reason in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
         if target == _COORDINATOR_ID:
-            # A participant is told why (CLP-05-006).
+            # A participant is told why (CLP-05-010).
             _assert_one_refusal_notice_to(dl, outbox_before, target)
         else:
             # An actor off the roster is not answered (CLP-05-006).
@@ -1836,7 +1836,8 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
         """Nothing is written; only a participant *notified* is told why.
 
         The sender guard answers a participant it refuses with one refusal
-        notice, and an actor off the roster with nothing (CLP-05-006).
+        notice (CLP-05-010), and an actor off the roster with nothing
+        (CLP-05-006).
         """
         roles_before, entries_before, outbox_before = before
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
@@ -1916,7 +1917,7 @@ class TestProposalIsAdmittedOnlyFromTheCaseOwner:
     ) -> None:
         """The sender guard refuses a non-Owner participant's Offer: nothing
         is ledgered, the participant is sent one refusal notice naming its
-        own standing (CLP-05-006, ADR-0141), and the received runner logs
+        own standing (CLP-05-010, ADR-0141), and the received runner logs
         one WARNING line naming the Offer and its sender (SL-03-002)."""
         case_id = "https://example.org/cases/case_ot_offer_warning"
         dl, _, trigger_activity = _ownership_offer_harness(
@@ -2388,7 +2389,7 @@ class TestRejectOfOwnershipTransfer:
         assert result.reason is not None
         assert "is not the transferee" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
-        # The Owner is a participant, so it is told why (CLP-05-006).
+        # The Owner is a participant, so it is told why (CLP-05-010).
         _assert_one_refusal_notice_to(dl, outbox_before, _VENDOR_ID)
         outbox_before = dl.outbox_list()
         # The Offer is still open: its transferee may still accept it.
@@ -2747,7 +2748,7 @@ class TestWithdrawalOfOwnershipTransfer:
         assert result.reason is not None
         assert "is not the offerer" in result.reason
         _assert_nothing_changed(dl, case_id, roles_before, entries_before)
-        # The transferee is a participant, so it is told why (CLP-05-006).
+        # The transferee is a participant, so it is told why (CLP-05-010).
         _assert_one_refusal_notice_to(dl, outbox_before, _COORDINATOR_ID)
         # The Offer is still open: its transferee may still accept it.
         assert (
@@ -2943,7 +2944,7 @@ class TestWithdrawalOfOwnershipTransfer:
         # Either refusal is answered with one refusal notice to the offerer:
         # a precondition guard's (the Offer is already closed), and the
         # sender guard's (no CASE_OWNER standing), because the former Owner
-        # is still a participant (CLP-05-006, ADR-0141).  Nothing else is
+        # is still a participant (CLP-05-010, ADR-0141).  Nothing else is
         # queued.
         notice = _assert_one_refusal_notice_to(dl, outbox_before, _VENDOR_ID)
         assert expected in (notice.summary or "")

@@ -231,7 +231,7 @@ def test_refused_removal_is_answered_to_a_participant_and_changes_nothing(
     nothing.
 
     The sender guard refuses it, and the sender is in the case, so it is sent
-    one refusal notice (CLP-05-006); the received runner logs one WARNING
+    one refusal notice (CLP-05-010); the received runner logs one WARNING
     line for it (SL-03-002).
     """
     activity = _owner_removes(by=OTHER)

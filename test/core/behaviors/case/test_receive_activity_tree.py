@@ -91,7 +91,7 @@ ADDRESSEE = "ActivityAddressedToReceiverNode"
 SEEN = "ActivityNotSeenBeforeNode"
 INTAKE = "IntakeReceivedActivityNode"
 #: The stage that wraps the sender guard so a refused participant is told
-#: why (CLP-05-006).
+#: why (CLP-05-010).
 SENDER_GUARD = "SenderGuardStage"
 CLOCK_GATE = "ClockDecisionsIfCaseManager"
 POSITION_GATE = LEDGER_POSITION_GATE_NAME

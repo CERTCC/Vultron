@@ -836,7 +836,7 @@ def test_author_kind_admits_only_the_objects_author(
     assert (result.status == Status.SUCCESS) is admitted
     if not admitted:
         # The reason may reach a participant as a refusal notice, so it
-        # never names the note's author (CLP-05-006, ADR-0141).
+        # never names the note's author (CLP-05-010, ADR-0141).
         assert VENDOR not in check.feedback_message
 
 
@@ -952,7 +952,7 @@ def test_author_kind_admits_only_a_proposals_recorded_proposer(
     assert (result.status == Status.SUCCESS) is admitted
     if not admitted:
         # The reason may reach a participant as a refusal notice, so it
-        # names only the sender, never the recorded proposer (CLP-05-006).
+        # names only the sender, never the recorded proposer (CLP-05-010).
         assert VENDOR not in result.feedback_message
         assert sender in result.feedback_message
         assert "HP-01-006" in result.feedback_message
@@ -1506,7 +1506,7 @@ def test_case_resolution_runs_just_before_the_sender_guard() -> None:
     at = names.index("ResolveCase")
     assert names[at - 1] == "CaseOpenToExternalWrites"
     # The guard, inside the stage that answers a refused participant
-    # (CLP-05-006).
+    # (CLP-05-010).
     guard = composed_sender_guard_in(tree.children[at + 1])
     assert guard is not None
     assert guard.name == "SenderIsParticipantNode"

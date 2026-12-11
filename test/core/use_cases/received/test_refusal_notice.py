@@ -390,7 +390,7 @@ def test_a_declared_tree_answers_only_on_the_manager_path(
 @pytest.mark.spec("HP-01-006")
 def test_a_sender_guard_refusal_of_a_participant_queues_one_notice() -> None:
     """A participant without the standing is told why, and nothing is
-    committed (CLP-05-006, ADR-0141): the notice reveals nothing to a sender
+    committed (CLP-05-010, ADR-0141): the notice reveals nothing to a sender
     already in the case."""
     net, _, invite_id = _network("participant-guard")
     event = _accept_event(net, invite_id)

@@ -191,7 +191,7 @@ def _guard(tree: py_trees.behaviour.Behaviour) -> py_trees.behaviour.Behaviour:
     """
     assert isinstance(tree, py_trees.composites.Composite)
     # The factory wraps the guard in the stage that answers a refused
-    # participant (CLP-05-006); the guard alone is what is judged here.
+    # participant (CLP-05-010); the guard alone is what is judged here.
     (wrapper,) = [
         c for c in tree.children if composed_sender_guard_in(c) is not None
     ]
