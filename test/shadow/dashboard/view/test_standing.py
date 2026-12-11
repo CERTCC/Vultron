@@ -21,7 +21,12 @@ from vultron.core.states.embargo_register import (
 )
 from vultron.core.states.rm import RM
 from vultron.errors import VultronInvalidStateTransitionError
-from vultron.measure.baselines import Event, EventKind, scope_desiderata
+from vultron.measure.baselines import (
+    Availability,
+    Event,
+    EventKind,
+    scope_desiderata,
+)
 from vultron.measure.history import UnreadableEntry
 from vultron.measure.ledger import UNNAMED_ACTOR, UnusableRow
 from vultron.measure.sequences import (
@@ -95,7 +100,12 @@ def test_an_invitee_with_no_roles_reads_as_invited_with_none() -> None:
         participant=VENDOR,
         joined=False,
         rm=RM.START,
-        case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
+        case=CaseStanding(
+            em=EM.NONE,
+            pxa=CS_pxa.pxa,
+            mitigation=Availability.NONE,
+            detection=Availability.NONE,
+        ),
         unscored=UnprojectableParticipant(
             participant=VENDOR,
             reason=UnprojectableReason.NO_CASE_STATE_EVENTS,
@@ -127,7 +137,12 @@ def _vendor_after(*steps: Event) -> ParticipantStanding:
     return ParticipantStanding(
         participant=VENDOR,
         rm=RM.CLOSED,
-        case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
+        case=CaseStanding(
+            em=EM.NONE,
+            pxa=CS_pxa.pxa,
+            mitigation=Availability.NONE,
+            detection=Availability.NONE,
+        ),
         sequence=(CSEvent.V,),
         scope=scope_after(steps, VENDOR),
     )

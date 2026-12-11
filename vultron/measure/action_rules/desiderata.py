@@ -27,12 +27,11 @@ from enum import StrEnum
 from functools import cache
 from types import MappingProxyType
 
-from vultron.measure.action_rules.options import DEFENSE_OPTION_EVENTS
+from vultron.measure.action_rules.options import DEFENSE_OPTION_CAUSES
 from vultron.measure.baselines import (
     Desideratum,
     scope_desiderata,
 )
-from vultron.measure.baselines.defenses import AVAILABILITIES
 
 
 def desideratum_name(desideratum: Desideratum) -> str:
@@ -67,10 +66,7 @@ def defense_goals(option: str) -> tuple[str, ...]:
     Raises:
         KeyError: *option* is not a defense option.
     """
-    published = DEFENSE_OPTION_EVENTS[option]
-    caused = {published} | {
-        a.available for a in AVAILABILITIES if a.published is published
-    }
+    caused = DEFENSE_OPTION_CAUSES[option]
     return tuple(
         name
         for name, desideratum in case_advice_desiderata().items()

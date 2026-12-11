@@ -9,6 +9,7 @@ tracks:
   - "#6908"   # the event history emits the five defensive facts
   - "#6909"   # the defensive desiderata and their optional events
   - "#6910"   # case advice and the defensive action rules
+  - "#7328"   # the standing lists both publications; hindsight grades them
   - "#6932"   # a public-state claim comes with evidence; unsupported is declined
   - "#7281"   # the fix-first desiderata reward a case that ends sooner
   - "#7293"   # epic: a benchmark profile sets how strictly each rule reads events
@@ -54,7 +55,9 @@ history (CEH-04-029 to CEH-04-034) and the check that a reference agrees with it
 sender's status (CM-34-015 to CM-34-018). The ten desiderata and their optional
 events are built (#6909, CEH-12); four of them are contested (#7281). Case advice
 offers publishing a mitigation or a detection as an option, and the defensive
-action rules name the desiderata its fact serves (#6910, SHD-05-024).
+action rules name the desiderata its fact serves (#6910, SHD-05-024). The
+standing lists both publications for the coordinator, and the hindsight marks
+grade the first of each kind (#7328, SHD-06-012, SHD-09-032).
 
 ## Rulings and Their Reasons
 

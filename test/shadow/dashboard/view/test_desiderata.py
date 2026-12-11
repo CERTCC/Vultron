@@ -20,6 +20,7 @@ from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.measure.advice.judgment import case_desiderata
 from vultron.measure.baselines import (
+    Availability,
     EventKind as JointKind,
     desideratum_by_notation,
     scope_desiderata,
@@ -146,7 +147,12 @@ def test_an_unwalked_vendor_reads_not_scored_and_its_tally_counts_them() -> (
     unwalked = ParticipantStanding(
         participant=VENDOR,
         rm=RM.RECEIVED,
-        case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
+        case=CaseStanding(
+            em=EM.NONE,
+            pxa=CS_pxa.pxa,
+            mitigation=Availability.NONE,
+            detection=Availability.NONE,
+        ),
         sequence=(CSEvent.V,),
         scope=UnscoredScope(reason="the case stands in no joint state"),
     )

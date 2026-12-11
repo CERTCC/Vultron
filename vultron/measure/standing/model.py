@@ -23,7 +23,8 @@ Everything that follows from the states is read from them, never stored
 beside them, so it cannot disagree: each desideratum's status is read from
 its term in the score, on the vendor's walk
 (:mod:`~vultron.measure.standing.desiderata`),
-each allowed option from the states (:mod:`~vultron.measure.standing.options`),
+each allowed option from the states and the case's defensive facts
+(:mod:`~vultron.measure.standing.options`),
 and each CVD action a participant's case state makes possible from the
 action rules (:class:`ActionAdvice`, :mod:`~vultron.core.states.cs_actions`).
 
@@ -55,6 +56,7 @@ from vultron.core.states.cs_invariants import (
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
 from vultron.enums.roles import CVDRole, cvd_roles_named
+from vultron.measure.baselines.defenses import Availability
 from vultron.measure.history import (
     BY_NAME,
     CaseEventHistory,
@@ -69,6 +71,7 @@ from vultron.measure.sequences import (
     CaseStatePrefix,
     UnprojectableParticipant,
 )
+from vultron.measure.standing.defense import DefenseOption, defense_options
 from vultron.measure.standing.desiderata import (
     DesideratumStanding,
     desiderata_standing,
@@ -97,6 +100,10 @@ class CaseStanding(BaseModel):
             observe, which every reading of the case takes as unknown, never
             as not happened (CRD-02-005).  Empty for a source that observes
             every event, as the Vultron ledger does.
+        mitigation: How far a mitigation has come in the case, as its
+            history records it (ADR-0228): none, available, or published.
+            Required, as the EM state is: a reading always states it.
+        detection: How far a detection has come in the case, likewise.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -104,6 +111,8 @@ class CaseStanding(BaseModel):
     em: EM
     pxa: PxaName
     unobservable: frozenset[CSEvent] = frozenset()
+    mitigation: Availability
+    detection: Availability
 
 
 class ParticipantStanding(BaseModel):
@@ -211,6 +220,19 @@ class ParticipantStanding(BaseModel):
         state (:data:`~vultron.core.states.em.EM_TRIGGER_ROLES`)."""
         return em_options(
             self.participant, self.cvd_roles, self.case.em, self.case.pxa
+        )
+
+    @computed_field
+    @property
+    def defense_options(self) -> tuple[DefenseOption, ...]:
+        """The publications of a mitigation or a detection its roles allow
+        it to make, each until the case has published it
+        (:func:`~vultron.measure.standing.options.defense_options`)."""
+        return defense_options(
+            self.participant,
+            self.cvd_roles,
+            self.case.mitigation,
+            self.case.detection,
         )
 
     @property
