@@ -185,6 +185,10 @@ prints the symbol beside the words, never in place of them."""
 YES = "✅ Yes"
 """The first cell of an entry a case holds evidence for, before what kind."""
 
+TIMED = "⏱️ Yes"
+"""The first cell of an entry whose evidence is a measured time with no
+deadline to decide it against."""
+
 NO = "❌ No"
 """The first cell of an entry no case holds evidence for, before why."""
 
@@ -290,7 +294,7 @@ def shows(entry: ProfileEntry) -> str:
     if entry.needs:
         return f"{NO}: not recorded"
     if entry.unlimited:
-        return f"{YES}: time measured, no deadline"
+        return f"{TIMED}: time measured, no deadline"
     return f"{YES}: met or missed"
 
 
@@ -320,10 +324,9 @@ def legend() -> str:
     """How to read a profile's table."""
     return f"""The table uses these marks:
 
-- {YES}: a Vultron case holds evidence for or against the expectation.
-  *Met or missed* means the case decides it.
-  *Time measured* means the case shows how long something took, and the
-  reader weighs it against words such as "without delay".
+- {YES}: a Vultron case decides whether the expectation was met or missed.
+- {TIMED}: a Vultron case shows how long something took, and the reader
+  weighs that time against words such as "without delay".
 - {NO}: no Vultron case holds that evidence, and the table says why.
 - *X* ≺ *Y* means event *X* comes before event *Y* in the case.
   *X* → *Y* is the time from *X* to *Y*.
@@ -418,6 +421,7 @@ __all__ = [
     "WRITE_COMMAND",
     "NO",
     "READING_MARK",
+    "TIMED",
     "YES",
     "assumed",
     "assumptions",

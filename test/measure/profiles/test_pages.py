@@ -29,6 +29,7 @@ from vultron.measure.profiles.pages import (
     NO,
     READING_MARK,
     ROOT,
+    TIMED,
     VERDICT_MEANING,
     WRITE_COMMAND,
     YES,
@@ -120,8 +121,9 @@ def test_the_cra_fragment_lists_every_entry_in_plain_words() -> None:
     for row, entry in zip(rows, CRA.entries, strict=True):
         for source in entry.sources:
             assert source.citation in row["sources"]
-        assert row["shows"].startswith(NO if entry.needs else YES)
-        if entry.unlimited and not entry.needs:
+        mark = NO if entry.needs else TIMED if entry.unlimited else YES
+        assert row["shows"].startswith(mark)
+        if mark == TIMED:
             assert "no deadline" in row["shows"]
             assert "the cited text sets no time limit" in row["checks"]
         for event in entry.needs:
@@ -158,7 +160,7 @@ def test_the_profiles_own_reading_is_marked() -> None:
 def test_the_fragment_explains_its_marks_before_the_table() -> None:
     text = built_fragments()[_CRA_FRAGMENT]
     table = text.index("| ")
-    for mark in (YES, NO, "≺", "→", READING_MARK):
+    for mark in (YES, TIMED, NO, "≺", "→", READING_MARK):
         assert -1 < text.find(mark) < table, mark
 
 

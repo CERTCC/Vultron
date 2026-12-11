@@ -20,15 +20,15 @@ A Vultron case records when the fix was ready and when the public learned, so th
 Article 14(2)(a) expects the vendor to send an early warning to the authorities within 24 hours of learning of attacks.
 No Vultron case records that warning, so no case holds evidence about it: ❌.
 Annex I Part II(2) expects a fix "without delay" and sets no number.
-A case records when the vendor learned and when the fix was ready, so it shows how long the fix took, and a reader can argue from that whether it was without delay: ✅.
+A case records when the vendor learned and when the fix was ready, so it shows how long the fix took, and a reader can argue from that whether it was without delay: ⏱️.
 
 [What Makes a Case Go Well](../../topics/measuring_cvd/what_makes_a_case_go_well.md) explains the orders a case is measured on, and [Margins and Intervals](../../topics/measuring_cvd/margins_and_intervals.md) explains time limits and clocks.
 
 {% include-markdown "./_cra_sources.md" %}
 
-!!! warning "A ✅ is not a finding of compliance"
+!!! warning "A ✅ or ⏱️ is not a finding of compliance"
 
-    A ✅ means that a case holds evidence for or against a CRA obligation.
+    A ✅ or ⏱️ means that a case holds evidence for or against a CRA obligation.
     Even a met result does not mean that a manufacturer is compliant.
     A case records only what its participants report, and a manufacturer meets many CRA obligations outside any case.
 
