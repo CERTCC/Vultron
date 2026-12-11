@@ -6,15 +6,12 @@ description: >
   Pitfalls in the git and GitHub side of agentic development: false-positive
   rebase failures, syncing a worktree, catch-up merges that break or revert
   work silently, integration branches for related fix PRs, ADR number races,
-  verifying acceptance criteria and their premises before claiming, the
-  `Closes #N` footer, and
-  never merging on red.
+  verifying acceptance criteria and their premises before claiming, and the
+  `Closes #N` footer.
 related_notes:
   - notes/parallel-development.md
   - notes/agentic-workflow.md
   - notes/specs-vs-adrs.md
-  - notes/devcontainer-tooling.md
-  - notes/flaky-tests.md
   - notes/ci-workflow-authoring.md
 related_specs:
   - specs/project-documentation.yaml
@@ -124,22 +121,3 @@ Search sibling files and scenarios for the same structural pattern before
 closing a bug; an unscanned peer becomes its own backlog issue and its own
 investigation. `bugfix` mandates the scan; see
 `.agents/skills/bugfix/REFERENCE.md` § "Sibling Scan Pattern" (CONCERN-2413).
-
-## Never Merge on Red; a Red `main` Gets One Fix PR
-
-A PR with any failing check is not mergeable. "Pre-existing", "unrelated",
-"flaky" and "passed on rerun" are claims, not evidence
-(`.agents/skills/shared/completeness-doctrine.md` § "Never Merge on Red";
-ISSUE-4189).
-
-- **A red `main` gets exactly one fix PR.** Every other PR waits for it to
-  land, then re-runs CI against the fixed base; none merges past the red and
-  none opens a second fix for the same failure. Never rebase an open PR onto it
-  (PAD-11-006).
-- **A flaky check may be re-run once, and only when it is already tracked**:
-  an open `flaky-test` issue holds a reproduction (see
-  [flaky-tests](flaky-tests.md)) and the PR body names it. Without one, file it
-  first; the PR stays held until the check is green on its own or the cause is
-  fixed.
-- **Hooks are not skipped** (`--no-verify`, `SKIP=`). The one exception is the
-  devcontainer `actionlint` hang ([devcontainer-tooling](devcontainer-tooling.md)).

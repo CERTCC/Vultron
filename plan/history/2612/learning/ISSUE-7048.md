@@ -29,3 +29,6 @@ its message refused, with no rule it could have read in advance.
 in a statement, so a peer implementer can read it. If any unit may carry a
 fraction, change `_GRAMMAR` and
 `test_a_fraction_on_a_unit_other_than_seconds_is_refused` together.
+
+**Resolved**: 2026-12-11 — maintainer ruling: the protocol does not narrow ISO 8601; a duration is any ISO 8601 duration with a fixed length, read by the standard parser with no hand-written grammar (fractions on any unit allowed; years and months refused). Code and DUR spec edits are Task #7334.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

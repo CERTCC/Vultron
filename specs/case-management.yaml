@@ -1486,24 +1486,21 @@ groups:
     priority: MUST
     kind: protocol
     statement: >-
-      When a note is added to a case, the CASE_MANAGER MUST broadcast the note to every
-      active participant (CM-10-004), excluding the note author.
+      The CASE_MANAGER MUST send the ledger entry that adds a note to a case to every
+      active participant (CM-10-004), the note's author included.
     rationale: >-
       A note is part of the case discussion, and every active participant must see it.
-      The author already has the note. A copy back to the author adds traffic and a
-      duplicate that the author must ignore.
+      The author's copy of the case is a replica too, and a replica takes case-state
+      updates only from the CASE_MANAGER (PCR-03-001). An author left out of the entry
+      would never record its own note as admitted, and its replica would differ from
+      every other one.
     verification: >-
-      An integration test in
-      `test/core/use_cases/received/test_ledger_replay_convergence.py`,
-      `test_add_note_trigger_makes_one_add_note_to_case_entry`, runs the add-note
-      trigger for a participant and delivers its `Add(Note)` to the CASE_MANAGER. It
-      asserts that the CASE_MANAGER commits one `add_note_to_case` entry and that
-      another active participant receives it once and holds the note. The test conflicts
-      with the statement's exclusion of the author: it asserts that the author also
-      receives the entry, and checks only that the note is not attached to the author's
-      case twice. #7180 tracks the conflict. `TestAddNoteToCaseTriggerBT` in
-      `test/core/behaviors/note/test_add_note_trigger_tree.py` asserts only that the
-      trigger tree queues its activity.
+      The marked integration test runs the add-note trigger for a participant and
+      delivers its `Add(Note)` to the CASE_MANAGER. It checks that the CASE_MANAGER
+      commits one `add_note_to_case` entry, that another active participant receives
+      it once and holds the note, and that the author also receives it, has its
+      pending assertion cleared, and holds the note once. The marked tree test checks
+      only that the trigger tree queues its activity.
     relationships:
     - rel_type: uses_definition
       spec_id: CM-10-004

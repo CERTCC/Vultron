@@ -31,10 +31,11 @@ stakeholder_type: [project-contributor]
   `ruff format` excludes `**/*.md`.
   Ruff's `W505` holds every comment and docstring line to a hard ceiling of 100 characters (`max-doc-length`, PD-10-007).
   A growth guard in `test/architecture/test_line_length_ratchet.py` holds each comment and docstring line a change adds to 88 characters, because older lines predate that limit (PD-10-002).
-- **Selected rule families**: `E`, `W`, `F`, `C90`, `I`, `B`, `UP`, `SIM`, `RUF`, `PL`, `TRY`, `DTZ`, `BLE`, `S`, `TC`, `RET`, `G`, `PYI`.
+- **Selected rule families**: `E`, `W`, `F`, `C90`, `I`, `B`, `UP`, `SIM`, `RUF`, `PL`, `TRY`, `DTZ`, `BLE`, `S`, `TC`, `RET`, `G`, `PYI`, and since #6854 `ANN` (annotations), `PT` (pytest style) and `PERF`.
+  `ANN401` lets a forwarded `*args: Any` / `**kwargs: Any` through (`allow-star-arg-any`); a star parameter the body never reads is annotated `object`.
   Every entry in `ignore` carries a comment stating why it is not enforced (IMPLTS-07-019).
   `[tool.ruff.per-file-target-version]` keeps a script run by another interpreter at that interpreter's syntax (`.github/scripts/**` at `py312`), so the `py314` formatter does not write PEP 758 `except A, B:` there.
-  `PLC0415` (import outside top level) is ignored only per file, for `test/**` and `docs/_scripts/render_trigger_api.py`; `G004` is enforced.
+  `PLC0415` (import outside top level) is ignored only per file, for `test/**`, `docs/_scripts/render_trigger_api.py` and `.agents/skills/readability-audit/readability_audit.py`; `G004` is enforced.
 - **Baselined findings**: residual findings are suppressed inline as `# noqa: <RULE>  # ruff-baseline #<issue>`, citing the issue that removes them; `per-file-ignores` is reserved for permanent, justified exemptions (`notes/lint-tooling.md`).
 - **Type checker**: pyright is the only one (IMPLTS-07-002): `pyrightconfig.json`, `basic` mode, `pythonVersion` `3.14` pinned to the `requires-python` floor (IMPLTS-01-009), includes `vultron` and `test`. The local linter step runs `pyright-changed` on the branch's changed files (PAD-18-026), and CI runs it over the whole project (PAD-18-027). It skips the generated CSAF models in `vultron/core/models/csaf/` (a pyright `exclude`), because a few schema defaults there do not match their declared types and a hand edit would break the byte-for-byte freshness check (CSAF-05-003); ruff still covers them.
 - **Import ordering**: ruff's `I` rules (CS-02-001) with `combine-as-imports = true`, fixed by `ruff check --fix`
@@ -88,8 +89,8 @@ stakeholder_type: [project-contributor]
   The reasoning is in `notes/structured-logging.md` § "Log-Call Shape: Template Plus Lazy Arguments (SL-01-005)".
 - **Correlation ids (SL-02-003, SL-02-004)**: `activity_id` and `actor_id` reach a record as attributes set from ambient context: a processing boundary enters `correlation_context()` from `vultron/logging_correlation.py` once, and an entry point puts `CorrelationFilter` and `CorrelationFormatter` on its handlers with `install_correlation_logging()`.
   No log call passes them through `extra=` (`test/architecture/test_no_correlation_ids_in_log_extra.py`), and naming an id in the message text does not count.
-  No entry point or boundary calls the module yet; that is #3992.
-- **Sensitive data**: `_log_label()` in `vultron/core/use_cases/_helpers.py` replaces raw actor/activity identifiers with a short hash in some use-case log messages.
+  Only the case shadow tool calls it (`vultron/shadow/log_content/records.py`, `vultron/shadow/dashboard/page/reading.py`); the server, demo and BT boundaries do not yet, which is #3992.
+- **Sensitive data**: `_log_label()` in `vultron/core/use_cases/_helpers.py` replaces the raw activity and actor identifiers with a short hash in one shared use-case log call.
   No general redaction policy exists; what a log line may contain is Concern #5607.
 
 ### 5) Testing Conventions
@@ -100,7 +101,8 @@ stakeholder_type: [project-contributor]
   Everything under `test/demo/` is marked by a `test/demo/conftest.py` collection hook, not by `pytestmark`.
 - **CI-only marker**: `@pytest.mark.ci_only("<reason>")` for a test that cannot fit its time or memory budget (`test/support/budgets.py`); excluded from the default run and the targeted gate, run by CI (TB-14-012, TB-14-013, TB-14-014).
 - **Other registered markers** (`pyproject.toml` `[tool.pytest.ini_options].markers`): `case_ledger_invariants` (require `devlogs/` JSONL artifacts; skip when absent), `executes_as(actor_id)` (actor identity the test's BT runs under; opens that actor's store per ADR-0073), `spec_corpus` (tests that load real `specs/` YAML; gated on `specs/**` changes via `spec-check.yml`)
-- **Warnings are errors**: `filterwarnings = ["error", ...]`, with the two spec-gate warnings exempted by `always::` entries placed after `"error"`
+- **Warnings are errors**: `filterwarnings = ["error", ...]`, with the two spec-gate warnings exempted by `always::` entries placed after `"error"`, and one `ignore` for pydantic's `UnsupportedFieldAttributeWarning` about FastAPI's `alias`, lost to a `catch_warnings` race
+- **Strict xfail**: `xfail_strict = true` in `[tool.pytest.ini_options]`, and `test_every_xfail_is_strict` (`test/architecture/test_ratchet_hygiene.py`) also refuses an `xfail` that omits or disables `strict` (TB-17-001)
 - **Per-test timeout**: `pytest-timeout` unit tier is 30 s (raised from 5 s in #2270; `timeout_method = "signal"`, so a trip fails only that test), integration tier 120 s (`INTEGRATION_TIMEOUT_SECONDS` in `test/conftest.py`); each tier's time budget is half its timeout, and `--budget-report` measures every test against it
 - **Registry isolation**: tests that define a local `CoreObject`/`CoreRecord` subclass request the `isolated_core_registries` fixture (TB-06-003, TB-06-004)
 - **Mocking strategy**: real `sqlite:///:memory:` database (no DB mocking); `test/conftest.py` sets the env var before any `vultron` import

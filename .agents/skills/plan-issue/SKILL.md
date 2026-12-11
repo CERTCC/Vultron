@@ -213,7 +213,12 @@ which files to update per type.
 
 - **`specs/<topic>.yaml`** — Add or amend requirements. Follow
   `specs/meta-specifications.yaml` conventions (ID scheme `PREFIX-NN-NNN`,
-  RFC 2119 keywords). Update `specs/README.md` if adding a new file.
+  RFC 2119 keywords). Update `specs/README.md` if adding a new file. When a
+  change adds an exception to a rule or reverses it, list every requirement that
+  restates or forbids the old behavior, found by its key phrases and by the
+  changed ID, and amend each one or name it as an AC of the implementation issue
+  (`notes/spec-authoring-rules.md` § "A Rule Change Amends Every Requirement
+  That Restates the Old Rule").
 - **`notes/<topic>.md`** — Add design decisions, pitfalls, or implementation
   guidance. Every `notes/*.md` must have valid YAML frontmatter (`title`,
   `status`). Update `notes/README.md` if adding a new file.

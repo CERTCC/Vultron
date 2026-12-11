@@ -27,3 +27,6 @@ before its test passes.
 for example: "spec-lint MUST report as a hard error each `protocol` or
 `foundation` `verification:` clause that names a test directory and no test
 module." Then point MS-10-009's verification line at it.
+
+**Promoted**: 2026-12-11 — new MS-10-043 states the check; MS-10-009's verification points at it.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.
