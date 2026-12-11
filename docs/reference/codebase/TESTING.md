@@ -17,7 +17,7 @@ stakeholder_type: [project-contributor]
 # `targeted-tests` derives from the diff. No local gate runs the whole suite
 # (PAD-18-003, PAD-18-008, PAD-18-015) — CI runs both, as parallel parts over
 # disjoint slices of test/ (TB-11-002), and GitHub's required `CI gate`
-# refuses the merge until that run passes.
+# (.github/workflows/ci-gate.yml) refuses the merge until that run passes.
 # Gate form: redirect, read the exit line (never end a gate command with a pipe).
 # The log name carries the worktree's directory because parallel sessions share
 # /tmp: a fixed name lets one session read, or overwrite, another's run.
@@ -45,14 +45,16 @@ uv run pytest test/test_config.py --tb=short
 - **Naming convention**: `test_<module>.py` files; test functions named `test_<behavior>()`.
   Files named `test_*_planned.py` hold strict-`xfail` tests for requirements whose implementation issue is still open.
 - **Architecture tests**: `test/architecture/` — boundary-enforcement and ratchet tests (import-graph checks, write-site ratchets, naming/hygiene ratchets).
-  Beyond the core/wire/demo import-boundary tests it includes, e.g., `test_no_bare_register_key_datalayer_nodes.py` (BTND-03-009), `test_no_dl_mutations_in_execute.py` (CLP-10-020), `test_receive_side_staged_order.py` and `test_receive_side_bt_commit_ordering.py` (ADR-0154), `test_trigger_registry_ratchets.py` and `test_trigger_port_single_method.py` (ADR-0110), `test_vocab_examples_dispatchable.py`, `test_role_authority_resolver.py`, `test_spec_coverage_ratchet.py`, `test_spec_kind_ratchet.py`, `test_codebase_docs_paths.py` (validates path references in these very docs), and `test_ratchet_hygiene.py`.
+  Beyond the core/wire/demo import-boundary tests it includes, e.g., `test_no_bare_register_key_datalayer_nodes.py` (BTND-03-009), `test_no_dl_mutations_in_execute.py` (CLP-10-020), `test_receive_side_staged_order.py` and `test_receive_side_bt_commit_ordering.py` (ADR-0154), `test_trigger_registry_ratchets.py` and `test_trigger_port_single_method.py` (ADR-0110), `test_vocab_examples_dispatchable.py`, `test_role_authority_resolver.py`, `test_spec_coverage_ratchet.py`, `test_spec_kind_ratchet.py`, `test_codebase_docs_paths.py` (validates path references in these very docs), `test_ratchet_hygiene.py`, `test_module_size_ratchet.py` (CS-18-005), `test_received_use_cases_reach_no_store.py` and `test_trigger_use_cases_reach_no_store.py` (HP-01-044, BT-25-009), `test_nodes_run_no_nested_tree.py` (BT-25-001) and `test_point_to_point_addressing.py` (ADR-0232).
 - **Demo tests**: `test/demo/` holds the integration-tier demo and scenario tests (marked `integration` by `test/demo/conftest.py`); `test/demo_unit/` holds unit-tier tests of demo code (scenario registry, CLI factory, actor roles, polling helpers).
 - **Demo recordings**: `test/demo_recordings/` smoke-tests the in-process recorder behind `export-demo-recordings` and `compare-demo-runs` (`vultron/demo/recordings/`), including that a recorded run carries a check tree whose reads name cast members.
 - **CI tests**: `test/ci/` checks workflow files (SHA pinning, path filters, failure notification, publication gates) and the `.github/scripts/` they run, including the release promote and the frozen-draft archives (`test_release.py`, `test_frozen_drafts.py`, `test_serve_frozen_drafts.py`).
 - **CI invariant harness**: `test/ci/invariants/universal_harness.py` — factory for the universal ledger-invariant test functions injected into each scenario module via `globals().update(make_universal_invariant_tests(...))` (ISSUE-2007).
   Read the inventory from the factory's `result` dict, not a count quoted here.
   Diagnostic guidance per invariant lives in `notes/demo-ci-diagnostics.md`, which `test/ci/invariants/test_diagnostic_map_sync.py` ratchets against the factory (ISSUE-3337).
-- **Shared helpers**: `test/support/` (clock pinning, blank-string cases, core-vocab registry restore, trigger-result helpers, `signing.py` for signing what a test delivers to an inbox, `signatures.py` for reading a callable's signature without evaluating `TYPE_CHECKING`-only annotations (PEP 649), `case_reader.py` for an in-memory fake `CaseReader`, `sender_guard.py` for composing a sender guard as the receive-tree factory does, `pool_kind_stores.py` for one store per SQLite pool kind, and `store_sharing.py` for failing a run that opens one actor's store under two authorities)
+- **Case shadow tool**: `test/shadow/` tests the readers, the analysis and the packaging (`test_packaging.py`: Streamlit stays in the shadow package, and nothing it imports can deliver an activity, SHD-01-001); `test/shadow/dashboard/page/` drives the Streamlit page through Streamlit's `AppTest` (`test/shadow/dashboard/page/conftest.py`).
+- **Fixtures**: `test/fixtures/vince/` holds the synthetic VINCE API fixtures, the only place `vince-data` lets VINCE-shaped JSON be committed (VSD-02).
+- **Shared helpers**: `test/support/`, among them (clock pinning, blank-string cases, core-vocab registry restore, trigger-result helpers, `signing.py` for signing what a test delivers to an inbox, `signatures.py` for reading a callable's signature without evaluating `TYPE_CHECKING`-only annotations (PEP 649), `case_reader.py` for an in-memory fake `CaseReader`, `sender_guard.py` for composing a sender guard as the receive-tree factory does, `pool_kind_stores.py` for one store per SQLite pool kind, and `store_sharing.py` for failing a run that opens one actor's store under two authorities)
 - **Setup files**: `test/conftest.py` — root conftest; sets `VULTRON_DATABASE__DB_URL=sqlite:///:memory:` before any `vultron` import, registers the `spec` marker, applies the integration timeout tier, warns on unknown spec IDs, and provides `reset_datalayer()`-based isolation and the `isolated_core_registries` fixture.
   `test/core/behaviors/conftest.py` clears the py_trees blackboard before every BT test.
 
@@ -90,7 +92,7 @@ uv run pytest test/test_config.py --tb=short
 
 - **Coverage tool**: none yet — no `pytest-cov` in `[dependency-groups].dev` (#4014); the target is TB-02-001 and TB-02-002
 - **Current reported coverage**: [TODO]
-- **Warnings**: `filterwarnings = ["error", ...]` turns every warning into a failure, except the two spec-gate warnings exempted after it
+- **Warnings**: `filterwarnings = ["error", ...]` turns every warning into a failure, except the two spec-gate warnings exempted after it and one ignored pydantic `UnsupportedFieldAttributeWarning` about FastAPI's `alias`
 - **Known gaps/flaky areas**:
   - Core-boundary ratchet tests (`test_core_no_wire_imports.py`, `test_core_no_adapter_imports.py`) have `KNOWN_VIOLATIONS: frozenset()`, so a new violation fails CI immediately.
   - Wire-boundary test (`test_wire_core_import_allowlist.py`) is an allow-list, not a ratchet: wire MAY import `vultron/core/models/` and `vultron/core/states/` and nothing else under `vultron/core/` (ARCH-22-001 as amended by ADR-0099).
@@ -109,10 +111,10 @@ uv run pytest test/test_config.py --tb=short
     `--max-worker-restart=0` in `addopts` fails the run when an xdist worker dies, instead of hanging it.
     Run with `--timeout=0` to disable when diagnosing suite-level hangs.
     `TestTheUnitCeilingIsLive` in `test/test_integration_timeout_tier.py` pins that the tier is actually applied, because the ceiling lives in `pyproject.toml` and a probe run from outside the repo tree gets no `configfile` and so no ceiling at all (#5597).
-  - Every `xfail` under `test/` must be `strict=True` (TB-17-001); `test_every_xfail_is_strict` in `test/architecture/test_ratchet_hygiene.py` fails otherwise, and a bare `@pytest.mark.xfail` counts as non-strict.
+  - Every `xfail` under `test/` must be strict (TB-17-001): `xfail_strict = true` is set in `[tool.pytest.ini_options]`, and `test_every_xfail_is_strict` in `test/architecture/test_ratchet_hygiene.py` fails otherwise, and a bare `@pytest.mark.xfail` counts as non-strict.
     A non-strict goal xfail keeps passing after the work lands, so the marker outlives its defect and the assertion it guards silently stops being checked.
   - `caplog` captures log records emitted during fixture setup, not just the test body; set `caplog.set_level()` inside the test, not in a fixture.
-  - Test-only TODO: `test/core/use_cases/test_reporting_workflow.py:120` asks whether dispatcher routing to the right handler should be tested there.
+  - Test-only TODO: `test/core/use_cases/test_reporting_workflow.py:127` asks whether dispatcher routing to the right handler should be tested there.
 
 ### 6) Evidence
 
@@ -134,6 +136,9 @@ uv run pytest test/test_config.py --tb=short
 - `test/ci/invariants/universal_harness.py`
 - `test/ci/invariants/test_diagnostic_map_sync.py`
 - `.github/workflows/python-app.yml`
+- `.github/workflows/ci-gate.yml`
+- `test/shadow/test_packaging.py`
+- `test/architecture/test_module_size_ratchet.py`
 - `.github/workflows/guard-tests.yml`
 - `.github/workflows/demo-integration.yml`
 - `.github/workflows/demo-verdict.yml`

@@ -35,3 +35,6 @@ should say that inbound normalisation applies only to fields DUR does not
 govern. If it does not, DUR-06-003 should name the composition helper's input
 only, and DUR-07-001 should say what "unambiguous" requires of a received
 time.
+
+**Resolved**: 2026-12-11 — maintainer ruling: refuse at the parse edge an embargo start or end time, or an RSVP deadline, that is not an RFC 3339 date-time with a UTC offset; other received times keep the lenient UTC read. Code and spec edits (CM-28-006, CS-13, DUR-06-003, DUR-07-001) are Bug #7333.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

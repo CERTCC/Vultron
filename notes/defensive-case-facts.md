@@ -21,7 +21,7 @@ description: >
   references; a reference that implies a public state agrees with its sender's
   own status, and the case becomes public only through an authorized claim; new
   desiderata grade a fix above a mitigation above no defense. Holds each ruling
-  with its reason and the order of the work.
+  with its reason and the open follow-ups.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-management.yaml
@@ -138,14 +138,6 @@ the measures credit (CM-05-030, CM-05-031, CEH-04-035).
   declarative, so no reader infers one (ADR-0228).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
-
-## Order of the Work
-
-1. #6905 (the reading) and #6906 (the reference visibility) start in parallel.
-2. #6908 (the event history) and #6907 (the consistency check) follow #6906;
-   #6932 (evidence with a claim) follows the public-state basis of ADR-0226 (#6895).
-3. #6909 (the desiderata) follows #6905 and #6908.
-4. #6910 (case advice and the action rules) follows #6907 and #6909.
 
 ## Open Follow-ups
 

@@ -15,7 +15,9 @@ stakeholder_type: [project-contributor]
   Wire format (ActivityStreams 2.0) is a serialization of the one core object model (ADR-0099), not a domain dependency.
 - **Primary constraints**:
   1. `vultron/core/` must not import from `vultron/adapters/`, `vultron/wire/` or `vultron/demo/` (enforced by `test/architecture/`)
-  2. A use case's `execute()` must not call `dl.save/create/update/delete()`, directly or through a helper; DataLayer mutations happen in BT leaf nodes run through `BTBridge` so they pass the audit trail and ledger commit (BT-06-001, BT-15-001, CLP-10-020; ratchet `test_no_dl_mutations_in_execute.py`)
+  2. A use case's `execute()` must not call `dl.save/create/update/delete()`, directly or through a helper; DataLayer mutations happen in BT leaf nodes run through `BTBridge` so they pass the audit trail and ledger commit (BT-06-001, BT-15-001, CLP-10-020; ratchet `test_no_dl_mutations_in_execute.py`).
+     A received use case goes further: it only builds its tree and hands it to the runner, so nothing under `vultron/core/use_cases/received/` calls the DataLayer or touches `BTBridge` (HP-01-044; `test_received_use_cases_reach_no_store.py`), and a trigger use case neither reads nor writes the store outside its tree, whose lookup nodes find what the request names (BT-15-001, BT-25-009; `test_trigger_use_cases_reach_no_store.py`).
+     A BT node runs no tree of its own (BT-25-001, ADR-0207; `test_nodes_run_no_nested_tree.py`).
   3. A received use case's `execute()` runs one tree per delivery, through the received-tree runner `run_received_tree` in `vultron/core/behaviors/case/received_run/`, which runs it as the receiving actor and reads the verdict from what the tree's nodes declared (ADR-0195).
      Every runner or `BTBridge.execute_with_setup()` call it reaches, directly or through a use-case or core-services helper, counts, and calls on alternative branches add up (CLP-10-005, ADR-0135; `test_single_bt_execution_received_side.py`).
      Work that needs a second tree, such as a door check or a refusal, is composed into the one tree by its factory.
@@ -48,7 +50,8 @@ stakeholder_type: [project-contributor]
      A tree whose case only the store holds, such as a report verdict, also passes a `case_lookup` node, which runs ahead of the path stage and publishes `/case_id` for every later stage (BT-25-009).
   6. An act (a trigger invocation, the processing of one inbound delivery, or a sweep) reads the clock once, through the `ClockPort` in `vultron/core/ports/clock.py`, after `open_act()` takes the tree lock (ADR-0176, CS-13-002).
      Its tree runs carry that instant as `/at`: `BTBridge.execute_with_setup(at=...)` places it for the outermost run, a nested run inherits it, and a ports node reads it with `_require_act_instant()`, which fails when the run has none.
-     `test/architecture/test_clock_reads_at_act_edge.py` names every other clock read under the slice of #5676 that removes it.
+     Nothing below an act's edge reads the clock: `test/architecture/test_clock_reads_at_act_edge.py` holds every clock read under `vultron/` to a pinned exemption set (the act clock's own wall-clock read, the two system clocks, named stopwatch reads, and the VINCE case reader's time of reading), and holds the modules that may name a clock to a second pinned set.
+  7. Every message is point to point: one actor in `to`, and several recipients get one activity each through `_EmitToEachRecipientBase`; the outbox seal refuses any other addressing at run time (ADR-0232, OX-08-005 to OX-08-008), and `test/architecture/test_point_to_point_addressing.py` reads every sender before it runs.
 
 ### 2) System Flow
 
@@ -114,8 +117,8 @@ The `OutboxMonitor` in `vultron/adapters/driving/fastapi/outbox_monitor.py` also
 | `vultron/adapters/driven/` | SQLite data layer (CRUD + queues), outbound HTTP delivery, sync adapter, trigger-activity adapter, wire render adapter | Core domain rules | `vultron/adapters/driven/datalayer_sqlite/`, `vultron/adapters/driven/wire_render/` |
 | `vultron/adapters/connectors/` | Outside-system connector plugins, each implementing a port in `CONNECTOR_PORTS` (today only `CaseReader`; the VINCE package translates a case's records into a case reading, #6444, and its case reader fetches a case from the VINCE API, #5963), and the entry-point loader | Direct protocol handling; any `vultron` import beyond its own package, its ports, the core models it translates into, the node configuration, the shared errors and primitives (ARCH-05-002) | `vultron/adapters/connectors/base.py`, `test/architecture/test_connector_boundaries.py` |
 | `vultron/config/` | Settings models, YAML + env loading, `get_config()` | Adapter or core imports | `vultron/config/app.py`, `vultron/config/actor.py` |
-| `vultron/measure/` | Read-only case-ledger readers, the CVD event history, the desiderata chance baselines, case advice and the action rules | Store or ledger writes (CEH-01-002); being imported by `core/`, `wire/` or `adapters/` (CEH-01-001) | `vultron/measure/__init__.py`, `test/architecture/test_measure_layer_boundaries.py` |
-| `vultron/shadow/` | The case shadow tool: a standalone read-only advisor over one case, reading it only through a `CaseReader` (the Vultron ledger-file reader over the recorded demo cases by default; an outside system's reader or the live reader over a running node's ledger when the analyst picks that source, `select_case_reader`) and the measure layer (ADR-0190) | An inbox, outbox or activity delivery (SHD-01-001) | `vultron/shadow/__init__.py`, `vultron/shadow/readers/selection.py` |
+| `vultron/measure/` | Read-only case-ledger readers, the CVD event history, per-vendor case-state sequences, the desiderata chance baselines and scores, path preferences, a case's standing, case advice, the action rules and the benchmark profiles (ADR-0182, ADR-0235, ADR-0239) | Store or ledger writes (CEH-01-002); being imported by `core/`, `wire/` or `adapters/` (CEH-01-001) | `vultron/measure/__init__.py`, `test/architecture/test_measure_layer_boundaries.py` |
+| `vultron/shadow/` | The case shadow tool: a standalone read-only advisor over one case, reading it only through a `CaseReader` (the Vultron ledger-file reader over the recorded demo cases by default; an outside system's reader or the live reader over a running node's ledger when the analyst picks that source, `select_case_reader`) and the measure layer (ADR-0190); its Streamlit dashboard (ADR-0192) | An inbox, outbox or activity delivery (SHD-01-001) | `vultron/shadow/__init__.py`, `vultron/shadow/readers/selection.py`, `test/shadow/test_packaging.py` |
 | `vultron/bt/` | Legacy BT simulator (custom engine, read-only reference for protocol BTs) | Use by production code or demo scenarios | `vultron/core/behaviors/AGENTS.md`, `test/architecture/test_demo_no_bt_imports.py` |
 
 ### 4) Reused Patterns
@@ -144,7 +147,9 @@ The `OutboxMonitor` in `vultron/adapters/driving/fastapi/outbox_monitor.py` also
 - **State machine coupling via the transitions library**: `vultron/core/states/` and `vultron/core/services/embargo_lifecycle/base.py` import `transitions` directly, so a third-party state machine library sits in core.
 - **Process-global py_trees blackboard**: BT executions share `py_trees.blackboard.Blackboard.storage`.
   `BTBridge` serializes executions with a module-level `RLock`, and `blackboard_scope.py` snapshots and restores execution-scoped keys, but any key outside those managed sets can leak between trees.
-- **Core modules over the CS-18 size cap**: several core files exceed the 500-line threshold of CS-18-001, the largest being `vultron/core/behaviors/case/receive_activity_tree.py` (see `CONCERNS.md`).
+- **Modules over the CS-18 size cap**: 51 tracked modules under `vultron/` exceed the 500-line threshold of CS-18-001 on 2026-12-11; the largest hand-written core files are `vultron/core/services/report_case_inputs.py` (889) and `vultron/core/behaviors/case/receive_activity_tree.py` (867).
+  Since 2026-12-07 `test/architecture/test_module_size_ratchet.py` keeps each one in a shrink-only baseline that a PR may not grow (owner #7026) or in a pinned exemption set (see `CONCERNS.md`).
+- **Store-inspection routes in every run mode**: `vultron/adapters/driving/fastapi/routers/v2_router.py` mounts the `/actors/{actor_id}/datalayer/...` read routes and the node-level `DELETE /admin/datalayer/reset/` with no run-mode check, so a `PROD` server lets any caller read an actor's whole store or clear every hosted actor's store, though the demo trigger routes are mounted only in `PROTOTYPE` mode (TRIG-09-002); #6521 tracks gating them.
 - **Content signing built with seeded keys**: ADR-0164 (`accepted-provisional`) chooses object-level proofs inside each activity (FEP-8b32, `eddsa-jcs-2022`) from seeded keys, with strict verification and no switch.
   The one signing module, `vultron/wire/as2/signing.py`, creates and verifies proofs: each outbox signs what it seals, and the inbox verifies each body before it parses it (`vultron/adapters/driving/fastapi/inbox_verification.py`), and the proof of every act the body embeds by that act's own author's key, a relayed ledger entry's snapshot included (`vultron/wire/as2/embedded_acts.py`, ADR-0222).
   Each received record keeps, from intake's first save, the author, key id and fetched public key of every proof the inbox verified on it (SIG-03-004), and the docs example renderer signs each documentation example, and each act it embeds, as that act's own `actor` (`signing.sign_docs_example`).
@@ -183,3 +188,8 @@ The `OutboxMonitor` in `vultron/adapters/driving/fastapi/outbox_monitor.py` also
 - `test/architecture/test_wire_core_import_allowlist.py`
 - `test/architecture/test_no_bare_register_key_datalayer_nodes.py`
 - `test/architecture/test_no_dl_mutations_in_execute.py`
+- `test/architecture/test_received_use_cases_reach_no_store.py`
+- `test/architecture/test_trigger_use_cases_reach_no_store.py`
+- `test/architecture/test_point_to_point_addressing.py`
+- `test/architecture/test_module_size_ratchet.py`
+- `vultron/adapters/driving/fastapi/routers/v2_router.py`

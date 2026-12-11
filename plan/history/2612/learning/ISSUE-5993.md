@@ -30,3 +30,6 @@ statement or note: "communicate" means exchanging case traffic. Then the
 store-touch test can exempt that node explicitly. If provisioning is inside
 the rule, the CaseActor's record has to be created by its own process or by a
 deployment step, and the node is a defect to file.
+
+**Resolved**: 2026-12-11 — maintainer ruling: provisioning a co-located peer's own record is inside AKM-01-002 and not allowed ("everyone dials into the conference call from their own phone"). Already tracked, with the spec edits, by Bug #7203.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

@@ -20,8 +20,7 @@ description: >
   record leaves to the implementation (the likelihood of a desideratum whose
   scope some futures never enter, exact zone and mark arithmetic, how a failed
   expectation reaches CI, a desideratum asserted under a premise the chance
-  model leaves out), the order the Tasks land in, and where each Task writes
-  its requirements.
+  model leaves out).
 related_specs:
   - specs/case-shadow.yaml
 related_notes:
@@ -160,28 +159,3 @@ says nothing about the rule. The first premise needs no value: publication has
 a participant source and an outside source, an embargo lowers only the first, so
 the total falls (ADR-0240). A blind-spot citation is kept for a gap that work
 could close (spike #6492, maintainer 2026-12-10).
-
-## Order of Work
-
-1. #7131 gives the desideratum status its six states. The judgement uses that
-   classifier, so it lands first.
-2. #7154, the judgement: each option's per-desideratum state, zone, mark, the
-   *beats* relation, the no-harm options and what has to go right, in
-   `vultron/measure/advice/`. The same Task restates the pathology cases P1 to
-   P8 (`test/measure/advice/pathologies.py`) for the new comparison and records
-   their results on a page beside the spike record,
-   `docs/research/option_bands.md` (ADR-0235 § Validation).
-3. The shadow page (#7155), the hindsight marks (#7156), and the one list of
-   options, good practices and expectations (#7157). These read the judgement
-   and do not depend on one another.
-4. #7125 removes the superseded advice and repoints the specs, notes,
-   pages and glossary to ADR-0235. `vultron/measure/action_rules/grouping.py`
-   stays: the expectations page reads it to state its positions as patterns.
-
-## Requirements
-
-Each Task adds the `specs/case-shadow.yaml` items for the rules it builds in
-the same PR as the code. Each item has `adr: [ADR-0235]` and a `verification:`
-that names the test it adds. Spec items written ahead of the code would need
-`verification_debt` markers, and the growth guard refuses new ones
-(MS-10-016).

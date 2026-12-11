@@ -22,8 +22,7 @@ description: >
   to propose or accept and bad to reject; once every fix is ready, an
   extension longer than a parameter (30 days here) is bad. It never marks a
   participant's consent answer, nor judges a justification. Holds each ruling with its
-  reason, the marks table, the order of the work and the requirement text each
-  Task adds.
+  reason, the marks table, and the means decided without a ruling.
 related_specs:
   - specs/case-event-history.yaml
   - specs/case-shadow.yaml
@@ -266,31 +265,3 @@ rule.
 - **The `pec.decline` reason names no issue.** The case shadow tool shows
   every rule reason, and its words name no issue (#6888), so an issue is cited
   in the code and the specs, not in the reason.
-
-## Order of the Work
-
-1. The terms check (#6926) reads the history's proposal, rejection,
-   cancellation and start events (CEH-04-024 to CEH-04-027).
-2. The action rules and the case shadow tool (#6927) follow step 1.
-3. The reasonable extension (#7123) follows step 1.
-
-## Requirement Text the Work Adds
-
-IDs are proposals; each Task takes the next free ID in the named group. A statement
-holding two RFC 2119 keywords is split when added, one ID per obligation
-(MS-03-007).
-
-### The terms check (case-event-history, a new path-preference group)
-
-Added as CEH-09-001 to CEH-09-017, one obligation each; the spec group is
-the text now.
-
-### The reasonable extension (case-event-history, the terms-check group)
-
-Added as CEH-09-018 to CEH-09-030, one obligation each, with CEH-04-028 for
-the participants' roles the quorum reads; the spec group is the text now.
-
-### The action rules (case-shadow, SHD-05 and SHD-06)
-
-Added as SHD-05-033 to SHD-05-039, SHD-06-008 and SHD-06-009, one
-obligation each; the spec groups are the text now.

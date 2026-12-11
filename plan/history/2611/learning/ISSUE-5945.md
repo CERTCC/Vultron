@@ -62,3 +62,6 @@ unset renderings from the real tool once — capture one real payload — and ma
 the fake reproduce them, naming each as a constant (`ZERO_TIME`) so the next
 reader sees that it was a deliberate choice. Then write the case that uses it.
 Where it is cheap, prefer a recorded real payload to a constructed one.
+
+**Archived unreproduced**: 2026-12-11 — single witness older than 30 days (BW-07-007). The original fake now renders `ZERO_TIME` and `conclusion: ""`; the `_fake_gh.py` fakes and jq readers showed no second absent-value mismatch feeding a branch.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

@@ -21,7 +21,7 @@ stakeholder_type: [project-contributor]
 | Dependency | Version | Role in system | Evidence |
 |------------|---------|----------------|----------|
 | FastAPI | >=0.141.1 | HTTP API server (driving adapter) | `pyproject.toml` |
-| Pydantic v2 | ==2.14.3 | Data validation; domain + wire models | `pyproject.toml` |
+| Pydantic v2 | ==2.14.4 | Data validation; domain + wire models | `pyproject.toml` |
 | email-validator | via `pydantic[email]` (`uv.lock` resolves the version) | `EmailStr` fields of the CSAF 2.1 models generated from the pinned local copy of the schemas (CSAF-05-002) | `pyproject.toml`, `vultron/core/models/csaf/` |
 | pydantic-settings | >=2.15.0 | Layered settings (YAML, env, defaults) | `pyproject.toml`, `vultron/config/app.py` |
 | SQLModel | >=0.0.39 | SQLite-backed data layer (ORM/schema) | `pyproject.toml` |
@@ -39,6 +39,8 @@ stakeholder_type: [project-contributor]
 | cryptography | >=50.0.2 | Ed25519 signing and verification of object integrity proofs (ADR-0164); imported only by the signing module | `vultron/wire/as2/signing.py` |
 | rfc8785 | >=0.1.4 | RFC 8785 JSON canonicalization for `eddsa-jcs-2022` proofs | `vultron/wire/as2/signing.py` |
 | base58 | >=2.1.1 | Multibase base58btc for `Multikey` values and `proofValue` | `vultron/wire/as2/signing.py` |
+| streamlit | >=1.67.0 | The case shadow tool's dashboard page (ADR-0192); imported only under `vultron/shadow/dashboard/`, and its page tests run Streamlit's `AppTest` | `vultron/shadow/dashboard/app.py`, `test/shadow/dashboard/page/conftest.py` |
+| packageurl-python / univers | >=0.17.6 / >=32.0.1 | Validate a product's Package URL (ECMA-427) and canonical VERS range, the CSAF 2.1 mandatory tests 6.1.13 and 6.1.50 (CM-36-003); imported only by one core models module | `vultron/core/models/package_identifiers.py` |
 | httpx2 | unpinned (`uv.lock` resolves the version) | Async HTTP client for outbound delivery, imported as `httpx` | `vultron/adapters/driven/http_delivery.py` |
 | mkdocs + mkdocs-material | >=1.6.1 / >=9.7.7 | Documentation site generation | `pyproject.toml`, `mkdocs.yml` |
 | mkdocs plugins | `mkdocstrings`, `mkdocstrings-python`, `mkdocs-autorefs`, `mkdocs-include-markdown-plugin`, `mkdocs-redirects`, `mkdocs-print-site-plugin`, `markdown-exec` | API docs, include fragments, redirects, executable blocks | `pyproject.toml`, `mkdocs.yml` |
@@ -91,6 +93,9 @@ uv run pyright-changed
 # Regenerate the CSAF 2.1 models from the pinned local copy (--check to compare)
 uv run csaf-models
 
+# Check the generated ontology layers under ontology/ (--write to regenerate)
+uv run --group ontology ontology --check
+
 # Build package
 uv build
 
@@ -110,7 +115,8 @@ PYTHONPATH= uv run spec-dump --topic CS --text
   - `VULTRON_CONFIG` — path to the YAML config file; a set-but-missing path raises an error.
   - `VULTRON_SERVER__BASE_URL`, `VULTRON_SERVER__LOG_LEVEL`, `VULTRON_SERVER__LEDGER_STREAM_POLL_SECONDS` — server settings.
   - `VULTRON_DATABASE__DB_URL` — SQLite URL (tests force `sqlite:///:memory:`).
-  - `VULTRON_MODE` — runtime mode.
+  - `VULTRON_MODE` — runtime mode (`RunMode`, default `PROTOTYPE`).
+  - `VULTRON_MAX_INBOX_RETRY_ATTEMPTS` (12), `VULTRON_PRE_BOOTSTRAP_QUEUE_TIMEOUT_SECONDS` (300), `VULTRON_MAX_OBJECT_FETCH_ATTEMPTS` (3), `VULTRON_OBJECT_FETCH_TIMEOUT_SECONDS` (30) and `VULTRON_VERIFICATION_KEY_FETCH_TIMEOUT_SECONDS` (5) — the top-level `AppConfig` bounds: inbox attempts before dead-letter (IE-06-004), how long a pre-bootstrap inbox queue is held (CBT-03-003), and the attempts and timeouts of an object fetch (AKM-05-008) and of the one verification-key fetch (SIG-02-001) (`vultron/config/app.py`).
   - `VULTRON_ACTOR__CASE_ACTOR_SERVICE_URL` — base URL of the dedicated CaseActor service; unset by default, and the nodes that send a case proposal fail rather than guess one (CP-08-001, `vultron/config/actor.py`).
     The `Makefile` `api_dev` target and `docker/docker-compose.yml` set it to the server's own `http://localhost:7999/api/v2`; `docker/docker-compose-multi-actor.yml` points it at the `case-actor` container.
   - `VULTRON_LEDGER__CLOCK_SKEW_TOLERANCE_SECONDS`, `VULTRON_LEDGER__FUTURE_TOLERANCE_SECONDS`, `VULTRON_LEDGER__STALENESS_WINDOW_DAYS` — ledger timestamp tolerances (`vultron/config/ledger.py`).
@@ -119,6 +125,8 @@ PYTHONPATH= uv run spec-dump --topic CS --text
     The VINCE case reader needs the base URL to be the VINCE Comm API root, ending in `/api`, and refuses a read otherwise.
     It also refuses an `http` base URL whose host is not loopback (`localhost`, 127.0.0.0/8 or `::1`), and it ignores environment proxies for an `http` read, so the credential never crosses a network in cleartext.
     The credential is a `SecretStr` read only from the environment: a config file that names it is refused at load, and pydantic does not append the input to a config validation error (`hide_input_in_errors`; VSD-01-004, VSD-01-005).
+  - `VULTRON_SHADOW__CONNECTOR`, `VULTRON_SHADOW__LEDGER_DIR`, `VULTRON_SHADOW__NODE_URL`, `VULTRON_SHADOW__NODE_ACTOR_ID`, `VULTRON_SHADOW__OUTLIVE_ALLOWANCE`, `VULTRON_SHADOW__SMALL_EXTENSION_SHARE`, `VULTRON_SHADOW__EXTENSION_QUORUM_SHARE` — which case reader the case shadow tool reads through, and the thresholds its outlive and extension goals use (CEH-08-006, CEH-09-030; `vultron/config/shadow.py`).
+    The `shadow` service of `docker/docker-compose.yml` passes them through, and sets `VULTRON_SHADOW__LEDGER_DIR` to the recorded demo cases under `ui/src/recordings`.
 - Secret settings are declared by type alone: any field typed `SecretStr`, `SecretBytes` or `Secret[...]` is found by `secret_setting_paths()` in `vultron/config/secrets.py`, and the YAML source refuses a file that names one (SHD-02-003).
   `vultron/config/env_names.py` derives each setting's `VULTRON_` variable name from its key path (CFG-03-001, CFG-03-002), and `vultron/config/model_walk.py` walks a settings model's sections and leaf fields for both.
 - `XDG_CACHE_HOME` (default `~/.cache`): the spec-marker reader and the test-file import index (`targeted-tests`, `spec-backstop`) cache their parse of each test file in `$XDG_CACHE_HOME/vultron/`, keyed by the text's SHA-256 and the reader's code version, so every pytest worker and tool run shares one parse (`vultron/metadata/text_cache.py`, #5880).
@@ -142,6 +150,8 @@ PYTHONPATH= uv run spec-dump --topic CS --text
 - `vultron/config/actor.py`
 - `vultron/config/ledger.py`
 - `vultron/config/vince.py`
+- `vultron/config/shadow.py`
+- `vultron/core/models/package_identifiers.py`
 - `vultron/config/secrets.py`
 - `vultron/config/env_names.py`
 - `vultron/metadata/text_cache.py`

@@ -8,7 +8,8 @@ description: >
   that inline-object requirements are `project` unless a protocol purpose
   such as the bootstrap's (CBT-01-007) demands them, which HTTP status codes are
   `foundation` and which are `project`, splitting a spec that mixes
-  kinds, what a kind change moves, and the scoping of MS-12-006;
+  kinds, what a kind change moves, a kind audit that re-judges every label, and
+  the scoping of MS-12-006;
   the enum values spec-lint accepts for `kind`, `priority` and `rel_type`, and
   where each relationship is recorded (SR-13); how to pick a `rel_type` by its
   definition, including `uses_definition`, `satisfies` only when A alone meets
@@ -22,11 +23,13 @@ description: >
   (MS-10-005 to MS-10-009, MS-10-016); a clause that states the property and
   names no test, since the marker is the only link, an `Untestable:` clause, and
   the older checks on a clause that still names a path (MS-10-009 to MS-10-011,
-  MS-10-030 to MS-10-033, ADR-0237); every `MUST` or `SHOULD` requirement
+  MS-10-043, MS-10-030 to MS-10-033, ADR-0237); every `MUST` or `SHOULD` requirement
   has a check, a `MUST` gap fixed in its own PR, a `SHOULD` gap deferrable
   through review (MS-10-034); one
-  obligation per requirement in plain sentences, and how to split a compound
-  one (MS-03); stating the decided obligation, not an implementation setting
+  obligation per requirement in plain sentences, how to split a compound
+  one without turning a duty into a plain fact, and stating what is done
+  rather than what is not (MS-03); amending every requirement that restates a
+  changed rule; stating the decided obligation, not an implementation setting
   such as a cron or timeout; guards that
   state a domain truth (MS-05-005); the rationale rule, its style rule and its
   advisory worklists (MS-10-012, MS-10-013, MS-10-015, MS-10-017); removed
@@ -149,6 +152,14 @@ is how the protocol corpus filled with misclassified specs carrying
 to a user story is usually misclassified, not story-less, so suppressing the
 story gate is almost never the fix; MS-12-007's PR-only growth guard fails any PR
 that adds a carrier. `spec-lint` prints the live carrier total.
+
+#### A kind audit re-judges every item it reads
+
+When you audit `kind:` labels, run each item through the tree whatever its current
+label, `project` and `architecture` items included. An audit that re-checks only
+the `protocol` and `foundation` items cannot find a protocol rule labelled
+`project`, and such a rule surfaces only when a docs reconcile tries to render it as
+a protocol callout (#7335).
 
 #### Split a spec that mixes kinds (MS-12-010)
 
@@ -375,7 +386,7 @@ reason fails review.
 A clause that still names a test path is held to the older checks: `spec-lint`
 resolves a named test (MS-10-010), a `protocol` or `foundation` clause naming
 test files needs the marker in one of them (MS-10-011), and one naming only a
-test directory fails (MS-10-009). Name a test the way pytest does —
+test directory fails (MS-10-043). Name a test the way pytest does —
 `file.py::Class::method` — if you keep such a path.
 
 ---
@@ -500,6 +511,19 @@ written reason a new reader gets. A glossary or spec term beats an STE-approved
 swap ("create a case", not "make a case"), since a second word for one concept
 breaks the search from spec to docs to code.
 
+### A Rule Change Amends Every Requirement That Restates the Old Rule
+
+When a change adds an exception to a requirement, reverses it, or lets an actor do
+what another rule forbids, find every requirement that restates or forbids the old
+behavior, and amend each one in the change that makes the rule change; a plan for
+that change names each one as an acceptance criterion of the issue that makes it.
+Search for the old rule's key
+phrases and their other wordings (for an exception to verbatim recording:
+*verbatim*, *patched*, *proof*), and grep `specs/` for the changed ID to find the
+requirements that cite it. Otherwise the restating requirements keep the old rule,
+and code built to the new one breaks them while its own tests pass, because none of
+those tests exercises the old rule (#6862).
+
 ### A Spec States the Obligation That Was Decided, Not the Setting Chosen
 
 A requirement holds only what someone decided the system needs. A value the
@@ -539,6 +563,26 @@ with the reason in a YAML comment on the entry or the line before it. A
 suppression without a reason still fails. Removing a suppression or its reason
 is not a statement change, so `--changed-since` passes it, but the CI guard
 `test_spec_statement_guard.py` fails it.
+
+After a split, read each sentence of every touched statement that has no keyword
+and compare it with the old text. A sentence that held a duty inside the old
+`MUST` or `SHOULD` clause has lost it: a prohibition (*never*, *not*, *only*), a
+duty verb (*checks*, *refuses*, *sends*), or a qualifier of the main duty (when,
+where, in what order). Fold it into the keyword sentence, or give it its own ID.
+The one-keyword check counts keywords, not duties, so it passes a duty written as
+a plain fact (#5220). Keep a keyword-less sentence only to define a term, give an
+example, or restate a requirement it cites.
+
+State what is done. A sentence that says what an actor does needs no "…, never
+\<the other form\>" or "…, not \<Y\>" after it: the positive statement already
+excludes the other form, and the contrast keeps a replaced design in the reader's
+head. Use *only* for exclusivity. A prohibition that no positive statement
+implies, such as "a timeout does not stand in for a participant's judgement",
+is a duty: in a statement it is a `MUST NOT`, folded into the keyword sentence or
+given its own ID. So when a split leaves a "never" half, delete it if the main duty
+implies it, and fold it in if not. Rationales and ADR prose follow the same rule
+and say "does not", keeping "never" for a permanent prohibition the maintainer
+decided (`.agents/skills/shared/notes-writing-guide.md`; #6664).
 
 Write the statement plainly, without losing meaning: at most 25 words per
 sentence (MS-03-003, a `--changed-since` warning), active voice that names the

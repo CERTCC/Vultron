@@ -105,6 +105,10 @@ Run this mandatory validation loop before finalizing:
 
 1. Validate each doc against `references/inquiry-checkpoints.md`.
 2. For each non-trivial claim, confirm at least one evidence reference exists.
+   Cite only tracked files by path. The scan output is gitignored, so name it
+   in prose as the untracked `.codebase-scan.txt`: CI's checkout lacks it, and
+   `test/architecture/test_codebase_docs_paths.py` fails a cited path that does
+   not exist.
 3. If any required section is missing or unsupported:
    - Fix the document.
    - Re-run validation.

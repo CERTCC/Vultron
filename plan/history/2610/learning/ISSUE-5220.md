@@ -55,3 +55,6 @@ what order). Fold each one back into the keyword sentence, or give it its own ID
 Keep a keyword-less sentence only when it defines a term, gives an example, or
 restates another requirement it cites. If confirmed, the check could become a
 `spec-lint --changed-since` warning.
+
+**Promoted**: 2026-12-11 — corroborated by PR #5671 (#5222) and PR #5541 (#5224); captured in `notes/spec-authoring-rules.md` § "One Obligation per Requirement"; the leftover CLP-07-002 sentence is fixed.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

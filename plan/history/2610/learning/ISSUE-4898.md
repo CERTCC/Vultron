@@ -26,3 +26,6 @@ receiver behavior under MS-12-003. #4898 relabeled them.
 more `project` items that every implementation must obey. If they do, an audit
 of the `project` items that name a wire activity or a state-machine trigger
 is due.
+
+**Promoted**: 2026-12-11 — corroborated by PR #5498 (#4899, RSH-07-001/002 relabeled `project`→`protocol`); captured in `notes/spec-authoring-rules.md` § "A kind audit re-judges every item it reads"; the audit of `project`/`architecture` items is #7335.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.
