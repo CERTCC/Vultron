@@ -44,7 +44,7 @@ The European Union (EU) Cyber Resilience Act (CRA) crosswalk maps each provision
     - [Conclusions](../cra_crosswalk/conclusion.md) — What the comparison of the EU Cyber Resilience Act (CRA) with Vultron shows, and the issues that track each change Vultron could make.
     - [Concept Mapping](../cra_crosswalk/concept_mapping.md) — Each concept of the EU Cyber Resilience Act (CRA) that touches coordinated vulnerability disclosure, with its Vultron counterpart among roles, case states and messages, and the granularity of the match.
     - [Coverage Differences](../cra_crosswalk/coverage.md) — Concepts that the EU Cyber Resilience Act (CRA) has and Vultron does not, and concepts that Vultron has and the CRA does not.
-    - [EU CRA Profile](../cra_crosswalk/profile.md) — The EU Cyber Resilience Act (CRA) as a benchmark profile over Vultron's desiderata and timing measures: each entry's legal force, what it judges, what it assumes and its verdict, and the CRA obligations a case cannot show.
+    - [EU CRA Profile](../cra_crosswalk/profile.md) — The EU Cyber Resilience Act (CRA) as a benchmark profile over Vultron's desiderata and timing measures: for each CRA obligation, whether a Vultron case holds evidence that it was or was not met, what kind, and why not.
 - [SSVC Crosswalk](../ssvc_crosswalk.md) — A crosswalk of the Vultron Protocol against Stakeholder-Specific Vulnerability Categorization (SSVC).
 - [VINCE Field Mapping](../vince_crosswalk.md) — How each field the VINCE API serves maps onto a Vultron case ledger: its Vultron counterpart, the type of mapping, the time it takes, and what VINCE never exposes.
 <!-- markdownlint-enable MD007 -->

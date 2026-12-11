@@ -70,9 +70,12 @@ class EntryVerdict(BaseModel):
             no number for (CEH-11-010).
         needs: Each event the entry needs that no case holds.
         unlimited: Whether its sources set no number for its limit.
-        margin: The signed margin the verdict was read from; ``None`` when
-            no margin was read: no verdict, one decided by role or
-            condition alone, or a presence-by-close check's, read from the log.
+        margin: The signed margin the verdict was read from, or, for a
+            limit its sources set no number for, the interval the case
+            measured, which is evidence a reader can argue from with no
+            verdict; ``None`` when no margin was read: an entry needing an
+            event no case holds, one decided by role or condition alone, or
+            a presence-by-close check's, read from the log.
     """
 
     model_config = ConfigDict(frozen=True, extra="forbid")
@@ -202,16 +205,19 @@ def _judge(
     The role is read first: a rule of another role does not apply to the
     participant, whatever events it needs.  Then an entry gives no verdict
     when it needs an event no case holds (CEH-11-007) or its sources set
-    no number for its limit (CEH-11-010).
+    no number for its limit (CEH-11-010); the second still measures its
+    interval, as evidence with no verdict.
     """
     if entry.role not in held_roles(history, participant):
         return EntryVerdict(key=entry.key, verdict=Verdict.DOES_NOT_APPLY)
-    if entry.needs or entry.unlimited:
+    if entry.needs:
         return EntryVerdict(
             key=entry.key, needs=entry.needs, unlimited=entry.unlimited
         )
     unmet = _unmet_condition(history, entry, participant, unobservable)
     if unmet is not None:
+        if entry.unlimited:
+            return EntryVerdict(key=entry.key, unlimited=True)
         return EntryVerdict(key=entry.key, verdict=unmet)
     check = entry.check
     if isinstance(check, OrderingCheck):
@@ -243,6 +249,8 @@ def _judge(
             clock=check.clock,
             unobservable=unobservable,
         )
+        if entry.unlimited:
+            return EntryVerdict(key=entry.key, unlimited=True, margin=margin)
         verdict = limit_verdict(
             margin,
             check,

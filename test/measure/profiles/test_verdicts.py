@@ -481,25 +481,62 @@ def test_an_ordering_is_met_once_a_close_stops_its_second_event() -> None:
 
 @pytest.mark.spec("CEH-11-010")
 def test_a_limit_its_sources_set_no_number_for_gives_no_verdict() -> None:
-    """With no bound, the entry names its interval and gives no verdict,
-    whatever the case holds: the profile states no number its source does
-    not."""
+    """With no bound, the entry gives no verdict, whatever the case holds:
+    the profile states no number its source does not.  It still measures
+    the interval, as evidence a reader can argue from."""
     unlimited = _only("time-to-fix", check={"at_most": None})
-    for events in ((), (aware(1), fix(2)), (aware(1), fix(40))):
+    for events, length in (
+        ((aware(1), fix(2)), timedelta(hours=1)),
+        ((aware(1), fix(40)), timedelta(hours=39)),
+    ):
         found = evaluate_profile(
             unlimited, history(*events), VENDOR, as_of=at(50)
         ).verdict("time-to-fix")
-        assert (found.verdict, found.unlimited, found.margin) == (
-            None,
-            True,
-            None,
-        )
+        assert (found.verdict, found.unlimited) == (None, True)
+        assert found.margin is not None
+        assert found.margin.length == length
+    empty = evaluate_profile(unlimited, history(), VENDOR, as_of=at(50))
+    found = empty.verdict("time-to-fix")
+    assert (found.verdict, found.unlimited) == (None, True)
+    assert found.margin is not None
+    assert found.margin.form is MarginForm.NOT_SEEN
+    still_open = evaluate_profile(
+        unlimited, history(aware(1)), VENDOR, as_of=at(50)
+    ).verdict("time-to-fix")
+    assert (still_open.verdict, still_open.unlimited) == (None, True)
+    assert still_open.margin is not None
+    assert still_open.margin.form is MarginForm.AT_LEAST
+    assert still_open.margin.length == timedelta(hours=49)
     with pytest.raises(ValueError, match="no bound gives no verdict"):
         limit_verdict(
             DesideratumMargin(notation="n", form=MarginForm.NOT_SEEN),
             LimitCheck(start=EventKind.V, end=EventKind.F),
             start_cut_off=False,
         )
+
+
+@pytest.mark.spec("CEH-11-010")
+def test_a_limit_with_no_number_and_an_unmet_condition_measures_nothing() -> (
+    None
+):
+    """Before its condition is in the case, a no-number entry still gives
+    no verdict, and it measures no interval: the expectation does not yet
+    bear on the case."""
+    conditioned = _only(
+        "time-to-fix", check={"at_most": None}, conditions=["A"]
+    )
+    found = evaluate_profile(
+        conditioned, history(aware(1), fix(2)), VENDOR, as_of=at(50)
+    ).verdict("time-to-fix")
+    assert (found.verdict, found.unlimited, found.margin) == (None, True, None)
+    after = evaluate_profile(
+        conditioned,
+        history(aware(1), fix(2), attacks(3)),
+        VENDOR,
+        as_of=at(50),
+    ).verdict("time-to-fix")
+    assert after.margin is not None
+    assert after.margin.length == timedelta(hours=1)
 
 
 @pytest.mark.spec("CEH-11-003")

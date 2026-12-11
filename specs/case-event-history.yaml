@@ -3255,15 +3255,21 @@ groups:
     adr:
     - ADR-0239
     statement: >-
-      A limit entry whose sources set no number MUST give no verdict and say that
-      its source sets no time limit.
+      A limit entry whose sources set no number MUST give no verdict, say that
+      its source sets no time limit, and report the interval the case measured.
     rationale: >-
       A source can ask for an act "without delay" and set no number. Listing the
       rule keeps it in view, and the profile states no number its source does not,
-      so it never judges a case by a deadline it invented.
+      so it never judges a case by a deadline it invented. The measured interval
+      is still evidence: a reader argues from it whether the act was without
+      delay. An entry whose conditions are not yet in the case does not bear on
+      it, so it measures no interval.
     verification: >-
       `test/measure/profiles/test_verdicts.py::test_a_limit_its_sources_set_no_number_for_gives_no_verdict`
-      asserts a limit with no bound gives no verdict whatever the case holds, and
+      asserts a limit with no bound gives no verdict whatever the case holds and
+      reports the interval it measured,
+      `test/measure/profiles/test_verdicts.py::test_a_limit_with_no_number_and_an_unmet_condition_measures_nothing`
+      that it measures none before its conditions are in the case, and
       `test/measure/profiles/test_cra.py::test_an_obligation_with_no_time_limit_gives_no_verdict`
       that each CRA entry with no number gives none.
   - id: CEH-11-011
