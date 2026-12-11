@@ -3,6 +3,13 @@ title: "Zensical Migration: Implementation Plan"
 status: active
 kind: plan
 tracks:
+  - "#7385"   # engine-neutral templates, nav-omission check, warning parser
+  - "#7386"   # user-story table without table-cell includes
+  - "#7387"   # build footer and publish date without a hook
+  - "#7388"   # pilot: fragments and exec links on autorefs
+  - "#7389"   # the rest of the fragments and exec links
+  - "#7390"   # the engine switch
+  - "#7384"   # keep or drop the project and process requirement pages
   - "#5546"   # epic: the docs site builds on Zensical
 description: >
   How the docs site moves from MkDocs 1.x and Material for MkDocs to Zensical
@@ -47,9 +54,9 @@ extension of ours runs inside the engine. Spike evidence (Zensical 0.0.72 and
 
 | Mechanism today | On Zensical | Plan |
 |---|---|---|
-| `exec_page` hook | Not run; 429 callout blocks fail | Each callout block passes its page explicitly |
-| `full_page_links` hook | Not run | The `full.md` generator writes in-page links |
-| `build_version` hook | Not run | CI passes the footer values in environment variables |
+| `exec_page` hook | Not run; 429 callout blocks fail | Autorefs links, so a block needs no page; proved in the pilot |
+| `full_page_links` hook | Not run | Autorefs resolves to the closest anchor, in-page on `full.md`; proved in the pilot |
+| `build_version` hook | Not run | Footer and publish-date slots read the CI environment variables without a hook |
 | `anchor_ids` hook | Not needed: Zensical counts ids in raw HTML | Removed at the switch |
 | include-markdown | Shim ignores `start`, `end`, `heading-offset`; no link rewriting | Snippets syntax and autorefs links |
 | Table-cell includes (`user_stories/table.md`, 220) | Fatal | The generator writes the story text into the cell |
@@ -70,7 +77,11 @@ A fragment links to another page by an autorefs identifier, such as
 `[ADR-0088][adr-0088]`, not by a relative path. The link resolves from every
 page that includes the fragment, at any depth, on both engines. Exec-generated
 pages use the same form. A page that fragments link to needs a stable anchor
-id. Do not emit `.md` links from exec blocks: under MkDocs they return 404 (see
+id. A fragment rendered on more than one page, such as a body page and
+`full.md`, runs the same exec code on each, so a block cannot be told its page;
+autorefs' closest-anchor resolution (`resolve_closest`) keeps the link in-page
+where the target is on the same page. The pilot confirms Zensical honors it.
+Do not emit `.md` links from exec blocks: under MkDocs they return 404 (see
 the `source_href` docstring in `vultron/metadata/docs/requirement_catalog/`
 `links.py`). Do not use site-absolute paths: they break local builds.
 
@@ -87,8 +98,11 @@ renders at. A `start`/`end` pair becomes a Snippets section marker.
 
 1. Engine-neutral fixes: templates, nav-omission check, warning parser.
 2. User-story table writes its text inline.
-3. Hooks become generation-time work.
-4. Fragment and exec-link pilot (about 10%). It first checks whether Zensical
+3. The build footer and publish-date slots work without the `build_version`
+   hook.
+4. Fragment and exec-link pilot (about 10%), including one spec fragment
+   shared with `full.md`, to prove autorefs replaces `exec_page` and
+   `full_page_links`. It first checks whether Zensical
    now supports include-markdown options or a public Module API
    (zensical/backlog#74); if so, re-plan before converting.
 5. The rest of the fragments and exec links.
@@ -96,6 +110,6 @@ renders at. A `start`/`end` pair becomes a Snippets section marker.
    2027-05-05. It pins the version, changes CI, and amends every requirement
    that names MkDocs, `mkdocs build --strict` or include-markdown.
 
-An open question waits for the conversion: whether `reference/specs/project.md`
+An open question waits for the conversion (#7384): whether `reference/specs/project.md`
 and `process.md` (about 1.8 MB each, 582 of the dead links together with
 `architecture.md`) stay on the published site.
