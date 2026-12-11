@@ -16,13 +16,18 @@ tracks:
   - "#2682"
   - "#3796"
   - "#5416"
-  - "#6278"
   - "#5413"
   - "#5411"
   - "#5410"
-  - "#5407"
-  - "#3937"
   - "#3188"
+  - "#6977"
+  - "#7192"
+  - "#6679"
+  - "#7377"
+  - "#7379"
+  - "#7380"
+  - "#7381"
+  - "#5678"
   - "#7348"
   - "#7349"
   - "#7350"
@@ -34,10 +39,10 @@ tracks:
 description: >
   Draft. The year goal (Vultron piloted on CERT/CC's own case work and available
   for others to try) with its path revised for 2027, and the 2027Q1 objectives:
-  Measure a real case, CRA measures, Spec Draft 2, Interconnect research, plus the
-  Health budget. It also records the direction decisions from the 2027Q1 planning
-  session that the objectives rest on. It takes over from the 2026Q4 roadmap at the
-  quarter boundary.
+  Measure a real case, CRA measures, Spec Draft 2, Interconnect research and
+  Scenarios, plus the Health budget. It also records the direction decisions from
+  the 2027Q1 planning session that the objectives rest on. It takes over from the
+  2026Q4 roadmap at the quarter boundary.
 related_notes:
   - notes/planning-rules.md
   - notes/roadmap-2026q4.md
@@ -65,11 +70,11 @@ visible from here:
    prototype of a CVD measurement tool. First it reads a VINCE case reliably and
    gives VINCE users case advice. Next it may feed that advice back into VINCE. A
    Sentinel built on the same analysis may later observe an outside case, and
-   whether it can act back through a call-out is decided then.
+   whether it can influence the case back is decided then.
 3. **Interoperability across several systems.** VINCE is one target among several.
    Which others is open.
-4. **Native federation is the end state.** Bridges such as the case shadow tool show
-   what Vultron offers people who already run their own tracking systems.
+4. **Native federation is the end state.** Connectors to the systems people already
+   use, such as the case shadow tool's case readers, show what Vultron offers them.
 5. **The VINCE gateway** is a placeholder. It starts once the case shadow tool's
    advice is further along, and it may be the VINCE project's work, not Vultron's.
 6. Beyond the year: an independent second implementation.
@@ -78,10 +83,11 @@ visible from here:
 
 ### Measure a real case
 
-The case shadow tool's analysis holds up on real VINCE cases. Finish line:
+The case shadow tool's analysis holds up on real VINCE cases (milestone
+`2027Q1 · Measure a real case`). Finish line:
 
-- a checked set of real VINCE cases, each with a coverage number;
-- case advice marks, goal by goal, which judgments rest on inferred times;
+- a checked set of real VINCE cases, each with a coverage number (#7380);
+- case advice marks, goal by goal, which judgments rest on inferred times (#7381);
 - compound desiderata, which judge presence and order together (#7294), so a missing
   event earns credit only where that is right.
 
@@ -90,16 +96,18 @@ desiderata come out unknown on a VINCE case. A request to the VINCE project for
 more API data runs in parallel; this objective does not wait on it. Work on the
 measures counts toward this objective where its finish line needs it.
 
-Open, decided when the task starts: where the checked cases come from (sanitized
-production cases, cases cleared by id under ADR-0189, or both) and who checks each
-case reading.
+Epic #7377 holds the checked case set. Its first child, #7379, is decided when the
+task starts: where the checked cases come from (sanitized production cases, cases
+cleared by id under ADR-0189, or both) and who checks each case reading. #7309
+makes fewer rows of a VINCE case reading rest on inference.
 
 ### CRA measures
 
 The EU CRA Profile judges every entry it can. Finish line: #7293 closed, and a
 participant can record a report it sent to an authority as a claim (#7271), so the
 reporting deadlines can be judged. Sending the report through Vultron, for example
-by a call-out that also records it, comes later (#7268).
+by a call-out that also records it, comes later under the same Epic (#7268, in
+Next).
 
 A research spike on what ENISA's reporting platform accepts (#7352) prepares #7268.
 The CSAF TC work (#6865) continues as engagement, not as an objective.
@@ -107,17 +115,20 @@ The CSAF TC work (#6865) continues as engagement, not as an objective.
 ### Spec Draft 2
 
 Spec Draft 2 is tagged (#7348). Its plan is revisited early in the quarter (#7349):
-scope, finish rule, length (under 1,000 pages printed), organization, readability,
-and a check that no known contradiction among protocol requirements ships in it.
+scope, finish rule, length (under 1,000 pages printed), organization and
+readability. #7192 checks that no known contradiction among protocol requirements
+ships in it. The revisit decides whether #3188 and #5411 stay in scope. The Q4
+stretch Epics #6278, #3937 and #5407 moved to Later, and #5410 and #5413 to Health.
 Draft 2 describes these decided rules:
 
-- a participant builds its case only from the case ledger (#7197);
+- a participant builds its case only from the case ledger (#7197, under #6653);
 - two validly signed CASE_MANAGER entries at one ledger index are an incident: the
   participant stops applying the case, keeps both entries, logs at ERROR and raises
-  it to a human, and does not infer a recovery.
+  it to a human, and does not infer a recovery (recorded on #7140).
 
-The outside review targets Draft 2, in Q2. An earlier Draft 1 review is welcome; its
-findings go to whichever draft is open.
+The outside review targets Draft 2, in Q2. This changes the 2026Q4 plan, which put
+an outside review of Draft 1 first in 2027Q1. An earlier Draft 1 review is welcome;
+its findings go to whichever draft is open.
 
 ### Interconnect research
 
@@ -126,11 +137,20 @@ like. Finish line: a GHSA research spike (#7350: its APIs, and what coordinating
 with a GHSA user would look like), with any mapping recorded through the ontology
 (#7256).
 
+### Scenarios
+
+Scenarios show that the protocol handles common and uncommon CVD situations, show
+how the measures and desiderata play out in them, and serve as the protocol's
+integration tests. Finish line: the "Murphy's Law" scenario (#7355, under #1160)
+runs end to end, and its measures show in the case shadow tool. The embargo-ending
+scenarios (#5678) are next.
+
 ### Health (budget)
 
-Protocol-correctness bugs come first, such as #7196 (the CASE_MANAGER may ledger an
-act that could not happen) and #7292 (our sender builds what our receiver refuses).
-After them come #3796, then #5416.
+Protocol-correctness bugs come first: #5410 (holds #7196, the CASE_MANAGER may
+ledger an act that could not happen), #6977, #2682 (holds #7292, our sender builds
+what our receiver refuses) and #5413. After them come #3796, then #5416, and the
+small receive-side Epics #7332, #7200 and #7051.
 
 ## Direction Decisions These Objectives Rest On
 
@@ -144,17 +164,14 @@ After them come #3796, then #5416.
 - **A Case Actor is spawned per case** to hold the CASE_MANAGER role. The receiver's
   "create case" starts it from the case proposal. This is a deployment pattern, not
   a protocol change.
-- **Scenarios** demonstrate common and uncommon CVD situations, show how the
-  measures play out in them, and serve as the protocol's integration tests. They do
-  not wait for outside users. The first new one is a "Murphy's Law" case (#7355).
+- **Scenarios** do not wait for outside users; they are an objective of their own.
 
 ## Not in 2027Q1
 
 - Self-serve start: waits until the case shadow tool is worth trying.
 - #2959 (interface versioning): Later, until a second implementation or an outside
   peer exists; ADR-0175 holds one version before 1.0.
-- #6969, #6461 and #5295: Later, unless the "Measure a real case" finish line needs
-  them.
+- #5295 (self-serve): Later.
 - Lining Vultron's event names up with VINCE's measures (#7365): after the checked
   case set exists.
 
