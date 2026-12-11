@@ -54,11 +54,12 @@ from vultron.core.states.rm import (
     is_valid_rm_transition,
     rm_transition_trigger,
 )
-from vultron.measure.advice.options import (
+from vultron.measure.baselines import EventKind
+from vultron.measure.standing.defense import (
     DEFENSE_TRIGGER_EVENTS,
     DefenseTrigger,
+    defense_facts,
 )
-from vultron.measure.baselines import EventKind
 from vultron.measure.standing.options import CS_TRIGGERS
 
 
@@ -188,6 +189,16 @@ DEFENSE_OPTION_EVENTS: Mapping[str, EventKind] = MappingProxyType(
     }
 )
 
+#: Every defensive fact each defense option causes from no defense, by
+#: option name: its published fact and the available fact it makes true
+#: with it (CEH-12-008).
+DEFENSE_OPTION_CAUSES: Mapping[str, frozenset[EventKind]] = MappingProxyType(
+    {
+        _defense_option(trigger): defense_facts(trigger)
+        for trigger in DefenseTrigger
+    }
+)
+
 _PUBLICATIONS = (
     Actions.PUBLISH_VULNERABILITY,
     Actions.PUBLISH_FIX,
@@ -274,6 +285,7 @@ which is not an option of the protocol and does not carry over."""
 __all__ = [
     "ACTION_OPTIONS",
     "CS_OPTION_EVENTS",
+    "DEFENSE_OPTION_CAUSES",
     "DEFENSE_OPTION_EVENTS",
     "DETECTION_PUBLICATIONS",
     "MITIGATION_PUBLICATIONS",

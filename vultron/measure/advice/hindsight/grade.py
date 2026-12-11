@@ -12,8 +12,9 @@
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
 
 """Grading the step an entry took goal by goal: the entry's hindsight mark
-(#6672, #6888, ADR-0235), and a participant's own deliberate publication by
-whether the embargo in force bound it (ADR-0236).
+(#6672, #6888, ADR-0235), a participant's own deliberate publication by
+whether the embargo in force bound it (ADR-0236), and a published
+mitigation or detection by the option that publishes it (ADR-0228, #7328).
 """
 
 from __future__ import annotations
@@ -61,6 +62,7 @@ from vultron.measure.advice.hindsight.taken import (
     taken_option,
 )
 from vultron.measure.advice.options import is_chance_option
+from vultron.measure.baselines import EventKind
 from vultron.measure.history import (
     CaseEventHistory,
     CaseEventKind,
@@ -68,7 +70,9 @@ from vultron.measure.history import (
     ReachedState,
 )
 from vultron.measure.history.kinds import CONSENT_KINDS
+from vultron.measure.scoring import RECORDED_DEFENSE_EVENTS
 from vultron.measure.standing import (
+    DEFENSE_OPTION_FACTS,
     CasePoint,
     PECOption,
     ScoredOption,
@@ -320,6 +324,30 @@ def _consent_mark(
     )
 
 
+def recorded_defense_facts(
+    history: CaseEventHistory,
+) -> dict[int, frozenset[EventKind]]:
+    """The facts a published defense causes that each entry of *history*
+    records, by log index, as the joint model's optional events
+    (:data:`~vultron.measure.standing.DEFENSE_OPTION_FACTS`, CEH-04-029,
+    CEH-04-030, CEH-04-032, ADR-0228); an entry that records none is not
+    listed.
+
+    The history records each fact only at its first entry, so a later
+    publication of the same kind records none.  A published mitigation or
+    detection with no available one before it records both, the available
+    one implied by the publication.  A fix published is no option's fact,
+    so it is left out: an entry that records only it changes nothing a mark
+    grades.
+    """
+    found: dict[int, set[EventKind]] = {}
+    for event in history.events:
+        fact = RECORDED_DEFENSE_EVENTS.get(event.kind)
+        if fact is not None and fact in DEFENSE_OPTION_FACTS:
+            found.setdefault(event.log_index, set()).add(fact)
+    return {index: frozenset(facts) for index, facts in found.items()}
+
+
 def consent_entries(history: CaseEventHistory) -> frozenset[int]:
     """The log indices of the entries that change a participant's embargo
     consent: each caused an embargo invitation, a consent answer or a
@@ -342,6 +370,7 @@ def hindsight_mark(
     changes_consent: bool = False,
     answers: tuple[RecordedAnswer, ...] = (),
     publication: OwnPublication | None = None,
+    defenses: frozenset[EventKind] = frozenset(),
 ) -> NarrativeMark:
     """The hindsight mark of the entry at *log_index* (#6672, #6888,
     ADR-0235).
@@ -386,6 +415,14 @@ def hindsight_mark(
             options with no embargo in force (SHD-09-027 to SHD-09-030).
             A public exploit forcing the awareness still makes it chance
             (SHD-09-013).
+        defenses: The defensive facts the entry records, as a published
+            defense causes them (:func:`recorded_defense_facts`); a fix
+            published is none of them.  An entry that changes no other
+            state the advice weighs is graded by the published defense
+            that causes exactly these facts, the option of a participant
+            that holds the coordinator's controller, and is otherwise not
+            graded (SHD-09-032).  Publishing never makes the case public
+            (CEH-12-009), so it is never a public-state change.
 
     Raises:
         ValueError: *point_before* gives no joint point for a step that took
@@ -395,7 +432,7 @@ def hindsight_mark(
     def with_no_option(mark: HindsightMark, note: str) -> NarrativeMark:
         return NarrativeMark(log_index=log_index, mark=mark, note=note)
 
-    machine = first_changed(before, after)
+    machine = first_changed(before, after, defenses)
     if machine is None:
         if changes_consent:
             return _consent_mark(log_index, answers, actor, point_before)
@@ -438,6 +475,7 @@ def hindsight_mark(
         actor if graded_publication is None else graded_publication.publisher,
         ungraded_reason,
         own_only=graded_publication is not None,
+        defenses=defenses,
     )
     return _taken_mark(log_index, taken, point, chance)
 
@@ -448,5 +486,6 @@ __all__ = [
     "consent_entries",
     "hindsight_mark",
     "recorded_answers",
+    "recorded_defense_facts",
     "ungraded_reason",
 ]
