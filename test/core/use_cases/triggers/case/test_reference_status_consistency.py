@@ -85,6 +85,10 @@ _PRIVATE = CaseReferenceVisibility.PRIVATE
 _NOT_DISCLOSING = CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING
 _DISCLOSING = CaseReferenceVisibility.PUBLIC_DISCLOSING
 
+#: The actor that published each reference's resource (CM-05-030): a
+#: public mitigation or detection states one (CM-05-031).
+_PUBLISHER = "https://vendor.example/actors/vendor"
+
 #: The wording each missing state takes in a refusal's reason.
 _MISSING = {"P": "public awareness (P)", "X": "a public exploit (X)"}
 
@@ -160,6 +164,7 @@ def _trigger(
         OFFERER_ID,
         visibility=visibility,
         url=CaseReferenceLink(href="https://example.org/posts/w", rel=rel),
+        attributed_to=_PUBLISHER,
     )
 
 
@@ -172,6 +177,7 @@ def _reference(
         url=CaseReferenceLink(href="https://example.org/posts/w", rel=rel),
         visibility=visibility,
         context=CASE_ID,
+        attributed_to=_PUBLISHER,
     )
 
 

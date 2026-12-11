@@ -125,6 +125,13 @@ UNBOUND_PUBLISHER = (
 """Why a participant's own deliberate publication, during an embargo it had
 neither agreed to nor lapsed from, is chance (ADR-0236)."""
 
+NO_STATED_PUBLISHER = (
+    "The reference that publishes this mitigation or detection states no"
+    " publisher, so no participant's option names the step."
+)
+"""Why a first published mitigation or detection whose reference states no
+publisher is not graded: no publisher is inferred (CM-05-031, SHD-09-033)."""
+
 REGISTER_PROBLEM = (
     "The embargo register this entry leaves gives no EM state, so no EM"
     " option makes its change."
@@ -249,6 +256,7 @@ __all__ = [
     "NO_ADVISED_OPTION",
     "NO_KNOWN_PUBLISHER",
     "NO_STATE_CHANGE",
+    "NO_STATED_PUBLISHER",
     "REGISTER_PROBLEM",
     "UNBOUND_PUBLISHER",
     "VERDICT_MARKS",

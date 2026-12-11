@@ -13,7 +13,6 @@ tracks:
   - "#6932"   # a public-state claim comes with evidence; unsupported is declined
   - "#7281"   # the fix-first desiderata reward a case that ends sooner
   - "#7293"   # epic: a benchmark profile sets how strictly each rule reads events
-  - "#7331"   # a public reference states its publisher; replaces the offerer
   - "#6969"   # epic: the measures grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
@@ -58,7 +57,9 @@ events are built (#6909, CEH-12); four of them are contested (#7281). Case advic
 offers publishing a mitigation or a detection as an option, and the defensive
 action rules name the desiderata its fact serves (#6910, SHD-05-024). The
 standing lists both publications for the coordinator, and the hindsight marks
-grade the first of each kind (#7328, SHD-06-012, SHD-09-032).
+grade the first of each kind (#7328, SHD-06-012, SHD-09-032). A public
+mitigation or detection reference states its publisher, which the facts name and
+the measures credit (CM-05-030, CM-05-031, CEH-04-035).
 
 ## Rulings and Their Reasons
 
@@ -129,13 +130,12 @@ grade the first of each kind (#7328, SHD-06-012, SHD-09-032).
   one participant's act whose effect the facts state; a fact available only to
   the participants and a fix published follow from other acts (ADR-0228,
   SHD-05-024).
-- **A defensive fact names who offered its reference** (`offered_by`,
-  CEH-04-035): the sender of the accepted offer, or the reporter of the status
-  whose evidence was lifted. Reason: the completion goal counts a published
-  mitigation or detection for its publisher, and the ledger records who brought
-  a reference, not who wrote the resource; the fact still belongs to the case.
-  The offerer stands in for the publisher until #7331 makes a public reference
-  state its publisher.
+- **A defensive fact names the publisher its reference states** (`published_by`,
+  CEH-04-035), read from the reference's `attributedTo` (CM-05-030), which a
+  public `mitigation` or `signature` reference must state (CM-05-031). Reason:
+  the completion goal and the hindsight marks credit the publisher, and the
+  participant that offers a link is often not its publisher; a reference is
+  declarative, so no reader infers one (ADR-0228).
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

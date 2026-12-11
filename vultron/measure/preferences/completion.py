@@ -25,12 +25,13 @@ The completion events of a closer follow its roles at the close
 Every closer also has the exit of the embargo in force at its close, and
 the case's first published mitigation and first published detection when
 it published them: the history emits only the first of each
-(CEH-04-030).  The publisher of a defensive fact is the participant that
-brought its reference to the case
-(:attr:`~vultron.measure.history.CaseEvent.offered_by`, CEH-04-035).  A
-published fix is the case's: the history emits one per case, and the
-participant that offered its patch reference need not be the vendor whose
-fix it is, so it counts for every vendor.  Like every completion event, a
+(CEH-04-030).  The publisher of a defensive fact is the actor its
+reference states in ``attributedTo``
+(:attr:`~vultron.measure.history.CaseEvent.published_by`, CEH-04-035,
+CM-05-030), never the participant that offered the reference.  A
+published fix is the case's: the history emits one per case, and its patch
+reference states no vendor whose fix it is, so it counts for every
+vendor.  Like every completion event, a
 publication that never occurs breaks nothing (ADR-0229).  The
 Case Owner's close is not judged: nothing is recorded after a full close
 (CM-23-013), so it is a conformance ordering.  A participant whose only role
@@ -111,8 +112,8 @@ class Whose(StrEnum):
     """Whose events of a completion kind count.
 
     A participant-scoped kind is read for its participant; a published
-    mitigation or detection, for the participant that offered its
-    reference (:attr:`~vultron.measure.history.CaseEvent.offered_by`).  A
+    mitigation or detection, for the publisher its reference states
+    (:attr:`~vultron.measure.history.CaseEvent.published_by`).  A
     case event no participant owns counts for every closer that holds it.
     """
 
@@ -211,8 +212,8 @@ class CompletionBreak(BaseModel):
             vendor's fix ready, and, for the embargo exit, the recorded exit
             or the public-state event that ends the embargo.
         participant: The participant the event belongs to: for a
-            published mitigation or detection, the participant that offered
-            its reference, when the history names one.  ``None`` for the
+            published mitigation or detection, the publisher its reference
+            states (``published_by``, CEH-04-035), when it states one.  ``None`` for the
             case's public awareness, embargo exit and published fix.
     """
 
@@ -400,17 +401,19 @@ def _publication(
     """The case's first *fact*, when it counts for *closer*.
 
     A published fix is the case's: the history emits one per case, and its
-    patch's offerer need not be the vendor whose fix it is, so it counts for
+    patch reference states no vendor whose fix it is, so it counts for
     every closer holding it.  A published mitigation or detection is its
-    publisher's, the participant that offered its reference:
-    :attr:`Whose.OWN` counts it only for that participant, and one with no
-    known publisher is no closer's own.
+    publisher's, the actor its reference states (CEH-04-035):
+    :attr:`Whose.OWN` counts it only for that participant, and a publisher
+    outside the case is no closer's own.
     """
     event = reading.published.get(fact)
     if event is None:
         return
     publisher = (
-        None if kind is CompletionEventKind.FIX_PUBLISHED else event.offered_by
+        None
+        if kind is CompletionEventKind.FIX_PUBLISHED
+        else event.published_by
     )
     if whose is Whose.OWN and publisher != closer:
         return

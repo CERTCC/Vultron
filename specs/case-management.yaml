@@ -1371,6 +1371,56 @@ groups:
       and from a VINCE case, and assert each is `private`.
     adr:
     - ADR-0228
+  - id: CM-05-030
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A `CaseReference`'s `attributedTo`, when present, MUST name the actor that
+      published the resource the reference points at, as the reference's sender states
+      it, not the actor that offers the reference.
+    rationale: >-
+      The measures credit a published mitigation or detection to its publisher and
+      hold back that publisher's close (CEH-04-035, CEH-13-002). The one passing a
+      link along is often not its publisher: a reporter can offer its vendor's
+      workaround. A reference is declarative, so its publisher is stated, never read
+      from its offerer (ADR-0228). On a case the field names the Case Owner
+      (CM-02-008).
+    verification: >-
+      Tests marked `CM-05-030` run the reference offer trigger with a stated
+      publisher and assert the offered reference names it and not the offerer, and
+      that one stating none carries no `attributedTo`.
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
+  - id: CM-05-031
+    priority: MUST
+    kind: protocol
+    statement: >-
+      A `CaseReference` tagged `mitigation` or `signature` whose `visibility` is
+      `public_not_disclosing` or `public_disclosing` MUST state its publisher in
+      `attributedTo` (CM-05-030). Constructing one without it fails, wherever it is
+      built or parsed, and the reason names `attributedTo`.
+    rationale: >-
+      Its defensive facts credit its publisher (CEH-04-035), and the maintainer
+      asked that "we require the clarity to be present, not merely that it's 'if
+      absent, assume X'", checked at the sender "so it's an error at object creation
+      not just on receipt" (ADR-0228). A `private` reference publishes nothing
+      (CM-05-029), and a `patch` reference's fix counts for every vendor
+      (CEH-13-002), so neither needs one.
+    verification: >-
+      Tests marked `CM-05-031` construct a public `mitigation` and a public
+      `signature` reference with no `attributedTo` and assert each fails with the
+      reason; a `private` one and a public `patch` one construct. The reference offer
+      trigger answers such a body with 422 and the reason, and the CASE_MANAGER's
+      inbox refuses an offer carrying one at the parse edge.
+    relationships:
+    - rel_type: refines
+      spec_id: CM-05-030
+    adr:
+    - ADR-0228
+    stories:
+    - story_2022_069
 - id: CM-06
   title: Case Update Broadcast
   specs:
@@ -13332,12 +13382,12 @@ groups:
     kind: protocol
     statement: >-
       A participant's reference-offer trigger MUST NOT send a case reference that is
-      invalid (CM-34-015), nor one that implies a public state its own recorded
-      status does not assert. It refuses the request before anything is queued, as a
-      validation error. For an invalid reference the reason is the one construction
-      gives. Otherwise it names each missing state. The status asserts a state when
-      its most recent reported P/X/A value sets it, and a status asserting X asserts
-      P too.
+      invalid (CM-34-015, CM-05-031), nor one that implies a public state its own
+      recorded status does not assert. It refuses the request before anything is
+      queued, as a validation error. For an invalid reference the reason is the one
+      construction gives. Otherwise it names each missing state. The status asserts a
+      state when its most recent reported P/X/A value sets it, and a status asserting
+      X asserts P too.
     rationale: >-
       The CASE_MANAGER would refuse the offer whole (CM-34-017), so the trigger refuses
       it first (RSH-09). An invalid reference cannot be built at all, so no status
@@ -13364,6 +13414,8 @@ groups:
       spec_id: CM-34-003
     - rel_type: uses_definition
       spec_id: CM-34-015
+    - rel_type: uses_definition
+      spec_id: CM-05-031
   - id: CM-34-017
     priority: MUST
     kind: protocol

@@ -458,7 +458,7 @@ For embargo times, the measure connects the embargo register and the consent row
     An embargo proposal event names its proposer and carries the proposed end time and the proposer's ledger position (CEH-04-024, CEH-04-026).
     An embargo start event carries the end time of the embargo that started (CEH-04-027).
     Each mitigation, detection, or fix-published event names the case reference that it was read from (CEH-04-033).
-    It also names the participant that brought the reference to the case, when the ledger says: the sender of the reference offer that the CASE_MANAGER accepted, or the reporter of the status whose evidence held the reference (CEH-04-035).
+    It also names the publisher that the reference states in its `attributedTo` field, which a public mitigation or detection reference always states, and never the participant that offered the reference (CEH-04-035).
     A fix published at the entry that makes the case public names the earlier `patch` reference, and carries the data-gap labels of that adoption (CEH-03-012, CEH-03-014).
     A proposal that is rejected or canceled gives one rejection or cancellation event, which names the actor that rejected or canceled it (CEH-04-025).
     When only a later copy of the case shows the proposal closed, as in a merged ledger that lacks the step, the event names the actor that sent that copy instead.

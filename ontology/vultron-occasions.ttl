@@ -317,7 +317,7 @@ vultron:occasion-offer-case-participant-role a owl:NamedIndividual,
 vultron:occasion-offer-case-reference-to-case a owl:NamedIndividual,
         vultron:Occasion ;
     rdfs:label "Offer case reference to case" ;
-    rdfs:comment "Offers the act itself: an `Add` carrying the reference object, with its id, its `url` Link and its resource's `visibility`, and the case as the `Add`'s target." ;
+    rdfs:comment "Offers the act itself: an `Add` carrying the reference object, with its id, its `url` Link, its resource's `visibility` and, in `attributedTo`, the actor that published the resource, and the case as the `Add`'s target." ;
     vultron:occasionOf vultron:offer_case_reference_to_case .
 
 vultron:occasion-offer-product-to-participant a owl:NamedIndividual,

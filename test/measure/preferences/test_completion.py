@@ -20,6 +20,7 @@ import pytest
 
 from test.measure.history.builders import (
     REPORTER,
+    VENDOR,
     Ledger,
     add_reference,
     answer_reference_offer,
@@ -511,17 +512,17 @@ def test_an_implied_event_recorded_earlier_is_read_where_recorded() -> None:
 
 
 def _published(
-    index: int, kind: EventKind, offered_by: str | None = None
+    index: int, kind: EventKind, published_by: str | None = None
 ) -> CaseEvent:
-    """A defensive fact read from an admitted reference, which
-    *offered_by* brought to the case."""
+    """A defensive fact read from an admitted reference whose resource
+    *published_by* published, as the reference states (CEH-04-035)."""
     return CaseEvent(
         kind=kind,
         semantic_type=MessageSemantics.ADD_CASE_REFERENCE_TO_CASE,
         log_index=index,
         committed_at=_START + timedelta(seconds=index),
         reference_id=f"urn:uuid:ref-{index}",
-        offered_by=offered_by,
+        published_by=published_by,
     )
 
 
@@ -539,12 +540,10 @@ def test_a_vendor_close_before_its_fix_is_published_breaks_the_goal() -> None:
 
 
 @pytest.mark.spec("CEH-13-002")
-def test_a_published_fix_is_the_vendors_whoever_offered_its_reference() -> (
-    None
-):
-    """The history emits one published fix per case, and its patch's offerer
-    need not be the vendor, so a reporter's link to the patch counts for the
-    vendor."""
+def test_a_published_fix_is_the_vendors_whoever_its_reference_names() -> None:
+    """The history emits one published fix per case, and its patch
+    reference names no vendor whose fix it is, so a patch whose reference
+    names the reporter still counts for the vendor."""
     history = _history(
         *_vendor_to_fix(),
         _event(5, CSEvent.P),
@@ -665,24 +664,36 @@ def test_a_publication_before_the_close_breaks_nothing() -> None:
 
 
 @pytest.mark.spec("CEH-13-002", "CEH-04-035")
-def test_a_close_waits_for_the_mitigation_its_closer_offered_in_the_ledger() -> (
+def test_a_close_waits_for_the_mitigation_its_closer_published_in_the_ledger() -> (
     None
 ):
-    """From the ledger: the reporter closes, then its offer of a public
-    mitigation is accepted and added, so its close is broken by its own
-    publication."""
+    """From the ledger: a vendor publishes a workaround and a reporter
+    offers a reference to it.  The vendor and the reporter close first, so
+    the publication comes after both closes; it holds back the vendor's
+    close, the publisher the reference states, and not the reporter's, the
+    participant that offered it."""
     ledger = Ledger()
     ledger.standard_genesis()
     ledger.add_status(REPORTER, status("reporter-c", REPORTER, "CLOSED"))
+    ledger.add_status(
+        VENDOR,
+        status("vendor-c", VENDOR, "CLOSED", roles=("VENDOR",)),
+    )
     reference = case_reference(
-        "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
+        "urn:uuid:ref-m",
+        "mitigation",
+        visibility="public_not_disclosing",
+        publisher=VENDOR,
     )
     offer = offer_reference(ledger, REPORTER, reference)
     answer_reference_offer(ledger, offer, admit=True)
     add_reference(ledger, reference)
+    history = ledger.history()
 
-    breaks = _judged(ledger.history(), REPORTER).breaks
-
-    assert (_C.MITIGATION_PUBLISHED, REPORTER) in [
-        (b.kind, b.participant) for b in breaks
+    vendor = [(b.kind, b.participant) for b in _judged(history, VENDOR).breaks]
+    reporter = [
+        (b.kind, b.participant) for b in _judged(history, REPORTER).breaks
     ]
+
+    assert (_C.MITIGATION_PUBLISHED, VENDOR) in vendor
+    assert _C.MITIGATION_PUBLISHED not in [kind for kind, _ in reporter]

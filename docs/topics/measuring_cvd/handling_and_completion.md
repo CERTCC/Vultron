@@ -130,11 +130,13 @@ A participant that holds several roles takes the union of their sets, so a vendo
 | Any participant | the first published mitigation and detection, when it published them, the embargo exit |
 
 A published fix is the case's first public fix for a vul that is public.
-The history records one for the case, and the participant that offered its patch reference need not be the Vendor whose fix it is, so it counts for every Vendor.
+The history records one for the case, and its patch reference does not say which Vendor's fix it is, so it counts for every Vendor.
 A mitigation or a detection can come from any participant, so it counts for the participant that published it.
 The history records only the first published mitigation and the first published detection in the case, so those are the ones a close is judged against.
-The publisher is the participant that brought the reference to the case: the sender of the reference offer that the CASE_MANAGER accepted, or the reporter of the status whose evidence held the reference.
-A mitigation or detection that the CASE_MANAGER added on its own has no publisher, and only a Coordinator waits for it.
+The publisher is the actor that the reference states in its `attributedTo` field, not the participant that offered the reference.
+For example, a Vendor publishes a workaround on its website and a Reporter offers a reference to it: the Vendor's close waits for the publication, and the Reporter's does not.
+A public reference tagged `mitigation` or `signature` must state its publisher (CM-05-031), so the measures never guess one.
+A publisher that is not a participant is no closer's own, so only a Coordinator waits for that publication.
 Like every completion event, a publication counts only when the history contains it, so a mitigation that was never needed breaks nothing.
 
 The embargo exit is the end of the embargo in force at the close.

@@ -85,7 +85,8 @@ def offer_case_reference_to_case() -> as_Offer:
     The ``Add`` carries the reference object, its id and its ``url`` Link,
     not the bare Link.  The patch is ``public_not_disclosing``: it is
     public, and no adversary could reproduce the vul from it in short order
-    (CM-05-022).
+    (CM-05-022).  Its ``attributedTo`` names the vendor that published it
+    (CM-05-030).
     """
     _case = case()
     reference = as_CaseReference(
@@ -97,6 +98,7 @@ def offer_case_reference_to_case() -> as_Offer:
         name="Vendor patch",
         visibility=CaseReferenceVisibility.PUBLIC_NOT_DISCLOSING,
         context=_case.id_,
+        attributed_to=vendor().id_,
         **_example_stamp(),
     )
     return offer_case_reference_to_case_activity(

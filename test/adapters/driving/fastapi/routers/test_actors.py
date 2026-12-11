@@ -304,6 +304,34 @@ def test_post_offer_of_an_ambiguous_case_reference_returns_422(
     assert "drop the 'exploit' tag" in resp.text
 
 
+@pytest.mark.spec("CM-05-031")
+@pytest.mark.parametrize("tag", ["mitigation", "signature"])
+def test_post_offer_of_a_public_defense_with_no_publisher_returns_422(
+    client_actors: TestClient, created_actors: list[Any], tag: str
+) -> None:
+    """A public mitigation or detection reference that states no publisher
+    fails to parse at the inbox edge: the delivery is answered 422 with the
+    reason, and no inbox run starts."""
+    actor = created_actors[0]
+    payload = offer_case_reference_to_case().model_dump(
+        mode="json", by_alias=True, exclude_none=True
+    )
+    payload["actor"] = actor.id_
+    payload["object"]["actor"] = actor.id_
+    reference = payload["object"]["object"]
+    reference["url"]["rel"] = [CVE_REFERENCE_TAG_RELS[tag]]
+    reference.pop("attributedTo", None)
+    assert reference["visibility"] == "public_not_disclosing"
+
+    resp = client_actors.post(
+        _inbox_path(actor.id_), json=signed_body(payload)
+    )
+
+    assert resp.status_code == status.HTTP_422_UNPROCESSABLE_CONTENT, resp.text
+    assert "states no publisher" in resp.text
+    assert "attributedTo" in resp.text
+
+
 @pytest.mark.spec("CLP-15-010")
 def test_post_untimed_case_status_to_actor_inbox_returns_422(
     client_actors: TestClient, created_actors: list[Any]

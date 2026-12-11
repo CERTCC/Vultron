@@ -22,7 +22,6 @@ from __future__ import annotations
 from collections.abc import Callable
 from typing import NamedTuple
 
-from vultron.core.states.participant_embargo_consent import PEC_Trigger
 from vultron.measure.advice.hindsight.beaten import (
     JudgedPoint,
     judged_point,
@@ -42,6 +41,7 @@ from vultron.measure.advice.hindsight.mark import (
     NO_ADVICE,
     NO_ADVISED_OPTION,
     NO_STATE_CHANGE,
+    NO_STATED_PUBLISHER,
     REGISTER_PROBLEM,
     UNBOUND_PUBLISHER,
     VERDICT_MARKS,
@@ -55,6 +55,11 @@ from vultron.measure.advice.hindsight.publisher import (
     OwnPublication,
     PublisherStanding,
 )
+from vultron.measure.advice.hindsight.recorded import (
+    PUBLISHED_DEFENSE_FACTS,
+    RecordedAnswer,
+    credited_to,
+)
 from vultron.measure.advice.hindsight.taken import (
     Machine,
     first_changed,
@@ -64,15 +69,9 @@ from vultron.measure.advice.hindsight.taken import (
 from vultron.measure.advice.options import is_chance_option
 from vultron.measure.baselines import EventKind
 from vultron.measure.history import (
-    CaseEventHistory,
-    CaseEventKind,
-    EventKind as HistoryKind,
     ReachedState,
 )
-from vultron.measure.history.kinds import CONSENT_KINDS
-from vultron.measure.scoring import RECORDED_DEFENSE_EVENTS
 from vultron.measure.standing import (
-    DEFENSE_OPTION_FACTS,
     CasePoint,
     PECOption,
     ScoredOption,
@@ -238,37 +237,6 @@ def _publication_rule(
     return None, publication
 
 
-class RecordedAnswer(NamedTuple):
-    """A participant's answer to an embargo Invite, as an entry records it:
-    whose row, for which embargo, and whether it agreed or declined."""
-
-    participant: str
-    embargo_id: str
-    trigger: PEC_Trigger
-
-
-#: The consent events that record an answer, and the answer each is.
-_ANSWER_TRIGGERS: dict[CaseEventKind, PEC_Trigger] = {
-    HistoryKind.CONSENT_AGREED: PEC_Trigger.AGREE,
-    HistoryKind.CONSENT_DECLINED: PEC_Trigger.DECLINE,
-}
-
-
-def recorded_answers(
-    history: CaseEventHistory, log_index: int
-) -> tuple[RecordedAnswer, ...]:
-    """Each consent answer the entry at *log_index* records, in history
-    order (CEH-04-008)."""
-    return tuple(
-        RecordedAnswer(event.participant, event.embargo_id, trigger)
-        for event in history.events
-        if event.log_index == log_index
-        and (trigger := _ANSWER_TRIGGERS.get(event.kind)) is not None
-        and event.participant is not None
-        and event.embargo_id is not None
-    )
-
-
 def _open_answer(
     answers: tuple[RecordedAnswer, ...],
     actor: str | None,
@@ -324,39 +292,40 @@ def _consent_mark(
     )
 
 
-def recorded_defense_facts(
-    history: CaseEventHistory,
-) -> dict[int, frozenset[EventKind]]:
-    """The facts a published defense causes that each entry of *history*
-    records, by log index, as the joint model's optional events
-    (:data:`~vultron.measure.standing.DEFENSE_OPTION_FACTS`, CEH-04-029,
-    CEH-04-030, CEH-04-032, ADR-0228); an entry that records none is not
-    listed.
-
-    The history records each fact only at its first entry, so a later
-    publication of the same kind records none.  A published mitigation or
-    detection with no available one before it records both, the available
-    one implied by the publication.  A fix published is no option's fact,
-    so it is left out: an entry that records only it changes nothing a mark
-    grades.
-    """
-    found: dict[int, set[EventKind]] = {}
-    for event in history.events:
-        fact = RECORDED_DEFENSE_EVENTS.get(event.kind)
-        if fact is not None and fact in DEFENSE_OPTION_FACTS:
-            found.setdefault(event.log_index, set()).add(fact)
-    return {index: frozenset(facts) for index, facts in found.items()}
-
-
-def consent_entries(history: CaseEventHistory) -> frozenset[int]:
-    """The log indices of the entries that change a participant's embargo
-    consent: each caused an embargo invitation, a consent answer or a
-    timed-out invitation in *history* (CEH-04-008, CEH-04-017)."""
-    return frozenset(
-        event.log_index
-        for event in history.events
-        if event.kind in CONSENT_KINDS
+def _defense_mark(
+    log_index: int,
+    point: PointBefore,
+    before: ReachedState,
+    after: ReachedState,
+    defenses: frozenset[EventKind],
+    publisher: str | None,
+) -> NarrativeMark:
+    """The mark of a recorded publication of a mitigation or a detection,
+    credited to the *publisher* its reference states, never to the entry's
+    acting actor; a publication whose reference states none is not graded
+    (SHD-09-032, SHD-09-033, CEH-04-035).
+    Publishing never makes the case public (CEH-12-009), so it is no
+    chance."""
+    if publisher is None and defenses & PUBLISHED_DEFENSE_FACTS:
+        return NarrativeMark(
+            log_index=log_index,
+            mark=HindsightMark.NOT_GRADED,
+            note=NO_STATED_PUBLISHER,
+        )
+    taken = taken_option(
+        point.options,
+        before,
+        after,
+        publisher,
+        ungraded_reason,
+        defenses=defenses,
     )
+    credited = (
+        None
+        if taken is None or publisher is None
+        else credited_to(taken, publisher)
+    )
+    return _taken_mark(log_index, credited, point, chance=False)
 
 
 def hindsight_mark(
@@ -371,6 +340,7 @@ def hindsight_mark(
     answers: tuple[RecordedAnswer, ...] = (),
     publication: OwnPublication | None = None,
     defenses: frozenset[EventKind] = frozenset(),
+    defense_publisher: str | None = None,
 ) -> NarrativeMark:
     """The hindsight mark of the entry at *log_index* (#6672, #6888,
     ADR-0235).
@@ -419,10 +389,15 @@ def hindsight_mark(
             defense causes them (:func:`recorded_defense_facts`); a fix
             published is none of them.  An entry that changes no other
             state the advice weighs is graded by the published defense
-            that causes exactly these facts, the option of a participant
-            that holds the coordinator's controller, and is otherwise not
-            graded (SHD-09-032).  Publishing never makes the case public
+            that causes exactly these facts, and is otherwise not graded
+            (SHD-09-032).  Publishing never makes the case public
             (CEH-12-009), so it is never a public-state change.
+        defense_publisher: The publisher the reference of the entry's
+            published mitigation or detection states
+            (:func:`~.recorded.recorded_defense_publishers`, CEH-04-035).  A
+            graded publication is credited to it, never to the entry's
+            acting actor (SHD-09-032); with none stated, it is not graded
+            (SHD-09-033).
 
     Raises:
         ValueError: *point_before* gives no joint point for a step that took
@@ -466,6 +441,10 @@ def hindsight_mark(
         )
     if machine is Machine.EMBARGO and reached_em(after) is None:
         return with_no_option(HindsightMark.NOT_GRADED, REGISTER_PROBLEM)
+    if machine is Machine.DEFENSE:
+        return _defense_mark(
+            log_index, point, before, after, defenses, defense_publisher
+        )
     # A deliberate publication is named only by its publisher's own option
     # (ADR-0236).
     taken = taken_option(
@@ -482,10 +461,6 @@ def hindsight_mark(
 
 __all__ = [
     "PointBefore",
-    "RecordedAnswer",
-    "consent_entries",
     "hindsight_mark",
-    "recorded_answers",
-    "recorded_defense_facts",
     "ungraded_reason",
 ]

@@ -95,7 +95,6 @@ from vultron.measure.history.model import (
     UnreadableEntry,
 )
 from vultron.measure.history.observing import ObservationKeeper, read_bases
-from vultron.measure.history.offerers import ReferenceOfferers
 from vultron.measure.history.reached import ReachedState
 from vultron.measure.history.register import RebuiltRegister
 from vultron.measure.history.reports import SignalReportKeeper
@@ -164,8 +163,6 @@ class _Deriver:
     observed: ObservationKeeper = field(default_factory=ObservationKeeper)
     #: The defensive facts reached (ADR-0228).
     defense: DefensiveFacts = field(default_factory=DefensiveFacts)
-    #: Who brought each case reference to the case (CEH-04-035).
-    offerers: ReferenceOfferers = field(default_factory=ReferenceOfferers)
 
     # -- one entry -----------------------------------------------------
 
@@ -406,18 +403,12 @@ class _Deriver:
 
     def _on_reference_added(self, context: _Entry, reference: object) -> None:
         """An admitted case reference: the defensive facts it records
-        (CEH-04-029 to CEH-04-032), each naming who offered it."""
-        offerer = self.offerers.of(
-            reference, self.observed.observations, self.case_managers
-        )
-        events, problems = self.defense.reference(context, reference, offerer)
+        (CEH-04-029 to CEH-04-032), each naming the publisher it states
+        (CEH-04-035)."""
+        events, problems = self.defense.reference(context, reference)
         for problem in problems:
             self._unreadable(context.log_index, problem)
         self.events.extend(events)
-
-    def _on_offer_accepted(self, context: _Entry, offer: object) -> None:
-        """A reference offer accepted: keep its sender (CEH-04-035)."""
-        self.offerers.accept(offer)
 
     def _on_stub_accept(self, context: _Entry, invite: object) -> None:
         invitee = case_invitee(invite) or context.actor
@@ -982,7 +973,6 @@ _ACT_HANDLERS: dict[MessageSemantics, _Handler] = {
     MessageSemantics.REJECT_INVITE_TO_EMBARGO_ON_CASE: _Deriver._on_embargo_reply,
     MessageSemantics.CLOSE_CASE: _Deriver._on_close,
     MessageSemantics.ADD_CASE_REFERENCE_TO_CASE: _Deriver._on_reference_added,
-    MessageSemantics.ACCEPT_CASE_REFERENCE_OFFER: _Deriver._on_offer_accepted,
 }
 
 

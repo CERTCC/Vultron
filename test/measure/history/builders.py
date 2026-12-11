@@ -541,10 +541,13 @@ def case_reference(
     *tags: str,
     visibility: str = "private",
     href: str | None = None,
+    publisher: str | None = None,
 ) -> dict[str, Any]:
     """A ``CaseReference`` whose Link carries each CVE tag in *tags* as its
-    ``rel`` (ADR-0187) and states *visibility* (CM-05-022)."""
+    ``rel`` (ADR-0187), states *visibility* (CM-05-022) and, when given,
+    the actor that published it in ``attributedTo`` (CM-05-030)."""
     return {
+        **({} if publisher is None else {"attributedTo": publisher}),
         "id": reference_id,
         "type": "CaseReference",
         "url": {

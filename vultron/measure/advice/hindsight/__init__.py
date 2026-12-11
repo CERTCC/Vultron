@@ -27,8 +27,9 @@ it agreed to was in force: **bad**, whatever the options open (ADR-0236).
 A participant's own answer to an embargo Invite open before its entry, an
 entry that changes only that consent row, is graded goal by goal like any
 other open option (#6677).  So is the first published mitigation or
-detection an entry records: it is the coordinator's option that publishes
-it (ADR-0228, #7328), and it never makes the case public.  A later
+detection an entry records: it is graded as the option that publishes it,
+credited to the publisher its reference states (ADR-0228, #7328, #7331),
+and it never makes the case public.  A later
 publication of the same kind records no fact, so it changes no state and
 grades nothing.
 
@@ -99,6 +100,9 @@ here:
   (:func:`own_publication`).
 * :mod:`~vultron.measure.advice.hindsight.beaten` — the step graded goal
   by goal: beaten or not beaten (:func:`point_goals`).
+* :mod:`~vultron.measure.advice.hindsight.recorded` — what the history
+  records that a mark reads: consent answers, and a published mitigation
+  or detection with the publisher its reference states (:func:`credited_to`).
 * :mod:`~vultron.measure.advice.hindsight.grade` — the mark itself
   (:func:`hindsight_mark`).
 """
@@ -119,11 +123,7 @@ from vultron.measure.advice.hindsight.chance import (
 )
 from vultron.measure.advice.hindsight.grade import (
     PointBefore,
-    RecordedAnswer,
-    consent_entries,
     hindsight_mark,
-    recorded_answers,
-    recorded_defense_facts,
     ungraded_reason,
 )
 from vultron.measure.advice.hindsight.mark import (
@@ -137,6 +137,7 @@ from vultron.measure.advice.hindsight.mark import (
     NO_ADVISED_OPTION,
     NO_KNOWN_PUBLISHER,
     NO_STATE_CHANGE,
+    NO_STATED_PUBLISHER,
     REGISTER_PROBLEM,
     UNBOUND_PUBLISHER,
     VERDICT_MARKS,
@@ -149,6 +150,14 @@ from vultron.measure.advice.hindsight.publisher import (
     OwnPublication,
     PublisherStanding,
     own_publication,
+)
+from vultron.measure.advice.hindsight.recorded import (
+    RecordedAnswer,
+    consent_entries,
+    credited_to,
+    recorded_answers,
+    recorded_defense_facts,
+    recorded_defense_publishers,
 )
 from vultron.measure.advice.hindsight.taken import (
     PUBLIC_EVENTS,
@@ -194,7 +203,9 @@ __all__ = [
     "owns_state",
     "point_goals",
     "recorded_answers",
+    "credited_to",
     "recorded_defense_facts",
+    "recorded_defense_publishers",
     "register_trigger",
     "step_goals",
     "taken_option",

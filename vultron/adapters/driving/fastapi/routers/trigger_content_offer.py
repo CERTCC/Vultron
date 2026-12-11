@@ -284,13 +284,17 @@ def trigger_add_product_status(
         "proposed reference with its id, its url Link and its resource's "
         "visibility, addressed to the case's CASE_MANAGER alone (CM-34-003, "
         "PCR-08-001).  The body states ``visibility``: ``private``, "
-        "``public_not_disclosing`` or ``public_disclosing``.  The CASE_MANAGER"
-        " admits or declines it.  Returns 422 and queues nothing when the "
-        "body states no valid ``visibility`` (CM-05-023), when the actor is "
-        "not an active participant of the case (CM-34-009), or when the "
-        "reference is invalid, such as one ``public_not_disclosing`` and "
-        "tagged ``exploit`` (CM-34-015), or implies a public state the "
-        "actor's own status does not assert (CM-34-016)."
+        "``public_not_disclosing`` or ``public_disclosing``, and in "
+        "``attributed_to`` the actor that published the resource, which a "
+        "public ``mitigation`` or ``signature`` reference must state "
+        "(CM-05-030, CM-05-031).  The CASE_MANAGER admits or declines it.  "
+        "Returns 422 and queues nothing when the body states no valid "
+        "``visibility`` (CM-05-023), when the actor is not an active "
+        "participant of the case (CM-34-009), or when the reference is "
+        "invalid, such as one ``public_not_disclosing`` and tagged "
+        "``exploit`` (CM-34-015) or a public mitigation stating no "
+        "publisher (CM-05-031), or implies a public state the actor's own "
+        "status does not assert (CM-34-016)."
     ),
     operation_id="actors_trigger_offer_case_reference_to_case",
     response_model=ActivityResult,
@@ -315,6 +319,7 @@ def trigger_offer_case_reference_to_case(
             url=body.url,
             name=body.name,
             visibility=body.visibility,
+            attributed_to=body.attributed_to,
         ),
         dispatcher=dispatcher,
         dl=actor_dl,

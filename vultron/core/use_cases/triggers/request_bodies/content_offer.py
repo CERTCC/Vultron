@@ -93,14 +93,18 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
     """Request body for the offer-case-reference-to-case trigger.
 
     The reference the participant proposes: its ``url`` Link (``href``, and
-    optionally ``name``, ``mediaType`` and ``rel``), an optional ``name``
-    and the resource's ``visibility`` (CM-05-005, CM-05-022, CM-34-003).  The
-    ``href`` may be the id of a Note of the case (CM-05-027).
+    optionally ``name``, ``mediaType`` and ``rel``), an optional ``name``,
+    the resource's ``visibility`` and the actor that published the resource,
+    ``attributed_to`` (CM-05-005, CM-05-022, CM-05-030, CM-34-003).  The
+    ``href`` may be the id of a Note of the case (CM-05-027).  A public
+    ``mitigation`` or ``signature`` reference must state its publisher,
+    and the offerer is never read in its place (CM-05-031).
     """
 
     url: CaseReferenceLink
     name: NonEmptyString | None = None
     visibility: CaseReferenceVisibility
+    attributed_to: NonEmptyString | None = None
 
     @property
     def offered_fields(self) -> dict[str, object]:
@@ -109,6 +113,7 @@ class OfferCaseReferenceToCaseRequest(CaseTriggerRequest):
             "url": self.url,
             "name": self.name,
             "visibility": self.visibility,
+            "attributed_to": self.attributed_to,
         }
 
 

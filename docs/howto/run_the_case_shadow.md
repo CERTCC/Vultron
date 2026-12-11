@@ -259,8 +259,10 @@ That entry is graded as a participant's publication.
 A public exploit always makes the public aware, so the entry where the public becomes aware after a public exploit, or together with one, is 🎲, whatever any participant states.
 A later publication changes no state, so it is ➖ neutral.
 
-The entry that records the case's first published mitigation or detection is graded like any other step, by the Case Owner's or Case Manager's option that publishes it.
-Crediting the coordinator is a stopgap until a reference states its publisher, as [#7331](https://github.com/CERTCC/Vultron/issues/7331){:target="_blank"} plans.
+The entry that records the case's first published mitigation or detection is graded like any other step, by the option that publishes it.
+The line names the publisher that the reference states, such as the Vendor that published a workaround, even when the Case Owner or Case Manager is the one that lists the option in the case advice.
+A publication is the same step whoever makes it, so its grade does not depend on who the publisher is.
+An entry whose reference states no publisher is 🔘 not graded, and its note says so.
 Publishing a mitigation or a detection never makes the case public.
 A later publication of the same kind records no new fact, so it is ➖ neutral too.
 

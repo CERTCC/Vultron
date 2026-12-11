@@ -227,8 +227,12 @@ class BuildOfferedItemNode(BuildOfferedRecordNode):
 class BuildOfferedReferenceNode(BuildOfferedRecordNode):
     """Build the new case reference a participant offers (CM-34-003).
 
-    An ambiguous reference fails to construct, so the build refuses it
-    with the reason :class:`CaseReference` gives (CM-34-015).  One that
+    The reference's ``attributedTo`` is the publisher the request states,
+    or none, never this actor: the offerer is not the publisher
+    (CM-05-030).  An ambiguous reference, or a public mitigation or
+    detection that states no publisher, fails to construct, so the build
+    refuses it with the reason :class:`CaseReference` gives (CM-34-015,
+    CM-05-031).  One that
     implies a public state this actor's own status, as its replica records
     it, does not assert is refused too: the CASE_MANAGER would refuse it
     whole (CM-34-016, CM-34-017).  The reason names each missing state
@@ -243,10 +247,17 @@ class BuildOfferedReferenceNode(BuildOfferedRecordNode):
     ) -> CaseReference:
         assert self.datalayer is not None
         assert self.actor_id is not None
+        # The request states the publisher (CM-05-030); the authored
+        # ``attributed_to`` would name the offerer in its place.
+        authored = {
+            k: v
+            for k, v in self._authored(case, at).items()
+            if k != "attributed_to"
+        }
         reference = validated_offered_record(
             CaseReference,
             "case reference is not valid",
-            {**fields, **self._authored(case, at)},
+            {**fields, **authored},
         )
         reason = reference_status_conflict(
             reference,
