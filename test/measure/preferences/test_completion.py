@@ -18,6 +18,15 @@ from typing import Any
 
 import pytest
 
+from test.measure.history.builders import (
+    REPORTER,
+    Ledger,
+    add_reference,
+    answer_reference_offer,
+    case_reference,
+    offer_reference,
+    status,
+)
 from vultron.core.models.events.base import MessageSemantics
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.measure.history import (
@@ -597,6 +606,7 @@ def test_a_published_mitigation_or_detection_is_its_publishers(
     assert _broken_by(other, closer) == []
 
 
+@pytest.mark.spec("CEH-13-002")
 def test_a_publication_with_no_known_publisher_is_no_closers_own() -> None:
     history = _history(
         _closed(2, _REPORTER), _published(3, _K.MITIGATION_PUBLISHED)
@@ -631,6 +641,7 @@ def test_only_a_vendor_and_a_coordinator_wait_for_the_published_fix() -> None:
     assert _broken_by(history, _REPORTER) == []
 
 
+@pytest.mark.spec("CEH-13-002")
 def test_a_coordinators_own_publication_is_held_once() -> None:
     """A Coordinator waits for every participant's mitigation, its own
     among them, so its set holds the kind once."""
@@ -644,9 +655,34 @@ def test_a_coordinators_own_publication_is_held_once() -> None:
     assert _broken_by(history, _COORDINATOR) == [_C.MITIGATION_PUBLISHED]
 
 
+@pytest.mark.spec("CEH-13-002")
 def test_a_publication_before_the_close_breaks_nothing() -> None:
     history = _history(
         _published(1, _K.MITIGATION_PUBLISHED, _VENDOR),
         _closed(2, _VENDOR),
     )
     assert _broken_by(history, _VENDOR) == []
+
+
+@pytest.mark.spec("CEH-13-002", "CEH-04-035")
+def test_a_close_waits_for_the_mitigation_its_closer_offered_in_the_ledger() -> (
+    None
+):
+    """From the ledger: the reporter closes, then its offer of a public
+    mitigation is accepted and added, so its close is broken by its own
+    publication."""
+    ledger = Ledger()
+    ledger.standard_genesis()
+    ledger.add_status(REPORTER, status("reporter-c", REPORTER, "CLOSED"))
+    reference = case_reference(
+        "urn:uuid:ref-m", "mitigation", visibility="public_not_disclosing"
+    )
+    offer = offer_reference(ledger, REPORTER, reference)
+    answer_reference_offer(ledger, offer, admit=True)
+    add_reference(ledger, reference)
+
+    breaks = _judged(ledger.history(), REPORTER).breaks
+
+    assert (_C.MITIGATION_PUBLISHED, REPORTER) in [
+        (b.kind, b.participant) for b in breaks
+    ]

@@ -155,7 +155,8 @@ CLOSURES_NOTE = (
     " implies (a fix implies its vendor's awareness), count, so an event"
     " that never came breaks nothing.  A published mitigation or detection"
     " is a completion event of the participant that offered it to the"
-    " case.  The Case Owner's close and that of a"
+    " case, and a vendor also waits for the case's published fix,"
+    " whoever offered it.  The Case Owner's close and that of a"
     " participant who is only the case manager are not judged: theirs is"
     " the full case close, and nothing is recorded after it."
 )

@@ -1386,7 +1386,10 @@ groups:
       `test/measure/history/test_defense.py::test_a_defensive_fact_names_the_sender_of_the_accepted_offer`,
       `test/measure/history/test_defense.py::test_a_lifted_evidence_reference_names_the_status_reporter`,
       `test/measure/history/test_defense.py::test_a_reference_the_case_manager_adds_itself_names_no_offerer`,
-      `test/measure/history/test_defense.py::test_a_fix_published_at_public_awareness_names_the_patchs_offerer`
+      `test/measure/history/test_defense.py::test_a_fix_published_at_public_awareness_names_the_patchs_offerer`,
+      `test/measure/history/test_defense.py::test_a_patch_added_once_the_case_is_public_names_its_offerer`,
+      `test/measure/history/test_defense.py::test_an_accepted_offer_outranks_the_status_that_held_its_reference`,
+      `test/measure/history/test_defense.py::test_the_latest_accepted_offer_of_a_reference_names_its_offerer`
       and
       `test/measure/history/test_defense.py::test_only_a_defensive_fact_names_who_offered_its_reference`.
     relationships:
@@ -3645,7 +3648,9 @@ groups:
       `test/measure/preferences/test_completion.py::test_a_published_mitigation_or_detection_is_its_publishers`
       and
       `test/measure/preferences/test_completion.py::test_a_coordinator_waits_for_every_publication_in_the_case`
-      assert the publication events.
+      assert the publication events, and
+      `test/measure/preferences/test_completion.py::test_a_close_waits_for_the_mitigation_its_closer_offered_in_the_ledger`
+      reads one from a ledger.
     relationships:
     - rel_type: refines
       spec_id: CEH-13-001

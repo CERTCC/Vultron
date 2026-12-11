@@ -723,3 +723,74 @@ def test_evidence_the_case_manager_relays_names_no_offerer() -> None:
     (published,) = ledger.history().of_kind(EventKind.DETECTION_PUBLISHED)
 
     assert published.offered_by is None
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_an_accepted_offer_outranks_the_status_that_held_its_reference() -> (
+    None
+):
+    """A participant's status evidence held the reference, but another
+    participant's offer of it was accepted: the offer's sender brought it."""
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-both", "mitigation", visibility="public_disclosing"
+    )
+    reported = {
+        "signal": "P",
+        "madePublicBy": "SENDER",
+        "evidence": [reference],
+    }
+    ledger.add_status(
+        VENDOR,
+        status(
+            "vendor-P",
+            VENDOR,
+            "ACCEPTED",
+            vf="Vf",
+            roles=("VENDOR",),
+            case_status=case_status("vendor-cs-P", "Pxa", bases=[reported]),
+        ),
+    )
+    offer = offer_reference(ledger, REPORTER, reference)
+    answer_reference_offer(ledger, offer, admit=True)
+    add_reference(ledger, reference)
+
+    (published,) = ledger.history().of_kind(EventKind.MITIGATION_PUBLISHED)
+
+    assert published.offered_by == REPORTER
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_the_latest_accepted_offer_of_a_reference_names_its_offerer() -> None:
+    ledger = _ledger()
+    reference = case_reference(
+        "urn:uuid:ref-twice", "mitigation", visibility="public_not_disclosing"
+    )
+    first = offer_reference(ledger, REPORTER, reference)
+    answer_reference_offer(ledger, first, admit=True)
+    second = offer_reference(ledger, VENDOR, reference)
+    answer_reference_offer(ledger, second, admit=True)
+    add_reference(ledger, reference)
+
+    (published,) = ledger.history().of_kind(EventKind.MITIGATION_PUBLISHED)
+
+    assert published.offered_by == VENDOR
+
+
+@pytest.mark.spec("CEH-04-035")
+def test_a_patch_added_once_the_case_is_public_names_its_offerer() -> None:
+    """The fix published is emitted at the patch's own ``Add`` when the case
+    is already public, and names that patch's offerer."""
+    ledger = _ledger()
+    publish(ledger, "Pxa")
+    reference = case_reference(
+        "urn:uuid:ref-late-patch", "patch", visibility="public_not_disclosing"
+    )
+    offer = offer_reference(ledger, VENDOR, reference)
+    answer_reference_offer(ledger, offer, admit=True)
+    add_reference(ledger, reference)
+
+    (fix,) = ledger.history().of_kind(EventKind.FIX_PUBLISHED)
+
+    assert fix.offered_by == VENDOR
+    assert fix.reference_id == "urn:uuid:ref-late-patch"
