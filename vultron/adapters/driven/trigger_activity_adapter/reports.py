@@ -40,9 +40,9 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
 
 from ._base import (
     _create_and_seal,
+    _read_as_wire,
     _seal,
     _stamped,
-    _to_wire,
 )
 
 logger = logging.getLogger(__name__)
@@ -68,13 +68,13 @@ class _ReportsMixin:
         *proposed_embargo_id* names the Reporter's stored ``EmbargoEvent`` for
         the report; the factory carries it as ``proposedEmbargo`` and refuses
         one whose ``context`` is not the report (EP-04-009).  A name that
-        resolves to nothing raises ``VultronNotFoundError``: the use case
-        stored the event a moment ago, so its absence is a fault, not a
+        resolves to nothing raises ``VultronOwnRecordMissingError``: the use
+        case stored the event a moment ago, so its absence is a fault, not a
         proposal to drop quietly.
         """
-        report = _to_wire(self._dl.read(report_id), as_VulnerabilityReport)
+        report = _read_as_wire(self._dl, report_id, as_VulnerabilityReport)
         proposed_embargo = (
-            _to_wire(self._dl.read(proposed_embargo_id), as_EmbargoEvent)
+            _read_as_wire(self._dl, proposed_embargo_id, as_EmbargoEvent)
             if proposed_embargo_id is not None
             else None
         )

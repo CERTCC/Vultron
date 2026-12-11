@@ -778,7 +778,7 @@ def _stored_names(target: ast.AST) -> set[str]:
 def hands_on(call: ast.Call, parameter: str, slots: frozenset[Slot]) -> bool:
     """Whether *call* passes *parameter*, as a bare name, into one of *slots*.
 
-    Only the bare name counts: ``_to_wire(self._dl.read(p))`` hands the
+    Only the bare name counts: ``from_core(self._dl.read(p))`` hands the
     callee a value derived from ``p``, and whatever the callee then refuses
     is that value, not the caller's input.  Positions after a ``*args``
     splat cannot be counted, so they are not read.

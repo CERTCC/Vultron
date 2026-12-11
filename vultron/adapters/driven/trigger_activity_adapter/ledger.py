@@ -78,7 +78,7 @@ from vultron.wire.as2.vocab.objects.vulnerability_report import (
     as_VulnerabilityReport,
 )
 
-from ._base import _case_for_wire, _held_body, _seal_record, _to_wire
+from ._base import _case_for_wire, _held_body, _read_as_wire, _seal_record
 
 logger = logging.getLogger(__name__)
 
@@ -149,7 +149,7 @@ class _LedgerRecordsMixin:
         stored copy re-dumped (SIG-01-004, ADR-0222).
         """
         report = object_as_received(
-            _to_wire(self._dl.read(report_id), as_VulnerabilityReport),
+            _read_as_wire(self._dl, report_id, as_VulnerabilityReport),
             _held_body(self._dl, in_reply_to),
             ("object",),
         )

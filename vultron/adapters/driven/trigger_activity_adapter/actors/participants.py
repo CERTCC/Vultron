@@ -402,10 +402,7 @@ class _ParticipantsMixin:
         target=<participant>/statuses)``."""
         raw = self._dl.read(status_id)
         if raw is None:
-            raise VultronOwnRecordMissingError(
-                "ParticipantStatus",
-                f"status '{status_id}' not found",
-            )
+            raise VultronOwnRecordMissingError("ParticipantStatus", status_id)
         # No conversion step: ``as_ParticipantStatus`` *is* ``ParticipantStatus``
         # (ARCH-25-003, ADR-0099), so the object read from the DataLayer is already the
         # class the activity slot wants.  This previously called

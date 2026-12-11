@@ -1059,11 +1059,10 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
     def test_a_report_the_store_lacks_fails_the_announce(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
-        case = self._case_naming(
-            dl, ["https://example.org/reports/not-in-this-store"]
-        )
+        missing = "https://example.org/reports/not-in-this-store"
+        case = self._case_naming(dl, [missing])
 
-        with pytest.raises(VultronOwnRecordMissingError):
+        with pytest.raises(VultronOwnRecordMissingError) as raised:
             adapter.announce_vulnerability_case(
                 case_id=case.id_,
                 actor=_ACTOR,
@@ -1073,6 +1072,10 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
                 at=authored_at(),
             )
 
+        # The error names the report the store lacks (EH-04-001, #7122).
+        assert raised.value.resource_type == "VulnerabilityReport"
+        assert raised.value.resource_id == missing
+        assert f"'{missing}'" in str(raised.value)
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("AKM-02-004")

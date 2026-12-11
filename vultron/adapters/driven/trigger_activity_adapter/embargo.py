@@ -42,7 +42,7 @@ from vultron.wire.as2.vocab.objects.embargo_event import as_EmbargoEvent
 from ._base import (
     _create_and_seal,
     _delegation,
-    _to_wire,
+    _read_as_wire,
 )
 
 logger = logging.getLogger(__name__)
@@ -99,7 +99,7 @@ class _EmbargoMixin:
         ``min_rsvp_window`` floor the factory validates it against, measured
         from *at*, the Invite's ``published`` (EP-07-002, EP-07-006).
         """
-        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
+        embargo = _read_as_wire(self._dl, embargo_id, as_EmbargoEvent)
         optional: dict[str, Any] = _delegation(attributed_to, in_reply_to)
         optional.update(
             (key, value)
@@ -307,7 +307,7 @@ class _EmbargoMixin:
         case, so the snapshot the CASE_MANAGER commits carries the case URI
         there (VM-08-003, #4085).
         """
-        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
+        embargo = _read_as_wire(self._dl, embargo_id, as_EmbargoEvent)
         activity = activate_embargo_activity(
             embargo=embargo,
             in_reply_to=self._proposers_invite_id(proposal_id),
@@ -333,7 +333,7 @@ class _EmbargoMixin:
         ``inReplyTo`` and ``context`` as for :meth:`activate_embargo`
         (ADR-0199).
         """
-        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
+        embargo = _read_as_wire(self._dl, embargo_id, as_EmbargoEvent)
         activity = reject_embargo_proposal_activity(
             embargo=embargo,
             in_reply_to=self._proposers_invite_id(proposal_id),
@@ -359,7 +359,7 @@ class _EmbargoMixin:
         case is the activity's ``context``, which is also where the snapshot
         the CASE_MANAGER commits carries the case URI (VM-08-003).
         """
-        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
+        embargo = _read_as_wire(self._dl, embargo_id, as_EmbargoEvent)
         activity = withdraw_from_embargo_activity(
             embargo=embargo,
             context=case_id,
@@ -414,7 +414,7 @@ class _EmbargoMixin:
         ``context`` names the case, so the snapshot the CASE_MANAGER commits
         carries the case URI there (VM-08-003, #4085).
         """
-        embargo = _to_wire(self._dl.read(embargo_id), as_EmbargoEvent)
+        embargo = _read_as_wire(self._dl, embargo_id, as_EmbargoEvent)
         activity = terminate_embargo_activity(
             embargo=embargo,
             termination=termination,
