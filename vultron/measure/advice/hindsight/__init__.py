@@ -79,9 +79,9 @@ and grades nothing.
 
 An entry is one step, so it gets one mark.  When it changes several machines,
 the first machine in this order decides: the public state, a fix path, the
-embargo, report management, the defensive facts.  A case-state event drives the others, as a
-publication ends an embargo, never the reverse.  Only an option of that machine
-is the step: a change no single option makes, such as report management
+embargo, report management, the defensive facts.  A case-state event drives
+the others, as a publication ends an embargo, never the reverse.  Only an
+option of that machine is the step: a change no single option makes, such as report management
 passing two states in one entry, grades nothing, and is never passed over
 for a later machine's change.
 

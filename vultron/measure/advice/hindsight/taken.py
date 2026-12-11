@@ -164,8 +164,11 @@ class Machine(IntEnum):
     EMBARGO = 2
     REPORT = 3
     DEFENSE = 4
-    """The case's defensive facts: a mitigation or a detection made
-    available or published, or a fix published (ADR-0228)."""
+    """The facts a published defense causes: a mitigation or a detection
+    made available or published (ADR-0228,
+    :data:`~vultron.measure.standing.DEFENSE_OPTION_FACTS`).  A fix
+    published is no option's fact, so it is not read here, and an entry
+    that records only it changes nothing graded."""
     CONSENT = 5
     """A participant's embargo consent: an entry that changes only this is
     graded by the recorded answer, never by :func:`first_changed`."""

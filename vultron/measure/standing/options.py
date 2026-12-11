@@ -363,6 +363,13 @@ DEFENSE_TRIGGER_AVAILABLE: Mapping[DefenseTrigger, EventKind] = (
     )
 )
 
+DEFENSE_OPTION_FACTS: frozenset[EventKind] = frozenset(
+    {*DEFENSE_TRIGGER_EVENTS.values(), *DEFENSE_TRIGGER_AVAILABLE.values()}
+)
+"""Every defensive fact a :class:`DefenseOption` causes: a mitigation or a
+detection made available or published.  A fix published is no option's
+fact (ADR-0228)."""
+
 COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
     {CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER}
 )

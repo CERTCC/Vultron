@@ -34,6 +34,7 @@ from vultron.core.states.cs import (
 from vultron.core.states.cs_invariants import CSEvent
 from vultron.core.states.em import EM, EM_TRANSITIONS
 from vultron.core.states.rm import RM, rm_transition_rows
+from vultron.measure.baselines import Availability
 from vultron.measure.ledger import UNNAMED_ACTOR
 from vultron.measure.sequences import (
     UnprojectableParticipant,
@@ -194,7 +195,11 @@ def test_an_unobservable_public_event_reads_as_unknown_on_its_map() -> None:
     assert _possible(pxa.dot) == ["Pxa", "PxA"]
     assert pxa.caption.endswith("❔ Attacks Observed unknown")
     case = CaseStanding(
-        em=EM.NONE, pxa=CS_pxa.Pxa, unobservable=frozenset({CSEvent.A})
+        em=EM.NONE,
+        pxa=CS_pxa.Pxa,
+        unobservable=frozenset({CSEvent.A}),
+        mitigation=Availability.NONE,
+        detection=Availability.NONE,
     )
     _, from_case = minimap.case_minimaps(case)
     assert from_case == pxa
@@ -257,7 +262,12 @@ def test_each_minimap_reads_its_state_in_words() -> None:
 
 
 def test_the_case_minimaps_are_its_em_and_public_state() -> None:
-    case = CaseStanding(em=EM.ACTIVE, pxa=CS_pxa.Pxa)
+    case = CaseStanding(
+        em=EM.ACTIVE,
+        pxa=CS_pxa.Pxa,
+        mitigation=Availability.NONE,
+        detection=Availability.NONE,
+    )
     em, pxa = minimap.case_minimaps(case)
     assert _current(em.dot) == ["ACTIVE"]
     assert _current(pxa.dot) == ["Pxa"]
@@ -270,7 +280,12 @@ def _unscored(participant: str) -> ParticipantStanding:
     return ParticipantStanding(
         participant=participant,
         rm=RM.RECEIVED,
-        case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
+        case=CaseStanding(
+            em=EM.NONE,
+            pxa=CS_pxa.pxa,
+            mitigation=Availability.NONE,
+            detection=Availability.NONE,
+        ),
         unscored=UnprojectableParticipant(
             participant=participant,
             reason=UnprojectableReason.NO_CASE_STATE_EVENTS,

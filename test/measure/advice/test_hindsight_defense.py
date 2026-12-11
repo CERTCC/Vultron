@@ -39,6 +39,7 @@ from test.measure.history.builders import (
     Ledger,
     add_reference,
     case_reference,
+    publish,
     seat_vendor,
     status,
 )
@@ -49,6 +50,7 @@ from vultron.measure.advice.hindsight import (
     NO_ADVISED_OPTION,
     NO_STATE_CHANGE,
     VERDICT_MARKS,
+    no_step,
     recorded_defense_facts,
 )
 from vultron.measure.advice.hindsight.taken import (
@@ -58,7 +60,7 @@ from vultron.measure.advice.hindsight.taken import (
 )
 from vultron.measure.advice.options import OFFERED_DEFENSE_EVENTS
 from vultron.measure.baselines import Availability, EventKind
-from vultron.measure.history import ReachedState
+from vultron.measure.history import EventKind as HistoryKind, ReachedState
 from vultron.measure.standing import (
     DefenseOption,
     DefenseTrigger,
@@ -257,7 +259,7 @@ def test_a_repeat_publication_grades_nothing(
     ledger = _vendor_case()
     _publish(ledger, trigger, 1)
     again = _publish(ledger, trigger, 2)
-    assert recorded_defense_facts(ledger.history(), again) == frozenset()
+    assert again not in recorded_defense_facts(ledger.history())
     line = _marks(ledger, tmp_path)[again]
     assert (line.mark, line.note, line.option) == (
         HindsightMark.NEUTRAL,
@@ -297,7 +299,7 @@ def test_the_defensive_facts_decide_only_after_every_other_machine() -> None:
     """A defensive fact recorded with a public-state change leaves the
     public state to decide; alone, the defensive facts decide."""
     before, after = ReachedState(), ReachedState(pxa=CS_pxa.Pxa)
-    facts = frozenset({K.FIX_PUBLISHED})
+    facts = frozenset({K.MITIGATION_PUBLISHED})
     assert first_changed(before, after, facts) is Machine.PUBLIC
     assert first_changed(before, before, facts) is Machine.DEFENSE
     assert first_changed(before, before) is None
@@ -338,3 +340,72 @@ def test_a_publication_the_joint_model_no_longer_holds_is_unscored() -> None:
     scored = scored_option(prefix, numbers, stale)
     assert scored.changes is None
     assert scored.unscored is not None
+
+
+@pytest.mark.spec("SHD-09-032")
+def test_a_publication_from_available_is_graded_by_that_option(
+    tmp_path: Path,
+) -> None:
+    """A mitigation already available to the participants, then published:
+    the step is the option that publishes it from available."""
+    ledger = _vendor_case()
+    add_reference(ledger, case_reference("urn:uuid:ref-m", "mitigation"))
+    at = _publish(ledger, MITIGATION)
+    assert recorded_defense_facts(ledger.history())[at] == {
+        K.MITIGATION_PUBLISHED
+    }
+    line = _marks(ledger, tmp_path)[at]
+    assert line.mark in set(VERDICT_MARKS.values())
+    assert line.option == DefenseOption(
+        participant=CM, trigger=MITIGATION, source=Availability.AVAILABLE
+    )
+
+
+@pytest.mark.spec("SHD-09-018")
+def test_a_publication_in_an_ephemeral_state_is_listed_unscored(
+    tmp_path: Path,
+) -> None:
+    """In pX the next event must be P (CSB-17-012), so the joint model
+    offers no published defense: the option stays listed with the reason,
+    and a publication there is not graded, saying why."""
+    ledger = _vendor_case()
+    publish(ledger, "pXa")
+    record = _record(ledger)
+    listed = [s for s in record.options if isinstance(s.option, DefenseOption)]
+    assert listed
+    assert all(s.changes is None and s.unscored for s in listed)
+    at = _publish(ledger, MITIGATION)
+    line = _marks(ledger, tmp_path)[at]
+    (own,) = [
+        s
+        for s in listed
+        if s.option.participant == CM and s.option.trigger is MITIGATION
+    ]
+    assert own.unscored is not None
+    assert (line.mark, line.note, line.option) == (
+        HindsightMark.NOT_GRADED,
+        no_step(own.unscored),
+        own.option,
+    )
+
+
+@pytest.mark.spec("SHD-09-010")
+def test_a_fix_published_alone_changes_nothing_graded(tmp_path: Path) -> None:
+    """A public patch after P records fix published, which is no option's
+    fact, so its entry is neutral, as before any defense was graded."""
+    ledger = _vendor_case()
+    ledger.add_status(VENDOR, status("v-F", VENDOR, "ACCEPTED", vf="VF"))
+    publish(ledger, "Pxa")
+    at = add_reference(
+        ledger,
+        case_reference(
+            "urn:uuid:ref-p", "patch", visibility="public_not_disclosing"
+        ),
+    )
+    history = ledger.history()
+    assert [
+        e.log_index for e in history.of_kind(HistoryKind.FIX_PUBLISHED)
+    ] == [at]
+    assert at not in recorded_defense_facts(history)
+    line = _marks(ledger, tmp_path)[at]
+    assert (line.mark, line.note) == (HindsightMark.NEUTRAL, NO_STATE_CHANGE)

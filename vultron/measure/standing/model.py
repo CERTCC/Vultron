@@ -103,6 +103,7 @@ class CaseStanding(BaseModel):
             every event, as the Vultron ledger does.
         mitigation: How far a mitigation has come in the case, as its
             history records it (ADR-0228): none, available, or published.
+            Required, as the EM state is: a reading always states it.
         detection: How far a detection has come in the case, likewise.
     """
 
@@ -111,8 +112,8 @@ class CaseStanding(BaseModel):
     em: EM
     pxa: PxaName
     unobservable: frozenset[CSEvent] = frozenset()
-    mitigation: Availability = Availability.NONE
-    detection: Availability = Availability.NONE
+    mitigation: Availability
+    detection: Availability
 
 
 class ParticipantStanding(BaseModel):

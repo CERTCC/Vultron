@@ -83,6 +83,7 @@ def narrative_marks(
     reached = [ReachedState(), *steps]
     unobservable = reading.unobservable_events
     consent = consent_entries(history)
+    defenses = recorded_defense_facts(history)
     marks: list[NarrativeMark] = []
     for count, row in enumerate(ledger.rows):
         before, after = reached[count], reached[count + 1]
@@ -101,7 +102,7 @@ def narrative_marks(
                 publication=own_publication(history, row.log_index)
                 if made_public(before, after)
                 else None,
-                defenses=recorded_defense_facts(history, row.log_index),
+                defenses=defenses.get(row.log_index, frozenset()),
             )
         )
     return tuple(marks)

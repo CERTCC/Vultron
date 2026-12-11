@@ -143,6 +143,7 @@ _MARKDOWN_NAME_PAGE = """
 from vultron.core.states.cs import CS_pxa
 from vultron.core.states.em import EM
 from vultron.core.states.rm import RM
+from vultron.measure.baselines import Availability
 from vultron.measure.sequences import (
     UnprojectableParticipant,
     UnprojectableReason,
@@ -156,7 +157,12 @@ _show_participant_minimaps(
         ParticipantStanding(
             participant=VENDOR,
             rm=RM.RECEIVED,
-            case=CaseStanding(em=EM.NONE, pxa=CS_pxa.pxa),
+            case=CaseStanding(
+                em=EM.NONE,
+                pxa=CS_pxa.pxa,
+                mitigation=Availability.NONE,
+                detection=Availability.NONE,
+            ),
             unscored=UnprojectableParticipant(
                 participant=VENDOR,
                 reason=UnprojectableReason.NO_CASE_STATE_EVENTS,

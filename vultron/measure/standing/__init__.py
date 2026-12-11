@@ -85,6 +85,7 @@ from vultron.measure.standing.model import (
 from vultron.measure.standing.options import (
     ANSWER_TRIGGERS,
     COORDINATOR_ROLES,
+    DEFENSE_OPTION_FACTS,
     DEFENSE_TRIGGER_EVENTS,
     AllowedOption,
     CSOption,
@@ -118,6 +119,7 @@ from vultron.measure.standing.recorded import (
 __all__ = [
     "ANSWER_TRIGGERS",
     "COORDINATOR_ROLES",
+    "DEFENSE_OPTION_FACTS",
     "DEFENSE_TRIGGER_EVENTS",
     "DefenseOption",
     "DefenseTrigger",

@@ -37,8 +37,9 @@ else (:func:`case_prefix`).
 An option is scored by the joint step it names (:func:`joint_step`): the step
 whose event the option's event or report-management option is, for an EM
 option the step to the option's EM state, and for a published defense the
-step that causes its fact (:func:`defense_step`).  An embargo end is an own-terms exit
-once every vendor has its fix ready, and an ``OTHER`` exit before that.  A
+step that causes its fact (:func:`defense_step`).  An embargo end is an
+own-terms exit once every vendor has its fix ready, and an ``OTHER`` exit
+before that.  A
 option by a participant that is not a vendor, an EM option that keeps the EM
 state, and an option the joint model does not allow from here name no joint
 step, and :class:`NoJointStep` says which.
