@@ -135,7 +135,7 @@ A mitigation or a detection can come from any participant, so it counts for the 
 The history records only the first published mitigation and the first published detection in the case, so those are the ones a close is judged against.
 The publisher is the actor that the reference states in its `attributedTo` field, not the participant that offered the reference.
 For example, a Vendor publishes a workaround on its website and a Reporter offers a reference to it: the Vendor's close waits for the publication, and the Reporter's does not.
-A public reference tagged `mitigation` or `signature` must state its publisher, so the measures never guess one.
+A public reference tagged `mitigation` or `signature` must state its publisher (CM-05-031), so the measures never guess one.
 A publisher that is not a participant is no closer's own, so only a Coordinator waits for that publication.
 Like every completion event, a publication counts only when the history contains it, so a mitigation that was never needed breaks nothing.
 
