@@ -1055,11 +1055,8 @@ groups:
       The reviewer reports a FAIL when either answer is no
       (`.agents/skills/pr-triage`). The existence
       of a named path is enforced by MS-15-001, of a named test by MS-10-010, and of a
-      protocol requirement's marker in a named test by MS-10-011. A `protocol` or
-      `foundation` clause that names a test directory and no test module is a spec-lint
-      hard error: `TestDirectoryOnlyClauses` in
-      `test/metadata/specs/test_verification_refs.py` checks that such a clause fails
-      `lint()`, and that one naming a test module passes.
+      protocol requirement's marker in a named test by MS-10-011, and a `protocol` or
+      `foundation` clause that names only a test directory is refused by MS-10-043.
     relationships:
     - rel_type: refines
       spec_id: MS-10-003
@@ -1115,6 +1112,33 @@ groups:
       other than the one named, and node paths;
       `test/metadata/specs/test_real_specs.py::test_real_specs_lint_no_hard_errors`
       holds the live corpus to none.
+    relationships:
+    - rel_type: verifies
+      spec_id: MS-10-009
+    tags:
+    - documentation
+    - tooling
+  - id: MS-10-043
+    priority: MUST
+    kind: process
+    note: >-
+      Retires when the migration owner table of MS-10-035 is empty, in the same
+      change that removes its check; MS-10-030 replaces it (ADR-0237).
+    statement: >-
+      spec-lint MUST report as a hard error each `verification:` clause of a
+      `protocol` or `foundation` requirement that names a test directory and no test
+      module.
+    rationale: >-
+      A directory holds many tests, so a clause that names one points at no check a
+      reader can open, and MS-10-011 cannot ask whether a named test carries the
+      marker. Only the two implementer kinds are held to it, the kinds MS-10-011
+      holds. A named test module counts whether or not it exists yet, because whether
+      it exists is MS-15-001's finding, so a spec written before its test still
+      passes this check.
+    verification: >-
+      `test/metadata/specs/test_verification_refs.py::TestDirectoryOnlyClauses`
+      checks that a clause naming only a test directory fails `lint()`, and that one
+      naming a test module passes.
     relationships:
     - rel_type: verifies
       spec_id: MS-10-009

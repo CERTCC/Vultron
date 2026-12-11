@@ -1255,10 +1255,11 @@ groups:
     kind: protocol
     statement: >-
       The CASE_MANAGER MUST commit at most one `CaseLedgerEntry` for each logical state
-      change. It never commits both an admitted participant assertion and an entry of
-      its own for the same change. An act and the state transitions the CASE_MANAGER
-      records as its consequence are different facts, not the same state change. For
-      example, the `close_case` entry records a received Leave (CM-23-021). The status
+      change. An admitted participant assertion and an entry of the CASE_MANAGER's own
+      for the same change are two entries for one change. An act and the state
+      transitions the CASE_MANAGER records as its consequence are different facts, not
+      the same state change. For example, the `close_case` entry records a received
+      Leave (CM-23-021). The status
       entries after it record the RM transitions the Leave caused (CM-23-022).
     rationale: >-
       A replica applies each entry. Two entries for one change make it apply the change

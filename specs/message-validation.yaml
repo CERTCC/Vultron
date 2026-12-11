@@ -322,14 +322,24 @@ groups:
   - id: MV-05-001
     priority: MUST
     kind: foundation
-    statement: The system MUST validate that ID and reference fields contain valid URIs
+    statement: >-
+      A receiver MUST refuse a received or fetched body whose `id`, Link `href` or
+      reference property holds a string that is not a URI. A reference property is
+      one that ActivityStreams gives a range admitting both an object and a Link.
     rationale: >-
       ActivityStreams 2.0 gives every `id` and every reference as an IRI, so a value
-      that is not one is not a well-formed activity. Vultron inherits the rule.
+      that is not one is not a well-formed activity. Vultron inherits the rule, so the
+      set of fields is the one ActivityStreams defines, at every depth of the body,
+      and a fetched object is inbound data as much as a received one. ActivityStreams
+      also gives the public collection the short spellings `Public` and `as:Public`,
+      so each reads as that collection's URI.
     verification: >-
-      A unit test confirms that the activity validator rejects activities whose `id`,
-      `actor`, or `object` reference fields contain non-URI strings, and accepts
-      well-formed URIs.
+      The marked parse-edge tests refuse a non-URI string in each reference key and
+      each of its spellings, at the top level and inside an inline object, name every
+      bad field in one refusal, read each spelling of the public collection as a URI,
+      and check that the key set is the one derived from the ActivityStreams root
+      classes. The marked fetch-edge test refuses a fetched object that holds a
+      non-URI reference.
     stories:
     - story_2022_034
     - story_2022_030
