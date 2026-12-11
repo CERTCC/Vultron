@@ -52,8 +52,8 @@ from ._base import (
     _addressing,
     _case_for_wire,
     _create_and_seal,
+    _read_as_wire,
     _require_bootstrap_inline,
-    _to_wire,
     _to_wire_object,
 )
 
@@ -303,12 +303,12 @@ class _CasesMixin:
                 if isinstance(report_ref, str)
                 else getattr(report_ref, "id_", str(report_ref))
             )
-            # ``_to_wire`` raises ``VultronNotFoundError`` for a report the
-            # store does not hold: an Announce that cannot embed every report
-            # it names (AKM-02-004) is not sent at all, since the sealed body
-            # would carry a reference the recipient cannot resolve.
+            # ``_read_as_wire`` raises ``VultronOwnRecordMissingError`` for a
+            # report the store does not hold: an Announce that cannot embed
+            # every report it names (AKM-02-004) is not sent at all, since the
+            # sealed body would carry a reference the recipient cannot resolve.
             embedded_reports.append(
-                _to_wire(self._dl.read(report_id), as_VulnerabilityReport)
+                _read_as_wire(self._dl, report_id, as_VulnerabilityReport)
             )
         # On a copy, so the reports render inside the Announce as one object
         # graph under ``vulnerabilityReports`` (VM-10-005, #6046).

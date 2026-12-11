@@ -54,25 +54,26 @@ logger = logging.getLogger(__name__)
 _BM = TypeVar("_BM", bound=BaseModel)
 
 
-def _to_wire(core_obj: object, wire_cls: type[_BM]) -> _BM:
-    """Convert a core domain object to its wire vocabulary counterpart.
+def _read_as_wire(
+    dl: CasePersistence, record_id: str, wire_cls: type[_BM]
+) -> _BM:
+    """Read the record *record_id* and return it as *wire_cls*.
 
-    Uses ``wire_cls.from_core(core_obj)`` so that a wire class that overrides
-    ``from_core`` applies its own conversion logic.
+    Every class a caller passes is its own wire form (ARCH-25-003,
+    ADR-0211), so the stored record is returned unchanged; nothing is
+    converted.  Reading inside the helper keeps the id at hand, so a miss
+    names the record the store lacks (EH-04-001, #7122).
 
     Raises:
-        VultronOwnRecordMissingError: when *core_obj* is ``None`` (dl.read returned
-            no match for the requested ID).  Every caller reads an id this
-            actor's own state or a trigger lookup resolved (#6922).
+        VultronOwnRecordMissingError: when the store holds no record
+            *record_id*, or holds one that is not a *wire_cls*.  Every caller
+            reads an id this actor's own state or a trigger lookup resolved
+            (#6922).
     """
-    if core_obj is None:
-        raise VultronOwnRecordMissingError(
-            wire_cls.__name__,
-            "object not found in DataLayer",
-        )
-    if isinstance(core_obj, wire_cls):
-        return core_obj
-    return wire_cls.from_core(core_obj)  # type: ignore[attr-defined,return-value,no-any-return]
+    record = dl.read(record_id)
+    if not isinstance(record, wire_cls):
+        raise VultronOwnRecordMissingError(wire_cls.__name__, record_id)
+    return record
 
 
 def _held_body(
@@ -187,7 +188,7 @@ def _case_for_wire(dl: CasePersistence, case_id: str) -> as_VulnerabilityCase:
     case's embargoes need no carrying: its register holds each one whole
     (ADR-0202).
     """
-    case = _to_wire(dl.read(case_id), as_VulnerabilityCase)
+    case = _read_as_wire(dl, case_id, as_VulnerabilityCase)
     updates: dict[str, Any] = {}
     for field_name in _CARRIED_LIST_FIELDS:
         carried = _carried_list(dl, case, case_id, field_name)

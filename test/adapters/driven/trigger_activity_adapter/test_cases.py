@@ -1059,11 +1059,10 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
     def test_a_report_the_store_lacks_fails_the_announce(
         self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
     ) -> None:
-        case = self._case_naming(
-            dl, ["https://example.org/reports/not-in-this-store"]
-        )
+        missing = "https://example.org/reports/not-in-this-store"
+        case = self._case_naming(dl, [missing])
 
-        with pytest.raises(VultronOwnRecordMissingError):
+        with pytest.raises(VultronOwnRecordMissingError) as raised:
             adapter.announce_vulnerability_case(
                 case_id=case.id_,
                 actor=_ACTOR,
@@ -1073,6 +1072,35 @@ class TestAnnounceVulnerabilityCaseEmbedsEveryReport:
                 at=authored_at(),
             )
 
+        # The error names the report the store lacks (EH-04-001, #7122).
+        assert raised.value.resource_type == "VulnerabilityReport"
+        assert raised.value.resource_id == missing
+        assert f"'{missing}'" in str(raised.value)
+        assert dl.outbox_list() == []
+
+    @pytest.mark.spec("EH-04-001")
+    def test_a_record_of_another_type_fails_the_announce_naming_it(
+        self, adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+    ) -> None:
+        """A report id whose stored record is not a report raises the
+        missing-record error naming the id, not an ``AttributeError`` from a
+        conversion the class does not have (#7122)."""
+        note = make(as_Note, name="not a report", content="text")
+        dl.create(note)
+        case = self._case_naming(dl, [note.id_])
+
+        with pytest.raises(VultronOwnRecordMissingError) as raised:
+            adapter.announce_vulnerability_case(
+                case_id=case.id_,
+                actor=_ACTOR,
+                context_id=_CONTEXT_ID,
+                to=[_PEER],
+                in_reply_to=None,
+                at=authored_at(),
+            )
+
+        assert raised.value.resource_type == "VulnerabilityReport"
+        assert raised.value.resource_id == note.id_
         assert dl.outbox_list() == []
 
     @pytest.mark.spec("AKM-02-004")

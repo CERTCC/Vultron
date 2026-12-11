@@ -394,22 +394,44 @@ def test_invite_actor_to_full_case_refuses_a_case_it_does_not_hold(
     before = {
         kind: len(dl.list_objects(kind)) for kind in ("Invite", "Activity")
     }
+    missing = "https://example.org/cases/not-held"
     with pytest.raises(
         VultronOwnRecordMissingError, match="VulnerabilityCase"
-    ):
+    ) as raised:
         adapter.invite_actor_to_full_case(
             invitee_id=_INVITEE,
-            case_id="https://example.org/cases/not-held",
+            case_id=missing,
             actor=_ACTOR,
             ledger_log_index=0,
             ledger_entry_hash="0" * 64,
             in_reply_to=None,
             at=authored_at(),
         )
+    # The error names the case the store lacks (EH-04-001, #7122).
+    assert raised.value.resource_id == missing
     assert dl.outbox_list() == []
     assert {
         kind: len(dl.list_objects(kind)) for kind in ("Invite", "Activity")
     } == before
+
+
+@pytest.mark.spec("EH-04-001")
+def test_add_participant_status_names_the_status_it_does_not_hold(
+    adapter: TriggerActivityAdapter, dl: SqliteDataLayer
+) -> None:
+    """A status the store lacks is named by its id, not by a description
+    standing where the id belongs (#7122)."""
+    missing = "https://example.org/statuses/not-held"
+    with pytest.raises(VultronOwnRecordMissingError) as raised:
+        adapter.add_participant_status_to_participant(
+            status_id=missing,
+            participant_id="https://example.org/participants/vendor",
+            actor=_ACTOR,
+            at=authored_at(),
+        )
+    assert raised.value.resource_type == "ParticipantStatus"
+    assert raised.value.resource_id == missing
+    assert dl.outbox_list() == []
 
 
 @pytest.mark.parametrize("store_owner", [_INVITEE])
