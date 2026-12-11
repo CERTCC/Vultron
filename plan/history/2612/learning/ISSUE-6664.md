@@ -39,3 +39,6 @@ was restated positively.
 A candidate home is the docs style guide and the spec-authoring rules
 (`notes/spec-authoring-rules.md`). A lint for ", never" and ", not" contrasts
 in ADR and spec text could flag cases for review.
+
+**Promoted**: 2026-12-11 — the maintainer's ruling is captured in `notes/spec-authoring-rules.md` § "One Obligation per Requirement" (state what is done).
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

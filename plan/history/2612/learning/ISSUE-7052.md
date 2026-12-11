@@ -22,3 +22,6 @@ the AC-1 field list of #7052; the queued items in the #7052 PR body.
 **Corroboration to look for.** A later change to the key set, or a Vultron
 extension property that holds an id (such as a case's participant list), with
 no rule to say whether it is a reference field.
+
+**Promoted**: 2026-12-11 — MV-05-001 now names the ActivityStreams reference fields, on received and fetched bodies, with the public collection's spellings read as its URI.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

@@ -33,3 +33,6 @@ the requirements that forbid the excepted behavior (here: "verbatim",
 **Resolution.** The user dropped the received-status fill from #6762: the
 entry stays verbatim, and the carry-over for a received claim moves to #6654
 (the case manager's own whole status for each claim).
+
+**Promoted**: 2026-12-11 — the specific case is resolved on main (RSH-09-010 forbids the fill); the general lesson, with its second witness, is Concern #6862, captured in `notes/spec-authoring-rules.md` § "A Rule Change Amends Every Requirement That Restates the Old Rule" and the `plan-issue` skill.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

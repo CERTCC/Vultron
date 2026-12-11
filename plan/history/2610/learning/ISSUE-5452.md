@@ -51,3 +51,6 @@ assuming the test is stale: the first instinct, that a newly-red time assertion
 needs its expectation updated, is how a live read-side clock read would have
 been papered over here. Related: `notes/testing-pitfalls.md` § assertion-quality
 traps.
+
+**Archived unreproduced**: 2026-12-11 — single witness older than 30 days (BW-07-007). A search found no second instance: `csaf_date` and the vince_data sanitizer truncate but their tests pin exact values; the hash-prefix sites carry no difference-assertions.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.

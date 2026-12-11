@@ -24,3 +24,6 @@ premise reader at a snapshot of `origin/main`.
 **Corroboration to look for.** Another tool that reads a working tree as `main`:
 for example a generator or audit run from the launch checkout, or a long-lived
 container whose baked checkout no hook moves.
+
+**Already closed**: 2026-12-11 — captured in `notes/devcontainer-tooling.md` § "The Launch Checkout Follows `origin/main` by Hook" and the AGENTS.md devcontainer row; the hook and the `origin/main` premise reader shipped with #6866.
+Docs PR: https://github.com/CERTCC/Vultron/pull/7336.
