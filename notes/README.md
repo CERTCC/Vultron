@@ -141,6 +141,10 @@ These describe unbuilt work. Each one ends when the issues it tracks close.
   anything the Hypothesis machines cannot, then a focused translation path.
   **Load when**: planning #7339, or weighing model checking, liveness checks or
   trace validation. Re-verify its claims first.
+- **`zensical-migration.md`** · `plan`
+  Moving the site to Zensical with no hooks or engine extensions; pilot rule.
+  **Load when**: changing `mkdocs.yml`, a hook, include fragments, exec links,
+  or the docs CI build, or working an issue under Epic #5546.
 
 ---
 

@@ -19,6 +19,7 @@ related_notes:
   - notes/site-information-architecture.md
   - notes/spec-authoring-rules.md
   - notes/vocabulary-registry.md
+  - notes/zensical-migration.md
 related_specs:
   - specs/diataxis-requirements.yaml
   - specs/docs-build-workflow.yaml
