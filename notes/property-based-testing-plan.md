@@ -128,13 +128,13 @@ low.
 
 | Rank | Target | Properties | Suspects reached | Covered today |
 |---|---|---|---|---|
-| 1 | **Replication machine** (stateful): manager plus 2 replicas, network bag | S1 at most one effect per id (ID-02-001); S2 gapless chain; S3 replica prefix (SYNC-08-002); S4 commit stamps non-decreasing (CLP-14-003); bounded convergence after a drain (SYNC-19-002, safety form only) | **H1** (reproduced), H7, H8, H9; H3 and H4 only as "stale at end of run" | CLP-14-003 is checked only post hoc on demo ledgers (`test/ci/invariants/common.py:1607`, `:1647`). No test checks it at commit. `LedgerNetwork` tests are hand-picked orders |
+| 1 | **Replication machine** (stateful): manager plus 2 replicas, network bag | S1 at most one effect per id (ID-02-001); S2 gapless chain; S3 replica prefix (SYNC-03-001, SYNC-08-004); S4 commit stamps non-decreasing (CLP-14-003); bounded convergence after a drain (SYNC-19-002, safety form only) | **H1** (reproduced), H7, H8, H9; H3 and H4 only as "stale at end of run" | CLP-14-003 is checked only post hoc on demo ledgers (`test/ci/invariants/common.py:1607`, `:1647`). No test checks it at commit. `LedgerNetwork` tests are hand-picked orders |
 | 2 | **Embargo register plus consent machine** (stateful): propose, revise, accept, reject, activate, terminate, redeliver `Create(CaseProposal)` | S8 register invariants (`embargo_register.py:150-182`); S9 final consent rows frozen (CM-18-003); S10 creation init at most once (EP-04-012); replica register equals manager register | **H5** | Register tests are per-step examples (`test/core/states/test_embargo_register.py`) |
 | 3 | **Ownership transfer** on top of rank 1 | S6 exactly one `CASE_OWNER` at every replica prefix (CM-21-001, CM-02-014); S7 at most one open Offer | H2 | Per-example tests only |
 | 4 | **AS2 parse/render round-trip** (Pydantic spike) | `parse_activity(json.loads(dump_outbound_body(x)))` equals `x`, for factory-built activities with generated field values | Wire/core alias drift (ARCH-12-003) | Per-type examples under `test/wire/as2/` |
 | 5 | **Received-RM and joint-state sequences** | S11 entailments after any received sequence; S12 forward only | H10 | Single steps are covered exhaustively |
 | 6 | Forward-only RM/EM/CS *tables* (#6846 candidate) | Table closure, monotone predicates | none | **Already exhaustive.** `test_cs_monotonic_predicates.py:86-134` takes `itertools.product` over all states. `test_rm_declaration.py:35`, `:45` run `all_cases()`. `test_machine_tables.py` checks every table against its enums. 70 CS histories are enumerated (`cs_invariants/history.py:256`). Hypothesis would sample a space that is already enumerated |
-| 7 | CS-08-002 non-empty strings (#6846 candidate) | Every optional string refuses blank | none | **Already central.** `test/architecture/test_core_reference_fields_reject_blank.py` and its wire sibling sweep every declared string leaf with `""` and `"   "`. At most, one small `@given(st.text())` test of `is_blank_string` adds Unicode whitespace (`vultron/primitives.py:55-63`) |
+| 7 | CS-08-002 non-empty strings (#6846 candidate) | Every optional string refuses blank | none | **Already central.** `test/architecture/test_core_reference_fields_reject_blank.py` and its wire sibling sweep every declared string leaf with `""` and `"   "`. At most, one small `@given(st.text())` test of `is_blank_string` adds Unicode whitespace (`vultron/primitives.py:46-54`) |
 
 As agreed, the spike targets ranks 1 and 4. Ranks 2 and 3 are the follow-on if the
 decision is to adopt. Rank 6 should be closed as not useful, which serves Epic #5303
@@ -152,21 +152,22 @@ There are three tiers. The spike uses tier A first and tier B for the doors.
 | Tier | Entry point | What it exercises | Cost | Use |
 |---|---|---|---|---|
 | **A. Use-case tier** | `LedgerNetwork` (`_ledger_network.py:241`): `receive` (`:381`), `queued` (`:560`), `lose` (`:577`), `deliver` (`:602`), `replay_ledger` (`:655`), `reopen` (`:341`, a restart). It runs `run_use_case` (`test/support/ledger_rebuild.py:105`): `use_case_map()` with real ports, then `replay_inbox` (`:137`) | Real extractor, use cases, BT trees, ledger commit, outbox write and replica apply/hold/Reject. One SQLite store per actor (TB-06-007) | about 150 ms per manager act, 66 ms per replica apply (A.1) | **Spike 1** |
-| **B. Pipeline tier** | `run_inbox_pipeline(payload, actor_dl, actor_id, dispatcher, emitter, *, arrived_at)` (`.../inbox_orchestration/pipeline.py:213`), or `process_payload(..., *, arrived_at)` (`vultron/core/behaviors/inbox/_process_payload.py:219`). The `ReplicaInbox` helper (`test/adapters/driving/fastapi/_ledger_inbox.py:181`) wraps it with `deliver`, `deliver_only` and `replay_queue` | Adds ingress, the seen-before door, intake, outcome records and the pre-bootstrap queue (CBT-03) | not measured; expected to be higher | Spike 1 stretch: S1 through the real door, and `ReplayDeferred` |
+| **B. Pipeline tier** | `run_inbox_pipeline(payload, actor_dl, actor_id, dispatcher, emitter, *, arrived_at)` (`.../inbox_orchestration/pipeline.py:213`), or `process_payload(..., *, arrived_at)` (`vultron/core/behaviors/inbox/_process_payload.py:219`). The `ReplicaInbox` helper (`test/adapters/driving/fastapi/_ledger_inbox.py:65`) wraps it with `deliver`, `deliver_only` and `replay_queue` | Adds ingress, the seen-before door, intake, outcome records and the pre-bootstrap queue (CBT-03) | not measured; expected to be higher | Spike 1 stretch: S1 through the real door, and `ReplayDeferred` |
 | C. HTTP in-process | `vultron/demo/in_process.py`: `InProcessRouter` (`:171`) implements `ActivityEmitter` and posts to each actor's `TestClient` on a thread (`:150`, `:220`). `IsolatedActorApp` (`:344`), `create_isolated_actor_app` (`:420`) | Everything, including threads and BackgroundTasks | `integration` tier (120 s ceiling), threaded | **Not for Hypothesis.** Threads break replay determinism, and `test/demo/` is auto-marked `integration` (`test/demo/conftest.py:114-140`). Keep it for counterexample replays only |
 
 For the outbox, use the `ActivityEmitter` port (`vultron/core/ports/emitter.py:38`).
 `RecordingEmitter` (`test/support/emitter.py:22`) is a fake that collects into a
 list, which is the network bag at the drain tier. The drain entry is
 `handle_outbox_item(actor_id, activity_id, dl, emitter)`
-(`.../outbox_handler/drain.py:90`). `test_ledger_add_delivery.py:62-109` shows a
+(`.../outbox_handler/drain.py:90`). `test_ledger_add_delivery.py:62-116` shows a
 real `HttpDeliveryAdapter` with patched `httpx` failures, which is how the machine
-can reach retry and dead-letter (`bookkeeping.py:45`, `:55`).
+can reach retry and dead-letter (`bookkeeping.py:45`, `:53`).
 
 The CASE_MANAGER's own commits come from triggers. Use the trigger use cases with
-`clock=FixedClock(at)` (`test/support/act_runner.py:71`), as
+`clock=FixedClock(at)` (`test/support/act_runner.py:71`), wired as
 `test/core/use_cases/triggers/case/test_create.py:127-138` builds
-`SvcCreateCaseUseCase`. A trigger reads its clock inside the BT lock
+`SvcCreateCaseUseCase` (that test passes `SystemClock()`; substitute
+`FixedClock(at)`). A trigger reads its clock inside the BT lock
 (`act_instant.py:84-97`), while a received act uses its arrival stamp
 (`:100-131`). That asymmetry is what H1 needs.
 
@@ -293,7 +294,7 @@ proper stays with TLA+ (companion TLA+ study).
 | `deliver(dup=False)` / `deliver(dup=True)` | `Deliver(m)` / `Duplicate(m)` | `http_delivery.py:179-193` |
 | `drop` | `Drop(m)` | (network) |
 | `replay_held` | `ReplayDeferred(a)` / `ExpireDeferred(a)` | `inbox_pending_queue.py:252`; `dispatch.py:146` |
-| (Reject handling, inside `deliver`) | `HandleReject(M, p)` | `sync/reject_tree.py:22-120` |
+| (Reject handling, inside `deliver`) | `HandleReject(M, p)` | `sync/reject_tree.py:22-113` |
 | `crash_outbox` | `Crash(a)` | `drain.py:268-275`, `:298-311` |
 | `restart` | `Restart(a)` | `LedgerNetwork.reopen` (`:341`) |
 | `at_most_one_effect_per_id` | S1 | `seen_before.py:86-151` |
@@ -318,7 +319,7 @@ should bend for property tests.
 
 - **Budget.** A unit-tier test has a 15 s budget under a 30 s ceiling. An
   `integration` test has a 60 s budget under a 120 s ceiling (`test/AGENTS.md:64-77`;
-  `pyproject.toml:376`, `timeout = 30`; TB-14-012). Hypothesis's defaults are 100
+  `pyproject.toml:398`, `timeout = 30`; TB-14-012). Hypothesis's defaults are 100
   examples × 50 steps
   (<https://hypothesis.readthedocs.io/en/latest/reference/api.html#hypothesis.settings.max_examples>,
   `#hypothesis.settings.stateful_step_count`). At about 150 ms per act, that is
@@ -335,7 +336,9 @@ should bend for property tests.
   budget is a different question (§10, C1–C2). The
   plugin adds `@pytest.mark.hypothesis` automatically
   (<https://hypothesis.readthedocs.io/en/latest/reference/integrations.html#the-hypothesis-pytest-plugin>).
-  Register no new mark unless a workflow selects by it (TB-11-001).
+  Registering no new mark of our own is a judgment call, not a rule. If a mark is
+  added, its `pyproject.toml` entry, any workflow that names it and the tests
+  that apply it land in one change (TB-11-001).
 - **TB-12.** TB-12-001/002 govern BT scenario tests on `BTTestScenario`, and a
   state machine is not one. Its tree runs go through `run_in_act`
   (`test/support/act_runner.py:124`), as `notes/testing-pitfalls.md:572` requires.
@@ -600,7 +603,7 @@ and the ADR (§7) records the answers.
 | # | Constraint taken as given | Source | Cost to Hypothesis under it | If it were adapted | Data to collect in the spike |
 |---|---|---|---|---|---|
 | C1 | **15 s unit budget, 30 s ceiling per test; a test that outgrows the tier is made faster, not given room** | `test/AGENTS.md:64-77`; `pyproject.toml:377-398`; TB-14-003, TB-14-012 | About 8 examples × 10 steps in the gate. Only short bugs are reachable at PR time | A declared property-test budget, for example 60–120 s for a few machines, raises gate depth 4–8×. More bugs are caught before merge instead of in a nightly run | Steps and wall time to first failure for H1, H5 and any new finding; how depth found varies with budget (one curve per machine) |
-| C2 | **No new markers or tiers; don't use `integration` to buy time** | `notes/testing-pitfalls.md:863-905`; TB-11-001 | The machine must hide inside the unit tier or not run at PR time | A `property` marker selected by its own CI job (which satisfies TB-11-001) gives property tests their own budget, parallelism and failure reporting, without loosening unit-test rules | Total property-test time per PR; whether a separate job shortens or lengthens wall-clock CI |
+| C2 | **No new markers or tiers; don't use `integration` to buy time** | `notes/testing-pitfalls.md:863-905` | The machine must hide inside the unit tier or not run at PR time | A `property` marker selected by its own CI job (registered with that job in one change, TB-11-001) gives property tests their own budget, parallelism and failure reporting, without loosening unit-test rules | Total property-test time per PR; whether a separate job shortens or lengthens wall-clock CI |
 | C3 | **TB-12-003: 5 s per test case**, read as per example | TB-12-003 (SHOULD) | Caps steps per example near 15–20 | Longer examples reach multi-round sequences (Reject → replay → re-Reject) in one run | Distribution of shrunk-failure lengths; whether any finding needs more than 20 steps |
 | C4 | **`timeout_method = "signal"`, and `@pytest.mark.timeout` only as an interim measure** | `pyproject.toml:379-385`, `:393`; TB-14-003 | A timeout trip turns into `FlakyFailure` and an unbounded shrink (§4.2, A.2) | The `thread` method is not the answer: it ends the whole xdist worker (#4809, per the pyproject comment). Options are a standing per-test timeout for property tests, sized from data, or a small conftest hook that makes a timeout trip end the Hypothesis run instead of being shrunk. Either makes the ceiling honest, so shrinking can run in the gate under a real bound | Whether `deadline` alone keeps runs bounded; shrink time on each finding; whether the hook is feasible with the plugin's API |
 | C5 | **No shrinking in the gate** | follows from C1 and C4 | A failing PR gets an unshrunk, long program; the developer re-runs locally | With a larger budget (C1) and an honest ceiling (C4), the gate can report the minimal program directly. That saves a local round trip per finding | Shrink time to a minimal program, per finding (H1: reached early, then ran to the 5-minute cap) |

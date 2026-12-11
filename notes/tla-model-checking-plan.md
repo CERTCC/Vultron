@@ -158,7 +158,7 @@ means checked only as safety at the end of a finite run.
 | # | Property | Spec IDs | Code enforcing it | H? |
 |---|---|---|---|---|
 | S1 | At most one effect per activity id per receiver | ID-02-001, ID-02-003, IE-10-001..004 | `vultron/core/behaviors/case/nodes/seen_before.py:86-151` | yes (tier B) |
-| S2 | Manager ledger is a gapless hash chain | CLP-14-005, SYNC-08-005, CLP-04-003 | `vultron/core/behaviors/sync/nodes/chain.py:398-411`; `sync_helpers/ledger_reads.py:140-215` | yes |
+| S2 | Manager ledger is a gapless hash chain | CLP-14-005, SYNC-08-005, CLP-04-003 | `vultron/core/behaviors/sync/nodes/chain.py:398-411`; `sync_helpers/ledger_reads.py:120-166` | yes |
 | S3 | Every replica's chain is a prefix of the manager's; replica position never regresses | SYNC-08-002/004, SYNC-16-024 | `sync/nodes/receive.py:183` | yes |
 | S4 | Commit stamps never decrease in `log_index` order | CLP-14-003 | Nowhere at commit. Checked only post hoc: `test/ci/invariants/common.py:1607`, `:1647` | yes, **fails (H1)** |
 | S5 | Only the CASE_MANAGER appends; at most one actor resolves as manager | CLP-09-001, CM-02-001/011, ARCH-24-008/009 | `vultron/core/participants/authority.py:23-43` | partly |
@@ -176,7 +176,7 @@ means checked only as safety at the end of a finite run.
 |---|---|---|---|
 | L1 | Every active replica eventually equals the manager's case file, under reordering, duplication and loss with retry | SYNC-19-002 | bounded |
 | L2 | A paused peer is eventually backfilled | CM-10-006 | bounded |
-| L3 | A deferred pre-bootstrap message is eventually replayed or dropped | CBT-03-001..005, IE-06-004/008 | bounded |
+| L3 | A deferred pre-bootstrap message is eventually replayed or dropped | CBT-03-001..007 | bounded |
 | L4 | Every outbox row ends delivered or dead-lettered | OX-13-008/009 | bounded |
 | L5 | An embargo eventually ends at its end time via one path; overdue Invites time out | EMB-13-003/006, CM-18-002 | no |
 
@@ -199,7 +199,7 @@ design but in conflict with a spec.
 | **H6** | H | **Single-writer and dedup rest on process-local locks.** The doors and intake sit outside the act's transaction (#6402 open). A unique `(case, log_index)` constraint was not found (not re-verified) | `lock.py:31`; `pipeline.py:71`; ADR-0214 `:130-131`; `docker/Dockerfile:65` | **TLA+ (T4)**: split `ProcessInbox` into read-door and write steps with 2 workers |
 | **H7** | H | **Lock order is not arrival order** (BT-11-001 requires FIFO) | `pipeline.py:164`; `bt_bridge.py:256` | Hypothesis: `process_any` (plan §3.3) |
 | **H8** | H | **Partial failure re-sends the whole activity to every recipient** | `vultron/adapters/driven/http_delivery.py:179-193` | Hypothesis: `deliver(dup=True)` |
-| **H9** | H | **A dead letter leaves an order gap in its lane** | `.../fastapi/outbox_lanes.py:41-43` | Hypothesis (safety). L1 is TLA+ |
+| **H9** | H | **A dead letter leaves an order gap in its lane** | `.../fastapi/outbox_lanes.py:55-57` | Hypothesis (safety). L1 is TLA+ |
 | **H10** | H | **The runtime joint check admits F without Accept** ("the protocol's runtime check is unchanged") | `vultron/measure/baselines/joint.py:40-45` | Hypothesis rank 5 |
 | — | — | OX-13-002 says the attempt budget MUST be configurable, but it is a constant | `.../outbox_handler/bookkeeping.py:45` | Direct fix |
 
@@ -225,10 +225,10 @@ action.
 | Dedup | By activity id, at ingress and at the seen-before door | `.../inbox_orchestration/ingress.py:269`, `:314`; `seen_before.py:86-151` |
 | Atomic act | Commit plus effects in one `ActTransaction`; intake, clock decision and refusal sit outside it | ADR-0214 `:126-131` (#6402 open) |
 | Verdict → record | Applied/skipped → archive; refused → bodiless stub; deferred → holding | ADR-0214 `:133-139`; `vultron/core/behaviors/inbox/nodes/dispatch.py:61-64` |
-| Outbox | Pops a batch; per-recipient lanes; re-appends stalled rows. 3 HTTP retries, 3 attempts per pass, 12 in total, then dead letter | `.../outbox_handler/drain.py:253-311`; `http_delivery.py:72`, `:191-193`; `bookkeeping.py:45`, `:55`, `:119-136` |
+| Outbox | Pops a batch; per-recipient lanes; re-appends stalled rows. 3 HTTP retries, 3 attempts per pass, 12 in total, then dead letter | `.../outbox_handler/drain.py:253-311`; `http_delivery.py:72`, `:191-193`; `bookkeeping.py:45`, `:53`, `:119-136` |
 | Outbox write vs commit | Emit writes the outbox row before the ledger commit, in one transaction | `vultron/core/behaviors/helpers/emit.py:40-55`; `sync/commit_tree.py:51-57` |
 | Replica apply | Already stored → success; no case → hold plus genesis Reject; hash mismatch → hold if ahead, always Reject with the last hash | `sync/add_log_entry_tree/factory.py:64-200`; `receive.py:183`, `:243`, `:269`, `:437-480` |
-| Manager repair | On a Reject: update peer state, pre-seed an Announce, replay missing entries (rate-bounded) | `sync/reject_tree.py:22-120` |
+| Manager repair | On a Reject: update peer state, pre-seed an Announce, replay missing entries (rate-bounded) | `sync/reject_tree.py:22-113` |
 | Before bootstrap | DEFERRED, held per case, replayed on bootstrap at the held stamp, dropped on expiry | `inbox_pending_queue.py:252`; `dispatch.py:146`; CBT-03-001..005 |
 | Deployment | One uvicorn process per actor container, `--reload` | `docker/Dockerfile:65` |
 
