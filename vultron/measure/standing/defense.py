@@ -21,6 +21,8 @@ available fact in the same step where that fact was not yet true
 standing lists each for every participant that holds the coordinator's
 controller of case advice (:data:`COORDINATOR_ROLES`, SHD-03-021) until
 the case has published that fact (:func:`defense_options`, SHD-06-012).
+Crediting the coordinator is a stopgap until a public reference states
+its publisher and the measures credit that publisher (#7331).
 """
 
 from __future__ import annotations

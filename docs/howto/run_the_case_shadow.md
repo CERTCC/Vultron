@@ -259,6 +259,7 @@ A public exploit always makes the public aware, so the entry where the public be
 A later publication changes no state, so it is ➖ neutral.
 
 The entry that records the case's first published mitigation or detection is graded like any other step, by the Case Owner's or Case Manager's option that publishes it.
+Crediting the coordinator is a stopgap until a reference states its publisher, as [#7331](https://github.com/CERTCC/Vultron/issues/7331){:target="_blank"} plans.
 Publishing a mitigation or a detection never makes the case public.
 A later publication of the same kind records no new fact, so it is ➖ neutral too.
 

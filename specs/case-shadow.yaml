@@ -2479,7 +2479,9 @@ groups:
     rationale: >-
       Case advice offers the publication as an option, so the review of the
       case grades the same act the same way. The publication never makes the
-      vul public (CEH-12-009), so it is never a public-state change.
+      vul public (CEH-12-009), so it is never a public-state change. The option
+      is credited to the coordinator (SHD-06-012) as a stopgap until a
+      reference states its publisher (#7331).
     verification: >-
       `test/measure/advice/test_hindsight_defense.py::test_a_first_publication_is_graded_against_the_options_before_it`
       asserts each kind is graded by the option that publishes it and leaves
