@@ -13,6 +13,7 @@ tracks:
   - "#6932"   # a public-state claim comes with evidence; unsupported is declined
   - "#7281"   # the fix-first desiderata reward a case that ends sooner
   - "#7293"   # epic: a benchmark profile sets how strictly each rule reads events
+  - "#7331"   # a public reference states its publisher; replaces the offerer
   - "#6969"   # epic: the measures grade a fix above a mitigation above no defense
 description: >
   The plan for ADR-0227 and ADR-0228: every desideratum A ≺ B reads as "B does
@@ -128,6 +129,13 @@ grade the first of each kind (#7328, SHD-06-012, SHD-09-032).
   one participant's act whose effect the facts state; a fact available only to
   the participants and a fix published follow from other acts (ADR-0228,
   SHD-05-024).
+- **A defensive fact names who offered its reference** (`offered_by`,
+  CEH-04-035): the sender of the accepted offer, or the reporter of the status
+  whose evidence was lifted. Reason: the completion goal counts a published
+  mitigation or detection for its publisher, and the ledger records who brought
+  a reference, not who wrote the resource; the fact still belongs to the case.
+  The offerer stands in for the publisher until #7331 makes a public reference
+  state its publisher.
 - **Fix published is a fact, not a state.** Reason: a state changes the core states,
   invariants, oracle and every chance model together; #6911 weighs it later.
 

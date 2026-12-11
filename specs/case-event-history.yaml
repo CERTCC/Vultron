@@ -1363,6 +1363,38 @@ groups:
     relationships:
     - rel_type: implements
       spec_id: CEH-03-004
+  - id: CEH-04-035
+    priority: MUST
+    kind: project
+    adr:
+    - ADR-0228
+    - ADR-0229
+    statement: >-
+      A defensive fact MUST name the participant that brought its reference to the
+      case, when the ledger names one: the sender of the reference offer the
+      CASE_MANAGER accepted, or else the reporter of the status whose public-state
+      evidence held the reference. A reference the CASE_MANAGER added on its own
+      names no participant.
+    rationale: >-
+      The completion goal counts a published mitigation or detection for the
+      participant that published it (CEH-13-002), and the ledger records who
+      offered a reference, not who wrote the resource it links. The fact still
+      belongs to the case (CEH-04-033); the field records who offered it. The
+      offerer stands in for the publisher until #7331 makes a public reference
+      state its publisher.
+    verification: >-
+      `test/measure/history/test_defense.py::test_a_defensive_fact_names_the_sender_of_the_accepted_offer`,
+      `test/measure/history/test_defense.py::test_a_lifted_evidence_reference_names_the_status_reporter`,
+      `test/measure/history/test_defense.py::test_a_reference_the_case_manager_adds_itself_names_no_offerer`,
+      `test/measure/history/test_defense.py::test_a_fix_published_at_public_awareness_names_the_patchs_offerer`,
+      `test/measure/history/test_defense.py::test_a_patch_added_once_the_case_is_public_names_its_offerer`,
+      `test/measure/history/test_defense.py::test_an_accepted_offer_outranks_the_status_that_held_its_reference`,
+      `test/measure/history/test_defense.py::test_the_latest_accepted_offer_of_a_reference_names_its_offerer`
+      and
+      `test/measure/history/test_defense.py::test_only_a_defensive_fact_names_who_offered_its_reference`.
+    relationships:
+    - rel_type: refines
+      spec_id: CEH-04-033
 - id: CEH-05
   title: Per-Participant Case-State Sequences
   specs:
@@ -3591,23 +3623,39 @@ groups:
       its close. A vendor has its own fix ready, a deployer its own deployment, a
       reporter every vendor aware, and a coordinator every completion event of the
       case. A vendor, a reporter and a coordinator also
-      have public awareness. Every participant has the exit of the embargo in
-      force at its close.
+      have public awareness, and a vendor the case's published fix. Every
+      participant has the exit of the embargo in force at its close. It also has
+      the case's first published mitigation and first published detection when
+      it published them (CEH-04-035).
     rationale: >-
       A participant is done when its own work is done, and does not wait for
       others; a coordinator waits for everyone. A vendor's own deployment counts
       only when it is also a deployer, through the union. A participant that
       closes during an embargo is out of the loop if the terms change, even when
-      it announced the close as RMB-14-003 asks.
+      it announced the close as RMB-14-003 asks. The history emits one published
+      fix per case, and its patch's offerer need not be the vendor whose fix it
+      is, so it counts for every vendor. Anyone may publish a mitigation or a
+      detection, so the history's first one of each counts for its publisher.
+      A publication that never occurs breaks nothing (ADR-0229).
     verification: >-
       `test/measure/preferences/test_completion.py::test_each_closer_is_judged_against_its_roles_completion_events`
       asserts a vendor, a deployer, a reporter and a coordinator that close before
       the same later events are each broken by their own set;
       `test/measure/preferences/test_completion.py::test_a_participant_with_several_roles_takes_the_union`
-      asserts the union.
+      asserts the union;
+      `test/measure/preferences/test_completion.py::test_a_vendor_close_before_its_fix_is_published_breaks_the_goal`,
+      `test/measure/preferences/test_completion.py::test_a_close_where_no_mitigation_was_ever_published_meets_the_goal`,
+      `test/measure/preferences/test_completion.py::test_a_published_mitigation_or_detection_is_its_publishers`
+      and
+      `test/measure/preferences/test_completion.py::test_a_coordinator_waits_for_every_publication_in_the_case`
+      assert the publication events, and
+      `test/measure/preferences/test_completion.py::test_a_close_waits_for_the_mitigation_its_closer_offered_in_the_ledger`
+      reads one from a ledger.
     relationships:
     - rel_type: refines
       spec_id: CEH-13-001
+    - rel_type: depends_on
+      spec_id: CEH-04-035
     adr:
     - ADR-0229
   - id: CEH-13-003

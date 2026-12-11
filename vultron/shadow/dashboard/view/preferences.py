@@ -142,6 +142,9 @@ COMPLETION_EVENT_TEXT: Mapping[CompletionEventKind, str] = {
     CompletionEventKind.VENDOR_AWARE: "vendor aware",
     CompletionEventKind.PUBLIC_AWARENESS: "public awareness",
     CompletionEventKind.EMBARGO_EXIT: "embargo exit",
+    CompletionEventKind.FIX_PUBLISHED: "fix published",
+    CompletionEventKind.MITIGATION_PUBLISHED: "mitigation published",
+    CompletionEventKind.DETECTION_PUBLISHED: "detection published",
 }
 
 #: What the report-closure table judges, and what it leaves out.
@@ -150,7 +153,10 @@ CLOSURES_NOTE = (
     " roles at the close: it breaks the goal when one of them comes after"
     " it.  Only the events the history holds, or that a recorded event"
     " implies (a fix implies its vendor's awareness), count, so an event"
-    " that never came breaks nothing.  The Case Owner's close and that of a"
+    " that never came breaks nothing.  A published mitigation or detection"
+    " is a completion event of the participant that offered it to the"
+    " case, and a vendor also waits for the case's published fix,"
+    " whoever offered it.  The Case Owner's close and that of a"
     " participant who is only the case manager are not judged: theirs is"
     " the full case close, and nothing is recorded after it."
 )
