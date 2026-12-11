@@ -484,9 +484,9 @@ they file are Ideas under Epic #7268.
   requirement".
 - **I-22: an upper limit on F to publication belongs to a CVD program's own profile.**
   The desiderata keep rewarding any positive margin. The CRA gives no number, and the
-  EU CRA Profile invents none (ADR-0239): its Annex I Part II(4) interval entry runs
-  from F to fix published with no bound and gives no verdict. A program states its
-  limit in a profile of its own.
+  EU CRA Profile invents none (ADR-0239) and holds no F-to-publication interval
+  entry; its Annex I Part II(4) entry checks only that fix published is in the case
+  by its close (CEH-11-011). A program states its limit in a profile of its own.
 - **An entry's legal force uses CRA terms: binding provision, recital, or Commission
   guidance.** A binding provision is an article or annex of the CRA or of DR 2026/881;
   a recital explains and binds no one; guidance is the Commission's reading. Reason

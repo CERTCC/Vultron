@@ -163,13 +163,17 @@ The profile leaves it out, because the case does not record whether a Coordinato
 
 ## Conditions the case does not record
 
-Several CRA obligations apply only under conditions that no case records, and the **Assumes** column points to them:
+Several CRA obligations apply only under conditions that no case records.
+The numbered assumptions below the table list them, and the **Assumes** column points to them.
+Three are facts about the vendor and its product:
 
 - the vendor is a CRA manufacturer, or an open-source software steward involved in development (CRA Art. 24(3));
 - for Annex I Part II, the product was placed on the market from 11 December 2027, or was substantially modified since (CRA Art. 69(2));
 - for Annex I Part II, the product is in its support period (CRA Art. 13(8)).
 
 Each obligation applies to every vendor until the case can record these facts ([proposal 4](proposals.md#4-a-participant-record-holds-the-facts-a-cra-obligation-turns-on)).
+The reporting obligations also apply only to an active exploitation that the vendor became aware of on or after 11 September 2026 (CRA Art. 71(2)).
+The case event history records attacks once for the whole case, so it does not record when the vendor itself became aware ([Reporting obligations](#reporting-obligations)).
 A reader who knows that a condition does not hold sets the obligation aside by hand.
 
 ---
