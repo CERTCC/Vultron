@@ -21,8 +21,8 @@ go on), and the options the state machines allow from here.  It reads a
 ledger through the layers below it and adds no rule of its own.
 
 * :mod:`~vultron.measure.standing.options` — the allowed options, one typed
-  class per machine; a case-state option extends a history a measure can
-  score.
+  class per machine and one for a published defense; a case-state option
+  extends a history a measure can score.
 * :mod:`~vultron.measure.standing.desiderata` — each desideratum of a
   vendor's scope and its status, read from the vendor's score.
 * :mod:`~vultron.measure.standing.model` — the standing record, the CVD
@@ -84,14 +84,19 @@ from vultron.measure.standing.model import (
 )
 from vultron.measure.standing.options import (
     ANSWER_TRIGGERS,
+    COORDINATOR_ROLES,
+    DEFENSE_TRIGGER_EVENTS,
     AllowedOption,
     CSOption,
+    DefenseOption,
+    DefenseTrigger,
     EMOption,
     PECOption,
     RMOption,
     StepOption,
     answer_options,
     cs_options,
+    defense_options,
     em_options,
     rm_options,
 )
@@ -112,6 +117,11 @@ from vultron.measure.standing.recorded import (
 
 __all__ = [
     "ANSWER_TRIGGERS",
+    "COORDINATOR_ROLES",
+    "DEFENSE_TRIGGER_EVENTS",
+    "DefenseOption",
+    "DefenseTrigger",
+    "defense_options",
     "ActionAdvice",
     "AllowedOption",
     "CSOption",

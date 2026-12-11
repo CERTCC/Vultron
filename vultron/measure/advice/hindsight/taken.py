@@ -17,9 +17,13 @@
 just after an entry with each option the standing record before it allows,
 machine by machine.  The
 first machine the entry changed decides, in this order: the public state, a
-fix path, the embargo, report management (:func:`first_changed`).  An
+fix path, the embargo, report management, the defensive facts
+(:func:`first_changed`).  An
 embargo option is the one whose trigger the embargo register step names, read
-through the register's own mapping (:func:`register_trigger`, ADR-0130).
+through the register's own mapping (:func:`register_trigger`, ADR-0130).  A
+published defense is the option whose facts are exactly the defensive facts
+the entry records (:meth:`~vultron.measure.standing.DefenseOption.facts`,
+ADR-0228).
 """
 
 from __future__ import annotations
@@ -40,10 +44,12 @@ from vultron.core.states.embargo_register import (
     register_trigger_between,
 )
 from vultron.errors import VultronInvalidStateTransitionError
+from vultron.measure.baselines import EventKind
 from vultron.measure.history import ReachedParticipant, ReachedState
 from vultron.measure.standing import (
     AllowedOption,
     CSOption,
+    DefenseOption,
     EMOption,
     PECOption,
     RMOption,
@@ -142,7 +148,8 @@ def owns_state(option: AllowedOption) -> bool:
     """Whether *option* moves the state of the participant it names: an RM
     option, a case-state event on that participant's fix path, or its answer
     to its own embargo Invite.  A public-state option moves the case's state,
-    and an EM option names only a participant who may make it."""
+    and an EM option or a published defense names only a participant who may
+    make it."""
     return isinstance(option, RMOption | PECOption) or (
         isinstance(option, CSOption) and option.event not in PUBLIC_EVENTS
     )
@@ -156,7 +163,10 @@ class Machine(IntEnum):
     FIX_PATH = 1
     EMBARGO = 2
     REPORT = 3
-    CONSENT = 4
+    DEFENSE = 4
+    """The case's defensive facts: a mitigation or a detection made
+    available or published, or a fix published (ADR-0228)."""
+    CONSENT = 5
     """A participant's embargo consent: an entry that changes only this is
     graded by the recorded answer, never by :func:`first_changed`."""
 
@@ -173,13 +183,24 @@ def machine_of(option: AllowedOption) -> Machine:
         return Machine.EMBARGO
     if isinstance(option, PECOption):
         return Machine.CONSENT
+    if isinstance(option, DefenseOption):
+        return Machine.DEFENSE
     return Machine.REPORT
 
 
-def first_changed(before: ReachedState, after: ReachedState) -> Machine | None:
+def first_changed(
+    before: ReachedState,
+    after: ReachedState,
+    defenses: frozenset[EventKind] = frozenset(),
+) -> Machine | None:
     """The first machine, in deciding order, whose state the entry from
     *before* to *after* changed; ``None`` when it changed none the option
-    advice weighs."""
+    advice weighs.
+
+    *defenses* are the defensive facts the entry records
+    (:func:`~.grade.recorded_defense_facts`): the history records each
+    only once, so a later publication of the same kind records none and
+    changes nothing."""
     pairs = [
         (_owner(before, now.participant), now) for now in after.participants
     ]
@@ -191,16 +212,26 @@ def first_changed(before: ReachedState, after: ReachedState) -> Machine | None:
         return Machine.EMBARGO
     if any(was.rm is not now.rm for was, now in pairs):
         return Machine.REPORT
+    if defenses:
+        return Machine.DEFENSE
     return None
 
 
 def _made(
-    option: AllowedOption, before: ReachedState, after: ReachedState
+    option: AllowedOption,
+    before: ReachedState,
+    after: ReachedState,
+    defenses: frozenset[EventKind],
 ) -> bool:
-    """Whether the entry from *before* to *after* made *option*.  A consent
-    answer changes no state these read, so none made it."""
+    """Whether the entry from *before* to *after*, recording the defensive
+    facts *defenses*, made *option*.  A consent answer changes no state
+    these read, so none made it; a published defense is made when the entry
+    records exactly its facts, so an entry that publishes two defenses at
+    once, or makes one available only, made none."""
     if isinstance(option, PECOption):
         return False
+    if isinstance(option, DefenseOption):
+        return option.facts == defenses
     if isinstance(option, CSOption):
         if machine_of(option) is Machine.PUBLIC:
             return _pxa_made(option, before, after)
@@ -218,6 +249,7 @@ def taken_option(
     ungraded: Callable[[ScoredOption], str | None],
     *,
     own_only: bool = False,
+    defenses: frozenset[EventKind] = frozenset(),
 ) -> ScoredOption | None:
     """The option of *options* that the entry from *before* to *after* made.
 
@@ -230,18 +262,19 @@ def taken_option(
     a participant that moves no vendor's state has no step for it.
 
     With *own_only*, only *actor*'s own options are candidates, so the step
-    is never named by another participant's option.
+    is never named by another participant's option.  *defenses* are the
+    defensive facts the entry records (:func:`first_changed`).
 
     Returns:
         The option, or ``None`` when no option of *options* makes the change
         the entry made in that machine.
     """
-    machine = first_changed(before, after)
+    machine = first_changed(before, after, defenses)
     made = [
         m
         for m in options
         if machine_of(m.option) is machine
-        and _made(m.option, before, after)
+        and _made(m.option, before, after, defenses)
         and (not own_only or m.option.participant == actor)
     ]
     if not made:

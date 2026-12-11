@@ -35,8 +35,9 @@ else (:func:`case_prefix`).
   records no embargo proposal; no desideratum reads one.
 
 An option is scored by the joint step it names (:func:`joint_step`): the step
-whose event the option's event or report-management option is, or, for an EM
-option, the step to the option's EM state.  An embargo end is an own-terms exit
+whose event the option's event or report-management option is, for an EM
+option the step to the option's EM state, and for a published defense the
+step that causes its fact (:func:`defense_step`).  An embargo end is an own-terms exit
 once every vendor has its fix ready, and an ``OTHER`` exit before that.  A
 option by a participant that is not a vendor, an EM option that keeps the EM
 state, and an option the joint model does not allow from here name no joint
@@ -84,6 +85,8 @@ from vultron.measure.scoring import (
 )
 from vultron.measure.sequences import CaseStateSequence, Placement
 from vultron.measure.standing.options import (
+    DEFENSE_TRIGGER_EVENTS,
+    DefenseOption,
     EMOption,
     RMOption,
     StepOption,
@@ -373,6 +376,9 @@ def joint_step(
     by cause": fixes ready end an embargo on its own terms), and its other
     exit before that.
 
+    A published defense is the step that causes its fact
+    (:func:`defense_step`), whoever makes it.
+
     Raises:
         NoJointStep: when the joint model holds no step for *option*: an EM
             option that keeps the EM state, a non-vendor's report-management
@@ -380,6 +386,8 @@ def joint_step(
             from here (as in an ephemeral state, where only the event it
             requires may come next).
     """
+    if isinstance(option, DefenseOption):
+        return defense_step(prefix, DEFENSE_TRIGGER_EVENTS[option.trigger])
     state = prefix.state
     steps = case_model(len(state.vendors)).steps(state)
     if isinstance(option, EMOption):

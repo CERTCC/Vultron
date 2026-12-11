@@ -38,21 +38,30 @@ Every rule is read from :mod:`vultron.core.states`, never restated here:
 * **PEC** options are a participant's answer to its own embargo Invite,
   ``pec.agree`` or ``pec.decline``, listed only for a consent row that is
   ``INVITED`` (:func:`answer_options`, CM-18-003, SHD-03-026).
+* **Defense** options publish a mitigation or a detection
+  (:class:`DefenseTrigger`, ADR-0228), listed for each participant that
+  holds the coordinator's controller of case advice
+  (:data:`COORDINATOR_ROLES`) until that fact is published
+  (:func:`defense_options`).  Neither needs nor causes public awareness
+  (CEH-12-009).
 
 Each option is typed by its machine and refuses, at construction, a step its
 machine's table does not hold.  An option is named by its machine and its
 trigger in that machine (``rm.validate``, ``cs.fix_is_ready``,
-``em.propose``), never by the wire activity that would carry it.  An RM or CS
-option names the participant whose state it moves, and an EM option the
-participant who can make it, as the EM trigger roles table says
-(:data:`~vultron.core.states.em.EM_TRIGGER_ROLES`).  A :class:`CSOption` names
+``em.propose``, ``defense.publish_mitigation``), never by the wire activity
+that would carry it.  An RM or CS option names the participant whose state it
+moves, an EM option the participant who can make it, as the EM trigger roles
+table says (:data:`~vultron.core.states.em.EM_TRIGGER_ROLES`), and a defense
+option a participant with a coordinator's role.  A :class:`CSOption` names
 the case-state event it appends, so a measure can score the history the option
 would extend (:meth:`CSOption.extend`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
+from enum import StrEnum
+from types import MappingProxyType
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, computed_field, model_validator
@@ -100,6 +109,8 @@ from vultron.core.states.rm import (
     rm_transition_trigger,
 )
 from vultron.enums.roles import CVDRole
+from vultron.measure.baselines import EventKind
+from vultron.measure.baselines.defenses import AVAILABILITIES, Availability
 from vultron.measure.history import BY_NAME
 from vultron.primitives import NonEmptyString
 
@@ -314,13 +325,111 @@ class PECOption(BaseModel):
         return self
 
 
-type StepOption = RMOption | CSOption | EMOption
-"""An RM, CS or EM option: one the joint model takes as a step
+class DefenseTrigger(StrEnum):
+    """A participant's act that causes an optional defensive fact: an open
+    option of case advice, named ``defense.<trigger>`` (ADR-0228)."""
+
+    PUBLISH_MITIGATION = "publish_mitigation"
+    """Publish a mitigation: mitigation published, and mitigation available
+    in the same step where it was not."""
+    PUBLISH_DETECTION = "publish_detection"
+    """Publish a detection: detection published, and detection available in
+    the same step where it was not."""
+
+
+DEFENSE_TRIGGER_EVENTS: Mapping[DefenseTrigger, EventKind] = MappingProxyType(
+    {
+        DefenseTrigger.PUBLISH_MITIGATION: EventKind.MITIGATION_PUBLISHED,
+        DefenseTrigger.PUBLISH_DETECTION: EventKind.DETECTION_PUBLISHED,
+    }
+)
+"""The defensive fact each :class:`DefenseTrigger` causes.
+
+Neither needs public awareness (CEH-12-009), so neither causes it.  The
+joint model offers each step once: where its fact is already published, it
+holds no step for it, so a later publication of the same kind changes no
+state (SHD-05-024)."""
+
+#: The available fact each :class:`DefenseTrigger` also causes, where it
+#: was not yet true (CEH-12-008).
+DEFENSE_TRIGGER_AVAILABLE: Mapping[DefenseTrigger, EventKind] = (
+    MappingProxyType(
+        {
+            trigger: available
+            for trigger, published in DEFENSE_TRIGGER_EVENTS.items()
+            for _, available, made in AVAILABILITIES
+            if made is published
+        }
+    )
+)
+
+COORDINATOR_ROLES: frozenset[CVDRole] = frozenset(
+    {CVDRole.CASE_OWNER, CVDRole.CASE_MANAGER}
+)
+"""The roles that hold the coordinator's controller of the joint model: the
+participants case advice names for publication, every embargo step and a
+published defense (SHD-03-021)."""
+
+
+class DefenseOption(BaseModel):
+    """One publication of a mitigation or a detection a participant can make
+    for the case (ADR-0228, #7328).
+
+    The fact belongs to the case, not to a vendor, so the option names the
+    participant who can make it, as an EM option does.
+
+    Fields:
+        participant: The participant who can make the option.
+        trigger: What it publishes.
+        source: How far that defense has come in the case now: none, or
+            available and not public.  A published one has no option.
+    """
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+
+    participant: NonEmptyString
+    trigger: DefenseTrigger
+    source: Availability
+
+    @computed_field
+    @property
+    def destination(self) -> Availability:
+        """The defense once published."""
+        return Availability.PUBLISHED
+
+    @computed_field
+    @property
+    def name(self) -> str:
+        """The option's name: ``defense.`` and its trigger."""
+        return f"defense.{self.trigger}"
+
+    @property
+    def facts(self) -> frozenset[EventKind]:
+        """The defensive facts the option causes: its published fact, and
+        its available fact where that was not yet true (CEH-12-008)."""
+        published = DEFENSE_TRIGGER_EVENTS[self.trigger]
+        if self.source is Availability.NONE:
+            return frozenset(
+                {published, DEFENSE_TRIGGER_AVAILABLE[self.trigger]}
+            )
+        return frozenset({published})
+
+    @model_validator(mode="after")
+    def _not_yet_published(self) -> DefenseOption:
+        if self.source is Availability.PUBLISHED:
+            raise ValueError(
+                f"{self.name} has no option once its fact is published: a"
+                " later publication changes no state (SHD-05-024)"
+            )
+        return self
+
+
+type StepOption = RMOption | CSOption | EMOption | DefenseOption
+"""An RM, CS, EM or defense option: one the joint model takes as a step
 (:func:`~vultron.measure.standing.joint.joint_step`)."""
 
 type AllowedOption = StepOption | PECOption
-"""Any option the state machines allow a participant: an RM, CS, EM or
-PEC option."""
+"""Any option a participant has: an RM, CS, EM, defense or PEC option."""
 
 
 def answer_options(
@@ -403,4 +512,30 @@ def em_options(
         if may_make_em_move(trigger, held)
         for source, dest in sorted(steps, key=lambda s: order.index(s[1]))
         if source is em and violation_pxa_em_move(pxa, trigger, dest) is None
+    )
+
+
+def defense_options(
+    participant: str,
+    roles: Iterable[CVDRole],
+    mitigation: Availability,
+    detection: Availability,
+) -> tuple[DefenseOption, ...]:
+    """The publications *participant*, holding *roles*, may make: a
+    mitigation, then a detection, each until it is published.
+
+    None unless *roles* holds one of :data:`COORDINATOR_ROLES`, the
+    participants that case advice names for a published defense
+    (SHD-03-021).
+    """
+    if not COORDINATOR_ROLES.intersection(roles):
+        return ()
+    held = {
+        DefenseTrigger.PUBLISH_MITIGATION: mitigation,
+        DefenseTrigger.PUBLISH_DETECTION: detection,
+    }
+    return tuple(
+        DefenseOption(participant=participant, trigger=trigger, source=source)
+        for trigger, source in held.items()
+        if source is not Availability.PUBLISHED
     )
