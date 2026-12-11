@@ -275,15 +275,18 @@ def asserted_goals(
     held = frozenset(roles)
     table = expectations() if rules is None else rules
     at = tuple(positions)
-    found: dict[AssertedGoal, None] = {}
-    for rule in table:
-        if rule.asserted and any(
+    taken = (
+        goal
+        for rule in table
+        if rule.asserted
+        and any(
             applies_to(rule, position, held, unobservable)
             and resolve_action(rule, position)[0] == option
             for position in at
-        ):
-            found.update(dict.fromkeys(rule.asserted))
-    return tuple(found)
+        )
+        for goal in rule.asserted
+    )
+    return tuple(dict.fromkeys(taken))
 
 
 __all__ = [
