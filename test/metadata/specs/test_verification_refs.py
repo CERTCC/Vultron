@@ -10,7 +10,9 @@
 #  ("Third Party Software"). See LICENSE.md for more details.
 #  Carnegie Mellon®, CERT® and CERT Coordination Center® are registered in the
 #  U.S. Patent and Trademark Office by Carnegie Mellon University
-"""Tests for :mod:`vultron.metadata.specs.verification_refs` (MS-10-009..011).
+"""Tests for :mod:`vultron.metadata.specs.verification_refs`.
+
+Requirements: MS-10-010, MS-10-011 and MS-10-043.
 
 Synthetic spec IDs (``TST-``) are allowed here: SR-04-008 exempts
 ``test/metadata/specs/``.
@@ -304,16 +306,21 @@ class TestNamedTestsLackMarker:
         assert unmarked_named_test_ids(tmp_path) == {"TST-01-001"}
 
 
-def _lint_one_protocol_must(root: Path, extra: Mapping[str, object]) -> int:
-    """Lint one protocol MUST that only its ``verification:`` can fail."""
+def _lint_one_must(
+    root: Path, extra: Mapping[str, object], kind: str = "protocol"
+) -> int:
+    """Lint one ``kind`` MUST that only its ``verification:`` can fail."""
+    if kind == "foundation":
+        # A foundation row names the standard it inherits from (MS-12-018).
+        extra = {"tags": ["testing", "as2"], **extra}
     specs = _write_specs(
         root,
-        lint_clean_spec_file_data([("TST-01-001", "MUST", "protocol", extra)]),
+        lint_clean_spec_file_data([("TST-01-001", "MUST", kind, extra)]),
     )
     return lint(specs, adr_dir=root / "no-adrs")
 
 
-@pytest.mark.spec("MS-10-009")
+@pytest.mark.spec("MS-10-043")
 class TestDirectoryOnlyClauses:
     """An implementer-kind clause names a test file, not only a directory."""
 
@@ -341,7 +348,7 @@ class TestDirectoryOnlyClauses:
         problem = directory_only_problem("TST-01-001", spec)
         assert problem is not None
         assert problem.startswith(f"TST-01-001: kind={kind}")
-        assert "MS-10-009" in problem
+        assert "MS-10-043" in problem
 
     def test_the_error_names_every_directory(self, tmp_path: Path) -> None:
         spec = _spec(
@@ -349,7 +356,7 @@ class TestDirectoryOnlyClauses:
         )
         problem = directory_only_problem("TST-01-001", spec)
         assert problem is not None
-        assert "only `test/pkg/`, `test/other` (MS-10-009)" in problem
+        assert "only `test/pkg/`, `test/other` (MS-10-043)" in problem
 
     @pytest.mark.parametrize(
         "verification",
@@ -396,21 +403,22 @@ class TestDirectoryOnlyClauses:
         spec = _spec(tmp_path, "Tests in `test/demo/` confirm it.", kind)
         assert directory_only_problem("TST-01-001", spec) is None
 
+    @pytest.mark.parametrize("kind", ["protocol", "foundation"])
     def test_the_corpus_check_fails_lint(
-        self, tmp_path: Path, capsys: pytest.CaptureFixture[str]
+        self, tmp_path: Path, capsys: pytest.CaptureFixture[str], kind: str
     ) -> None:
         _tree(tmp_path)
         verification = {"verification": "Tests in `test/pkg/` confirm it."}
-        assert _lint_one_protocol_must(tmp_path, verification) == 1
+        assert _lint_one_must(tmp_path, verification, kind) == 1
         registry = load_registry(tmp_path / "specs")
         assert check_directory_only_clauses(registry) == [
-            "TST-01-001: kind=protocol verification names no test file, only "
-            "`test/pkg/` (MS-10-009). Name the test file that carries "
+            f"TST-01-001: kind={kind} verification names no test file, only "
+            "`test/pkg/` (MS-10-043). Name the test file that carries "
             '@pytest.mark.spec("TST-01-001") and say what it asserts.'
         ]
-        assert "MS-10-009" in capsys.readouterr().err
+        assert "MS-10-043" in capsys.readouterr().err
         named = {"verification": "`test/pkg/test_a.py` checks it."}
-        assert _lint_one_protocol_must(tmp_path, named) == 0
+        assert _lint_one_must(tmp_path, named, kind) == 0
         assert "[ERROR]" not in capsys.readouterr().err
 
     def test_a_spec_written_before_its_test_passes_lint(
@@ -423,8 +431,8 @@ class TestDirectoryOnlyClauses:
             "verification": "Tests in `test/pkg/`, in `test/pkg/test_future.py`.",
             "lint_suppress": ["phantom_path_ref"],
         }
-        assert _lint_one_protocol_must(tmp_path, extra) == 0
-        assert "MS-10-009" not in capsys.readouterr().err
+        assert _lint_one_must(tmp_path, extra) == 0
+        assert "MS-10-043" not in capsys.readouterr().err
 
 
 class TestChangedRequirementIds:

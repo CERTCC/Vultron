@@ -13,7 +13,7 @@
 """The mechanical half of MS-10-009: tests a ``verification:`` clause names.
 
 A ``verification:`` clause is a claim about the suite. Whether the named check
-*inspects* the property stays a review judgment, but two parts of the claim
+*inspects* the property stays a review judgment, but three parts of the claim
 can be read off the tree:
 
 - **The named test exists** (MS-10-010). A pytest node such as
@@ -27,7 +27,7 @@ can be read off the tree:
   them carries ``@pytest.mark.spec("<ID>")``. A clause naming no test file is
   left to the SR-05-005 marker guard.
 - **An implementer-kind clause names a test file, not only a directory**
-  (MS-10-009). A ``protocol`` or ``foundation`` clause such as "integration
+  (MS-10-043). A ``protocol`` or ``foundation`` clause such as "integration
   tests in ``test/demo/`` confirm ..." names no check a reader can find, and
   it slips past the marker check above, which reads only files.
 
@@ -37,7 +37,8 @@ The second has a backlog, so it is held back two ways instead: ``spec-lint
 :func:`changed_requirement_ids`), and a growth guard under
 ``test/architecture/`` fails each requirement a PR adds to the set.
 
-Requirements: specs/meta-specifications.yaml MS-10-009 through MS-10-011.
+Requirements: specs/meta-specifications.yaml MS-10-009 through MS-10-011 and
+MS-10-043.
 """
 
 from __future__ import annotations
@@ -362,7 +363,7 @@ def directory_only_problem(spec_id: str, spec: Spec) -> str | None:
         return None
     return (
         f"{spec_id}: kind={spec.kind.value} verification names no test "
-        f"file, only {', '.join(f'`{d}`' for d in dirs)} (MS-10-009). "
+        f"file, only {', '.join(f'`{d}`' for d in dirs)} (MS-10-043). "
         f"Name the test file that carries "
         f'@pytest.mark.spec("{spec_id}") and say what it asserts.'
     )
